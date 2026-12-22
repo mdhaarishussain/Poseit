@@ -11,7 +11,11 @@ permissions:
 jobs:
   released:
     name: Released 1.2.0 APK (ARM build, through the emulator's ARM translation)
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -21,13 +25,17 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Virtual camera
         run: |
-          uname -r
+          uname -r; find /lib/modules/$(uname -r) -name 'videodev*' -o -name 'v4l2loopback*' | head
           sudo apt-get update -qq
-          sudo apt-get install -y -qq linux-modules-extra-$(uname -r) v4l2loopback-dkms v4l-utils || true
-          sudo modprobe v4l2loopback devices=2 video_nr=10,11 card_label=back,front exclusive_caps=0,0 || sudo dkms status
+          sudo apt-get install -y -qq v4l-utils > /dev/null || true
+          sudo apt-get install -y linux-modules-extra-$(uname -r) 2>&1 | tail -3 || true
+          sudo apt-get install -y linux-headers-$(uname -r) 2>&1 | tail -3 || true
+          sudo apt-get install -y v4l2loopback-dkms 2>&1 | tail -15 || true
+          sudo dkms status || true
+          sudo modprobe v4l2loopback devices=2 video_nr=10,11 card_label=back,front exclusive_caps=0,0 || true
           ls -la /dev/video* || true
           sudo chmod 666 /dev/video* || true
-          pip install numpy pillow uiautomator2
+          pip install numpy pillow uiautomator2 2>&1 | tail -1
       - name: Emulator
         run: |
           export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
@@ -36,6 +44,8 @@ jobs:
           echo no | avdmanager create avd -n lab -k "system-images;android-34;google_apis;x86_64" -d pixel_6
           emulator -version | head -3
           emulator -avd lab -webcam-list || true
+          emulator -help-camera-back; emulator -help-virtualscene-poster || true
+          find $ANDROID_HOME/emulator -iname '*poster*' -exec sh -c 'echo {}; head -c 3000 {}' \;
       - name: Run
         env:
           GH_TOKEN: ${{ github.token }}
@@ -45,6 +55,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: released
+          name: released-${{ matrix.os }}
           path: lab-out
           retention-days: 7
