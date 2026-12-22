@@ -1,60 +1,29 @@
 name: Device lab
 
-# Runs the real app on an Android emulator whose camera shows a picture of a person, and keeps the screenshots.
+# Runs the real app on an Android emulator whose camera shows a picture of a person, and keeps the screenshots on a
+# lab-results/* branch (overwritten by every run).
 on:
   push:
     branches: ["claude/device-lab"]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   released:
     name: Released 1.2.0 APK (ARM build, through the emulator's ARM translation)
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-22.04, ubuntu-24.04]
-    timeout-minutes: 40
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Virtual camera
-        run: |
-          uname -r; find /lib/modules/$(uname -r) -name 'videodev*' -o -name 'v4l2loopback*' | head
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq v4l-utils > /dev/null || true
-          sudo apt-get install -y linux-modules-extra-$(uname -r) 2>&1 | tail -3 || true
-          sudo apt-get install -y linux-headers-$(uname -r) 2>&1 | tail -3 || true
-          sudo apt-get install -y v4l2loopback-dkms 2>&1 | tail -15 || true
-          sudo dkms status || true
-          sudo modprobe v4l2loopback devices=2 video_nr=10,11 card_label=back,front exclusive_caps=0,0 || true
-          ls -la /dev/video* || true
-          sudo chmod 666 /dev/video* || true
-          pip install numpy pillow uiautomator2 2>&1 | tail -1
-      - name: Emulator
-        run: |
-          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" > /dev/null
-          echo no | avdmanager create avd -n lab -k "system-images;android-34;google_apis;x86_64" -d pixel_6
-          emulator -version | head -3
-          emulator -avd lab -webcam-list || true
-          emulator -help-camera-back; emulator -help-virtualscene-poster || true
-          find $ANDROID_HOME/emulator -iname '*poster*' -exec sh -c 'echo {}; head -c 3000 {}' \;
+      - name: Set up the emulator
+        run: bash tools/device-lab/setup.sh 33
       - name: Run
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download v1.2.0 --repo ${{ github.repository }} -p '*.apk' -D /tmp/apk
           bash tools/device-lab/probe.sh /tmp/apk/Poseit-v1.2.0.apk
-      - uses: actions/upload-artifact@v4
+      - name: Keep the results
         if: always()
-        with:
-          name: released-${{ matrix.os }}
-          path: lab-out
-          retention-days: 7
+        run: bash tools/device-lab/publish.sh released
