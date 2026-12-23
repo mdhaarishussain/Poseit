@@ -14,7 +14,7 @@ QEMU=$(pgrep -f 'qemu-system.*-avd lab' | head -1); [ -n "$QEMU" ] || exit 1
 grep -m1 "model name" /proc/cpuinfo
 NOW=$(work); echo "before: $NOW"
 NOW=$(echo "$NOW" | awk -F'[ms]' '{print $1 * 60 + $2}')
-SHARE=${2:-$(awk -v n="$NOW" -v t=$TARGET 'BEGIN {s = int(100 * n / t); print s < 20 ? 20 : s > 100 ? 100 : s}')}
+SHARE=${2:-$(awk -v n="$NOW" -v t=$TARGET 'BEGIN {s = int(100 * n / t); print (s < 20 ? 20 : (s > 100 ? 100 : s))}')}
 # The threads that are the phone's processor cores are those that get busy when the phone does.
 ticks() { for t in /proc/$QEMU/task/*; do awk -v t="${t##*/}" '{sub(/.*\) /,""); print t, $12+$13}' "$t/stat"; done 2>/dev/null; }
 ticks > /tmp/t0
