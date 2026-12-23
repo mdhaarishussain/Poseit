@@ -6,8 +6,10 @@ PACKAGE = "com.poseit.app"
 lines = open(f"{sys.argv[1]}/logcat.txt", errors="replace").read().splitlines()
 pids = {m[1] for l in lines for m in re.finditer(rf"Start proc (\d+):{re.escape(PACKAGE)}/", l)}
 pids |= {l.split()[2] for l in lines if f"Process: {PACKAGE}" in l and len(l.split()) > 2}
+# After an update only the new version counts.
+start = max((i for i, l in enumerate(lines) if "DeviceLab" in l and "the new version is installed" in l), default=0)
 seen = {}
-for i, l in enumerate(lines):
+for i, l in enumerate(lines[start:]):
     p = l.split(None, 5)
     if len(p) < 6 or "jdwp agent" in l or "FrameTracker" in l:  # said by every app on an emulator
         continue

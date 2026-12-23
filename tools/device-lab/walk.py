@@ -1,6 +1,7 @@
 """walk.py <scenario> <out folder>: walks through the app like a person and notes for every step whether it worked.
 
-Scenarios: main, denied, long, small, shipped (the app on this branch) and released (version 1.2.0, for comparison).
+Scenarios: main, denied, long, small, shipped (the app on this branch), released (version 1.2.0, for comparison), and
+upgrade and upgrade-photo (upgrade.py: this branch installed over version 1.2.0).
 Every step has a time limit and a picture; a failed step doesn't stop the walk. The result is summary.md.
 """
 import os
@@ -18,6 +19,7 @@ NAME, OUT = sys.argv[1], sys.argv[2]
 PNG = NAME == "released"
 PERMISSION = "While using the app|Only this time|=Allow"
 REFUSE = "Don't allow|=Deny|Deny & don't ask again"
+SLOW_CODE = os.environ.get("TRANSLATED") == "1"  # ARM code on an x86_64 phone: body tracking takes seconds per picture
 SHUTTER = "=Take a photo|=Start the timer|=Stop the timer|=Taking the photo|=Take photo|=Start timer|=Stop timer"
 
 
@@ -315,10 +317,13 @@ def main(w):
     w.step("Try this pose asks for the camera", note_count, "Try this pose", pause(3))
     w.step("Allow the camera", allow_camera, see=SHUTTER, wait=15)
     w.step("The camera shows a picture", live_camera)
-    w.step("It takes the photo by itself", wait_for_photo(100), limit=130, photo=True)
+    if SLOW_CODE:
+        w.step("Body tracking started", tracking_started)
+        w.step("It follows the person", follows, limit=120)
+    w.step("It takes the photo by itself", wait_for_photo(180 if SLOW_CODE else 100), limit=210, photo=True, optional=SLOW_CODE)
     w.step("After the shot", see="Keep|Retake", wait=3, optional=True)
     w.step("Keep", lambda p: p.tap_if("Keep", 1) and None, see=SHUTTER, wait=10)
-    w.step("The photo is on the phone", photo_count(+1), pull_photo, photo=True)
+    w.step("The photo is on the phone", photo_count(+1), pull_photo, photo=True, optional=SLOW_CODE)
     w.step("The sample picture opens large", "Picture of Hand on hip", see="Make the picture small again")
     w.step("and closes again", "Make the picture small again", see="Picture of Hand on hip")
     w.step("Back closes it too", "Picture of Hand on hip", pause(1), lambda p: p.back(), see="Picture of Hand on hip")
@@ -327,6 +332,8 @@ def main(w):
     w.step("More closed", lambda p: p.back(), see=SHUTTER)
     w.step("Shutter", note_count, SHUTTER, pause(3), photo_count(+1), limit=60, photo=True)
     w.step("Keep the second one", lambda p: p.tap_if("Keep", 3) and None, see=SHUTTER, wait=10)
+    if SLOW_CODE:  # one photo is deleted further down, and one is needed after that
+        w.step("One more", note_count, SHUTTER, pause(5), photo_count(+1), lambda p: p.tap_if("Keep", 3) and None, see=SHUTTER, wait=10, limit=60)
     w.step("Another pose from the strip", "All poses", pause(1.5))
     w.step("Strip closed", back_to(SHUTTER))
     w.step("Front camera", "Switch camera", pause(3), live_camera)
@@ -379,7 +386,7 @@ def own_pose(w):
     w.step("Save sheet", "=Save", see="Save as a new pose|Save pose")
     w.step("Saved as my pose", save_new_pose, pause(2), see="Saved as a new pose|Pose saved|My pose|Try this pose")
     w.step("It is under My poses", back_to("=Saved", 5), "=Saved", "My poses", pause(1.5))
-    w.step("Create from a photo", create_from_photo(), limit=90, photo=True)
+    w.step("Create from a photo", create_from_photo(200 if SLOW_CODE else 40), limit=230 if SLOW_CODE else 90, photo=True)
     w.step("Back again", leave_to_tabs)
 
 
@@ -395,9 +402,9 @@ def save_new_pose(p):
     p.d.click(*max(buttons or [n], key=lambda n: n.centre[1]).centre)
 
 
-def create_from_photo(patience=40):
+def create_from_photo(patience=40, way_in="From a photo"):
     def do(p):
-        p.tap("From a photo")
+        p.tap(way_in)
         p.tap("Choose a photo", 8)
         time.sleep(3)
         p.look()
@@ -406,7 +413,7 @@ def create_from_photo(patience=40):
         p.d.click(*(pick.centre if pick else (w // 6, int(h * .55))))
         t0 = time.time()
         p.tap_if("Add|Done", 1.5)
-        n = p.see("Save pose|Nobody found|Too little|Can't look|doesn't open|isn't supported", patience)
+        n = p.see("Save pose|Nobody found|Too little|Can't look|doesn't open|isn't supported|No one found|Couldn't trace", patience)
         if plain(n.text) != "save pose":
             raise AssertionError(n.words[0])
         return f"found the person in the photo after {time.time() - t0:.0f} s"
@@ -536,14 +543,20 @@ def shipped(w):
     w.step("It finds the person in a photo", create_from_photo(200), limit=230)
 
 
+# What the app only says about someone it sees (pose-core/match/MatchHints.kt), whole, so that no name of a pose and no
+# line of the "How it works" card counts.
+HINT = re.compile(r"(\w+ person: |Person \d: )?((Raise|Bend|Straighten|Move|Lift|Lower|Show|Drop|Cross|Tilt|Lean to|Move to|Turn a little to) your .*|"
+                  r"Hold still|Nearly there|Step back|Come closer|Turn to face the camera|Stand up|Come up a little|Look at the camera)$")
+
+
 def follows(p):
     """A hint that only a person in view can cause. Translated code may need long for that, so this is not a must."""
     t0 = time.time()
     while time.time() - t0 < 90:
         p.look()
-        n = p.match("Raise your|Bend your|Hold still|Turn |Step back|Lower your|Straighten|Keep this one")
-        if n:
-            return f"{n.words[0]}, after {time.time() - t0:.0f} s"
+        said = next((n.text for n in p.nodes if n.pkg == PACKAGE and HINT.match(n.text)), None)
+        if said:
+            return f"{said}, after {time.time() - t0:.0f} s"
         time.sleep(1)
     raise AssertionError("no hint within 90 s")
 
@@ -628,6 +641,9 @@ def tracking_state(p):
 SCENARIOS = dict(main=main, denied=denied, long=long, small=small, shipped=shipped, released=released)
 
 if __name__ == "__main__":
+    from upgrade import upgrade, upgrade_photo
+
+    SCENARIOS |= {"upgrade": upgrade, "upgrade-photo": upgrade_photo}
     signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(TimeoutError()))
     signal.alarm(90)
     walk = Walk()

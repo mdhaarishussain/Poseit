@@ -11,7 +11,10 @@ which ffmpeg > /dev/null || (sudo apt-get update -qq && sudo apt-get install -y 
 pip install -q --break-system-packages pillow "uiautomator2>=3.2,<4"
 IMG="system-images;android-$API;$KIND;x86_64"
 yes 2>/dev/null | timeout 60 sdkmanager --licenses > /dev/null 2>&1 || true
-timeout 400 sdkmanager --install emulator platform-tools "$IMG" > /tmp/sdk.log 2>&1 || { tail -5 /tmp/sdk.log; exit 1; }
+for try in 1 2 3; do  # a download that breaks off ("Premature EOF") works the next time
+  timeout 300 sdkmanager --install emulator platform-tools "$IMG" > /tmp/sdk.log 2>&1 && break
+  tail -c 300 /tmp/sdk.log; [ $try = 3 ] && exit 1
+done
 mkdir -p "$ANDROID_AVD_HOME"
 echo no | avdmanager create avd --force -n lab -k "$IMG" > /tmp/avd.log 2>&1 || { cat /tmp/avd.log; exit 1; }
 CFG=$ANDROID_AVD_HOME/lab.avd/config.ini
