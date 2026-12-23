@@ -259,7 +259,7 @@ def new_settings(w):
 
 def new_edit(w):
     w.step(f"{DRAWN} opens in the editor", new_page(DRAWN), "=More", "=Edit", see="Drag the dots", limit=60)
-    w.step("and saves", lambda p: p.swipe(.5, .5, .53, .5, 700), "=Save", lambda p: p.see("Save changes") and None, "Save changes", pause(2),
+    w.step("The raised hand goes a little higher, and it saves", lambda p: p.swipe(.73, .363, .78, .33, 700), "=Save", lambda p: p.see("Save changes") and None, "Save changes", pause(2),
            see="Try this pose", limit=60)
 
 
