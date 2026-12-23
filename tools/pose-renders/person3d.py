@@ -153,9 +153,13 @@ def fit_fingers(people, steps=(1, .85, .7, .55, .4, .25, .1, -.05, -.2)):
                     for x in lbs(b.rest[idx[f]], W[idx[f]], pose, b.J):
                         co, nn, _, dist = tree.find_nearest(Vector(x), .05)
                         if co is not None: h = (Vector(x) - co).dot(nn); deep = max(deep, -h if h < -.3 * dist else 0)
-                    if best[f] is None or deep < best[f][0] - .0005: best[f] = (deep, bend(k)[f])
-            best = [x if x[0] < .012 else (0, tuple(y)) for x, y in zip(best, fl)]      # nowhere to go (around a leg, say): leave the finger hidden
-            if any(x[1] != tuple(y) for x, y in zip(best, fl)): hands[s] = ([x[1] for x in best], sp)
+                    if best[f] is None or deep < best[f][0] - .0005: best[f] = (deep, k)
+            lost = [f for f in range(1, 5) if best[f][0] > .012]; k_ = [x[1] for x in best]      # fingers with nowhere to go, around a leg, say
+            if len(lost) > 1: k_[1:] = [1.0] * 4      # leave the hand hidden there
+            elif lost: k_[lost[0]] = k_[lost[0] - 1 if lost[0] > 1 else 2]
+            if best[0][0] > .012: k_[0] = 1.0
+            for f in (2, 3, 4, 3, 2, 1): k_[f] = min([k_[f]] + [k_[n] + .4 for n in (f - 1, f + 1) if 1 <= n <= 4])      # neighbours follow: no single finger sticks out
+            if any(k < 1 for k in k_): hands[s] = ([bend(k)[f] for f, k in enumerate(k_)], sp)
         if hands:
             p.pose = full_pose(p.fig, p.q, hands); A_, T_ = affine(p.pose, b); p.skin = b.mush.pose(A_, T_, b.k0 * p.sc); p.skin_n = normals(p.skin, b.F)
     return people

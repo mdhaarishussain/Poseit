@@ -161,7 +161,7 @@ pose("walk_skip", ONE("asha_bun", feet=dict(L="air", R="toes"), hands=dict(R="op
 pose("walk_hat_hold", ONE("mei", hat=True, feet=dict(L="toes", R="heel"), hands=dict(L=HAT_HAND)), contacts=[("touch", "fingersL", "top", .150), ("dir", "palmL", (.15, -.1, -1), .8)], nocollide=[("handL", "head")], props=lambda c: dict(front=K.hat(c)))
 pose("walk_pockets", ONE("tunde", feet=dict(L="flat", R="toes"), hands=dict(L="flat", R="flat"), depth=dict(thighL=(-.25, .5), shinR=(.35, .5))), contacts=pocket("L") + pocket("R"), nocollide=pk("L", "R"))
 pose("walk_twirl", ONE("mei", feet=dict(L="air", R="flat"), hands=dict(L="open", R="open")))
-pose("walk_coffee_run", ONE("asha", w=dict(LEFT_WRIST=.12, LEFT_HAND=.03), depth=dict(farmL=(-.88, 2)), feet=dict(L="toes", R="heel"), hands=dict(L="loosefist", R="grip")), contacts=[("ydir", "palmL", "hipL", (1, 0, 0), .0), ("ydir", "palmL", "hipL", (0, 1, 0), .20), ("bdir", "handdirL", (-.15, .95, .05), .8), ("bdir", "palmL", (-.9, -.1, -.3), .4), ("bdir", "palmR", (.9, .2, .1), .7), ("bdir", "handdirR", (.55, .8, .15), .5)], props=lambda c: dict(front=held_cup(c, "R")))
+pose("walk_coffee_run", ONE("asha", w=dict(LEFT_WRIST=.12, LEFT_HAND=.03), depth=dict(farmL=(-.70, 2)), feet=dict(L="toes", R="heel"), hands=dict(L="loosefist", R="grip")), contacts=[("ydir", "palmL", "hipL", (1, 0, 0), .02), ("ydir", "palmL", "hipL", (0, 1, 0), .16), ("bdir", "handdirL", (-.15, .85, -.45), .8), ("bdir", "palmL", (-.9, -.1, -.3), .4), ("bdir", "palmR", (.9, .2, .1), .7), ("bdir", "handdirR", (.55, .8, .15), .5)], props=lambda c: dict(front=held_cup(c, "R")))
 pose("walk_jacket_shoulder", ONE("rohan", feet=dict(L="flat", R="toes"), hands=dict(R="loosefist", L="flat"), depth=dict(thighL=(-.25, .5), shinR=(.4, .5))), contacts=pocket("L") + [("touch", "fingersR", "shoulderR", .055)], nocollide=pk("L"), props=lambda c: dict(front=K.jacket_drape(c, "R")))
 
 
@@ -201,7 +201,7 @@ def blanket(c):
 # ---------------------------------------------------------------- portraits (legs are out of frame)
 P_ = dict(pitch=3)
 pose("port_chin_rest", ONE("tunde_shirt", w=dict(LEFT_WRIST=.45, LEFT_HAND=.1), hands=dict(L="loosefist", R="soft")), contacts=[("touch", "knucklesL", "underchin", .006, 1.8), ("touch", "elbowtipL", "handbackR", .012), ("bdir", "palmL", (-.5, -.75, 0), .4), ("touch", "forearmR", "belly", .085, .5)], nocollide=[("handR", "uarmL"), ("handR", "farmL")], **P_)
-pose("port_face_frame", ONE("asha_bun", hair="back", w=dict(LEFT_WRIST=.5, LEFT_HAND=.15, RIGHT_WRIST=.5, RIGHT_HAND=.15), hands=dict(L="soft", R="soft")), contacts=[("touch", "palmL", "jawL", .015, 1.3), ("touch", "palmR", "jawR", .015, 1.3), ("face", "palmL", "jawsideL", .8), ("face", "palmR", "jawsideR", .8), ("bdir", "handdirL", (.12, -.15, 1), .9), ("bdir", "handdirR", (-.12, -.15, 1), .9)], **P_)
+pose("port_face_frame", ONE("asha_bun", hair="back", w=dict(LEFT_WRIST=.5, LEFT_HAND=.15, RIGHT_WRIST=.5, RIGHT_HAND=.15), hands=dict(L="soft", R="soft")), contacts=[("touch", "palmL", "jawL", .015, 1.3), ("touch", "palmR", "jawR", .015, 1.3), ("face", "palmL", "jawsideL", .8), ("face", "palmR", "jawsideR", .8), ("bdir", "handdirL", (.42, -.15, 1), 1.1), ("bdir", "handdirR", (-.15, -.15, 1), .9)], **P_)
 pose("port_hand_in_hair", ONE("rohan", hands=dict(L="soft")), contacts=[("touch", "fingersL", "crownL", .022), ("face", "palmL", "crownL", .5)], **P_)
 pose("port_over_shoulder", ONE("mei", head_yaw_add=-16, look="cam"), **P_)
 pose("port_arms_crossed_smile", ONE("tunde", hands=dict(R="soft", L="flat")), contacts=crossed("R"), tries=2, **P_)
