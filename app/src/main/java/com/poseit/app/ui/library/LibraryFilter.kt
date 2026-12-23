@@ -1,5 +1,6 @@
 package com.poseit.app.ui.library
 
+import androidx.compose.runtime.Immutable
 import com.poseit.app.pose.PoseCategory
 import com.poseit.app.pose.PoseSource
 import com.poseit.app.pose.PoseTag
@@ -7,143 +8,168 @@ import com.poseit.app.pose.PoseTemplate
 import java.text.Normalizer
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.random.Random
 
-/** The segmented tabs at the top of the library. */
-enum class LibraryTab(val label: String) {
-    ALL("All"),
-    FAVORITES("Favourites"),
-    RECENT("Recent"),
-    MINE("My poses"),
-}
-
-/** "Who's in the photo?" filter. */
+/** "Who's in the photo?" */
 enum class PeopleFilter(val label: String) {
-    ANY("Any"),
-    SOLO("Solo"),
-    COUPLE("Couple"),
-    GROUP("Group");
+    ANYONE("Anyone"),
+    ME("Just me"),
+    TWO("Two people"),
+    GROUP("A group");
 
     fun matches(personCount: Int): Boolean = when (this) {
-        ANY -> true
-        SOLO -> personCount <= 1
-        COUPLE -> personCount == 2
+        ANYONE -> true
+        ME -> personCount <= 1
+        TWO -> personCount == 2
         GROUP -> personCount >= 3
     }
 }
 
 /**
- * Everything the user can narrow the library down with. [location] and [mood] are single-select (tap again to
- * clear) so combining them never leads to surprising "no results".
+ * What the library is narrowed down to. One [place] and one [mood] at a time, so combining them rarely ends in "no
+ * results".
  */
+@Immutable
 data class LibraryFilter(
     val query: String = "",
-    val tab: LibraryTab = LibraryTab.ALL,
-    val people: PeopleFilter = PeopleFilter.ANY,
     val category: PoseCategory? = null,
-    val location: PoseTag? = null,
+    val people: PeopleFilter = PeopleFilter.ANYONE,
+    val place: PoseTag? = null,
     val mood: PoseTag? = null,
 ) {
-    /** True when anything besides the tab narrows the results. */
-    val hasRefinements: Boolean
-        get() = query.isNotBlank() || people != PeopleFilter.ANY || category != null || location != null || mood != null
+    /** How many of the choices behind the filter button are on. */
+    val sheetCount: Int get() = listOf(people != PeopleFilter.ANYONE, place != null, mood != null).count { it }
 
-    /** Same tab, every other refinement cleared. */
-    fun cleared(): LibraryFilter = LibraryFilter(tab = tab)
+    /** True while searching or filtering, when the screen shows results and nothing else. A category alone is browsing. */
+    val showsResults: Boolean get() = query.isNotBlank() || sheetCount > 0
 }
 
 /** A user-made pose (from a photo or drawn in the editor) rather than one shipped with the app. */
 val PoseTemplate.isCustom: Boolean get() = source != PoseSource.BUILT_IN
 
-/** Pure, unit-testable library filtering. */
+/** Wider than tall (most groups): its picture gets two columns of a grid. */
+val PoseTemplate.isWide: Boolean get() = frameAspect > 1f
+
+/** The shape of the pose's picture in a row of pictures of one height: its own, within reason for a user's photo. */
+val PoseTemplate.rowAspect: Float get() = frameAspect.coerceIn(0.6f, 1.5f)
+
+/** Which poses the library shows and in what order. No Android, so plain tests can check it. */
 object LibraryFiltering {
 
-    /** The poses that belong to [tab], before any refinement. Recent keeps most-recent-first order. */
-    fun posesForTab(
-        tab: LibraryTab,
-        all: List<PoseTemplate>,
-        favorites: Set<String>,
-        recent: List<String>,
-    ): List<PoseTemplate> = when (tab) {
-        LibraryTab.ALL -> all
-        LibraryTab.FAVORITES -> all.filter { it.id in favorites }
-        LibraryTab.RECENT -> {
-            val byId = all.associateBy { it.id }
-            recent.distinct().mapNotNull { byId[it] }
-        }
-        LibraryTab.MINE -> all.filter { it.isCustom }
-    }
-
-    /** Applies people / category / location / mood / search refinements, keeping the input order. */
-    fun refine(poses: List<PoseTemplate>, filter: LibraryFilter): List<PoseTemplate> {
+    /**
+     * The poses that match [filter]. Unfiltered they are [mixed]; when searching, poses whose name matches come first;
+     * otherwise [all]'s order stays.
+     */
+    fun results(all: List<PoseTemplate>, filter: LibraryFilter): List<PoseTemplate> {
         val tokens = tokenize(filter.query)
-        return poses.filter { pose ->
+        val matches = all.filter { pose ->
             filter.people.matches(pose.personCount) &&
                 (filter.category == null || pose.category == filter.category) &&
-                (filter.location == null || filter.location in pose.tags) &&
+                (filter.place == null || filter.place in pose.tags) &&
                 (filter.mood == null || filter.mood in pose.tags) &&
-                matchesTokens(pose, tokens)
+                matches(searchText(pose, tokens), tokens)
+        }
+        return when {
+            tokens.isNotEmpty() -> matches.sortedByDescending { matches(normalize(it.name), tokens) }
+            filter.category == null -> mixed(matches)
+            else -> matches
         }
     }
 
     /**
-     * True when every word of [query] appears in the pose's name, description, tags or category
-     * (case- and accent-insensitive, so "cafe" finds "Café & restaurant").
+     * Your own poses, then one pose of each category in turn, so that the first screens show how different poses can
+     * be instead of ten people standing.
      */
-    fun matchesQuery(pose: PoseTemplate, query: String): Boolean = matchesTokens(pose, tokenize(query))
-
-    private fun matchesTokens(pose: PoseTemplate, tokens: List<String>): Boolean {
-        if (tokens.isEmpty()) return true
-        val haystack = searchText(pose)
-        return tokens.all { it in haystack }
+    fun mixed(poses: List<PoseTemplate>): List<PoseTemplate> {
+        val (own, builtIn) = poses.partition { it.isCustom }
+        val categories = builtIn.groupBy { it.category }.values
+        val rounds = categories.maxOfOrNull { it.size } ?: 0
+        return own + (0 until rounds).flatMap { round -> categories.mapNotNull { it.getOrNull(round) } }
     }
 
-    private fun searchText(pose: PoseTemplate): String = buildString {
-        append(pose.name).append(' ')
-        append(pose.description).append(' ')
-        append(pose.category.label).append(' ')
-        pose.tags.forEach { append(it.label).append(' ') }
-        when (pose.personCount) {
-            1 -> append("solo single ")
-            2 -> append("couple duo pair two ")
-            else -> if (pose.personCount >= 3) append("group friends ")
+    /**
+     * [poses] for a grid of [columns] where a [isWide] pose takes two of them: one that doesn't fit in the rest of its
+     * row waits for the next row, so the grid has no holes.
+     */
+    fun inRows(poses: List<PoseTemplate>, columns: Int): List<PoseTemplate> {
+        val out = ArrayList<PoseTemplate>(poses.size)
+        val waiting = ArrayDeque<PoseTemplate>()
+        var column = 0
+        fun place(pose: PoseTemplate, span: Int) {
+            out += pose
+            column = (column + span) % columns
         }
-    }.let(::normalize)
+        for (pose in poses) {
+            if (!pose.isWide) place(pose, 1) else waiting += pose
+            while (waiting.isNotEmpty() && column + 2 <= columns) place(waiting.removeFirst(), 2)
+        }
+        return out + waiting
+    }
 
-    private fun tokenize(query: String): List<String> =
-        normalize(query).split(' ', '\t', '\n', ',').filter { it.isNotBlank() }
+    /**
+     * Today's few poses: the same all day long, others tomorrow. Only built-in upright ones, from different categories
+     * as far as possible. [firstTime] (no pose tried yet) picks easy ones for one person; the easiest come first anyway.
+     */
+    fun forToday(all: List<PoseTemplate>, epochDay: Long, firstTime: Boolean, count: Int = 6): List<PoseTemplate> {
+        val pool = all.filter { !it.isCustom && !it.isWide && (!firstTime || (it.difficulty == 1 && it.personCount == 1)) }
+            .shuffled(Random(epochDay))
+        val (varied, more) = pool.withIndex().partition { (i, pose) -> pool.indexOfFirst { it.category == pose.category } == i }
+        return (varied + more).map { it.value }.take(count).sortedBy { it.difficulty }
+    }
 
-    /** Lower-case, accents stripped. */
+    /** The built-in poses most like [pose]: same category, as many people, shared places and moods. */
+    fun similar(pose: PoseTemplate, all: List<PoseTemplate>, count: Int = 8): List<PoseTemplate> =
+        all.filter { !it.isCustom && it.id != pose.id }
+            .sortedByDescending { other ->
+                (if (other.category == pose.category) 20 else 0) +
+                    (if (other.personCount == pose.personCount) 3 else 0) +
+                    other.tags.count { it in pose.tags }
+            }
+            .take(count)
+
+    /**
+     * What a search looks through: name, description, category, tags and the number of people. Empty without [tokens],
+     * so that browsing doesn't pay for it.
+     */
+    private fun searchText(pose: PoseTemplate, tokens: List<String>): String {
+        if (tokens.isEmpty()) return ""
+        return normalize(
+            buildString {
+                append(pose.name).append(' ').append(pose.description).append(' ').append(pose.category.label)
+                pose.tags.forEach { append(' ').append(it.label) }
+                append(
+                    when {
+                        pose.personCount <= 1 -> " solo single"
+                        pose.personCount == 2 -> " couple duo pair two"
+                        else -> " group friends"
+                    },
+                )
+            },
+        )
+    }
+
+    private fun matches(text: String, tokens: List<String>) = tokens.all { it in text }
+
+    private fun tokenize(query: String): List<String> = normalize(query).split(' ', '\t', '\n', ',').filter { it.isNotBlank() }
+
+    /** Lower case without accents, so "cafe" finds "Café & restaurant". */
     fun normalize(text: String): String =
-        Normalizer.normalize(text, Normalizer.Form.NFD)
-            .replace(DIACRITICS, "")
-            .lowercase(Locale.ROOT)
-
-    /**
-     * A deterministic "pose of the day": the same pose all day long (in the user's time zone), a different one
-     * tomorrow. Only built-in poses are candidates so the hero card never shows a half-finished custom pose.
-     */
-    fun poseOfTheDay(poses: List<PoseTemplate>, epochDay: Long): PoseTemplate? {
-        val pool = poses.filter { !it.isCustom }.ifEmpty { return null }
-        // Knuth multiplicative hash spreads consecutive days across the whole library instead of walking it in order.
-        val mixed = (epochDay * 2_654_435_761L) xor (epochDay ushr 7)
-        return pool[Math.floorMod(mixed, pool.size.toLong()).toInt()]
-    }
+        Normalizer.normalize(text, Normalizer.Form.NFD).replace(DIACRITICS, "").lowercase(Locale.ROOT)
 
     /** Days since 1970-01-01 in [timeZone] (works on API 24 without java.time). */
     fun localEpochDay(nowMillis: Long, timeZone: TimeZone = TimeZone.getDefault()): Long =
         Math.floorDiv(nowMillis + timeZone.getOffset(nowMillis), MILLIS_PER_DAY)
 
-    /** Categories that actually contain poses, in enum order. [keep] is always included (an active filter). */
-    fun availableCategories(all: List<PoseTemplate>, keep: PoseCategory?): List<PoseCategory> {
+    /** The categories that have poses, in the order of [PoseCategory]. */
+    fun categories(all: List<PoseTemplate>): List<PoseCategory> {
         val used = all.mapTo(HashSet()) { it.category }
-        return PoseCategory.entries.filter { it in used || it == keep }
+        return PoseCategory.entries.filter { it in used }
     }
 
-    /** Tags used by at least one pose, split into (locations, moods). Active filters are always included. */
-    fun availableTags(all: List<PoseTemplate>, keep: Collection<PoseTag?>): Pair<List<PoseTag>, List<PoseTag>> {
+    /** The places and the moods that at least one pose has. */
+    fun placesAndMoods(all: List<PoseTemplate>): Pair<List<PoseTag>, List<PoseTag>> {
         val used = all.flatMapTo(HashSet()) { it.tags }
-        val visible = PoseTag.entries.filter { it in used || it in keep }
-        return visible.partition { it.isLocation }
+        return PoseTag.entries.filter { it in used }.partition { it.isLocation }
     }
 
     private const val MILLIS_PER_DAY = 86_400_000L

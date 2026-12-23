@@ -5,9 +5,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -73,6 +79,22 @@ abstract class Shots {
         compose.waitForIdle()
         capture(if (dark) "${name}_dark" else name)
     }
+
+    /** Makes room for a status bar and three navigation buttons, as on the phone; without it the screen has neither. */
+    protected fun systemBars() {
+        val density = app.resources.displayMetrics.density
+        val insets = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.statusBars(), Insets.of(0, (28 * density).toInt(), 0, 0))
+            .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, (48 * density).toInt()))
+            .build()
+        compose.runOnUiThread { ViewCompat.dispatchApplyWindowInsets(compose.activity.window.decorView, insets) }
+        compose.waitForIdle()
+    }
+
+    /** [content] with the font size set to 130 %. */
+    @Composable
+    protected fun LargeText(content: @Composable () -> Unit) =
+        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = 1.3f), content = content)
 
     /** Another picture of what is on screen now. */
     protected fun capture(name: String) = compose.onRoot().captureRoboImage("build/screenshots/$name.png")

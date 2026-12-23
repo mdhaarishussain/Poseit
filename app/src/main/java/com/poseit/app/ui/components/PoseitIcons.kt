@@ -41,6 +41,7 @@ object PoseitIcons {
     val DirectionsWalk = R.drawable.sym_directions_walk
     val Download = R.drawable.sym_download
     val DragPan = R.drawable.sym_drag_pan
+    val Draw = R.drawable.sym_draw
     val Edit = R.drawable.sym_edit
     val EmojiPeople = R.drawable.sym_emoji_people
     val Error = R.drawable.sym_error
@@ -54,6 +55,7 @@ object PoseitIcons {
     val FlashOn = R.drawable.sym_flash_on
     val FlashOnFill = R.drawable.sym_flash_on_fill
     val Flip = R.drawable.sym_flip
+    val FramePerson = R.drawable.sym_frame_person
     val FrontHand = R.drawable.sym_front_hand
     val FrontHandFill = R.drawable.sym_front_hand_fill
     val Gavel = R.drawable.sym_gavel
@@ -78,6 +80,8 @@ object PoseitIcons {
     val Lock = R.drawable.sym_lock
     val LockFill = R.drawable.sym_lock_fill
     val LockOpen = R.drawable.sym_lock_open
+    val Mobile = R.drawable.sym_mobile
+    val MobileLandscape = R.drawable.sym_mobile_landscape
     val MoreVert = R.drawable.sym_more_vert
     val Mobile = R.drawable.sym_mobile
     val MotionPhotosAuto = R.drawable.sym_motion_photos_auto
