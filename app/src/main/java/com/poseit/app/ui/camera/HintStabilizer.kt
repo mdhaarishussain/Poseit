@@ -11,6 +11,7 @@ import com.poseit.app.pose.match.HintKind
  *   ([HintKind.PERFECT] or [HintKind.NO_PERSON]): reaching the pose or leaving the picture shows up promptly.
  * - After that it stays as long as it is still about as useful as the best one, so people finish one correction
  *   before they hear the next.
+ * - Another instruction for the same limb waits [sameLimbMillis], so the words don't change while someone acts on them.
  * - A hint nobody can follow ("Step back" in a small room) makes room for the next one after [stuckMillis] and has a
  *   rest for [restMillis].
  * - Hints are identified by kind, text and figure, so an updated severity does not restart the timers.
@@ -20,6 +21,7 @@ import com.poseit.app.pose.match.HintKind
 class HintStabilizer(
     private val minTopMillis: Long = 400L,
     private val minShowMillis: Long = 1500L,
+    private val sameLimbMillis: Long = 4000L,
     private val stuckMillis: Long = 9000L,
     private val restMillis: Long = 5000L,
 ) {
@@ -40,7 +42,10 @@ class HintStabilizer(
     private fun choose(hints: List<CoachHint>, now: Long): CoachHint? {
         val best = hints.firstOrNull() ?: return null
         val shown = displayed
-        if (best.kind.isUrgent || shown == null || hints.size == 1) return best
+        if (best.kind.isUrgent || shown == null) return best
+        // The same arm in other words ("Raise your hand", "Bend your elbow"): let people act on the first ones.
+        if (now - displayedSince < sameLimbMillis && best.isAboutSameLimbAs(shown)) return shown
+        if (hints.size == 1) return best
         val shownKey = shown.key()
         if (now - displayedSince >= stuckMillis && resting != shownKey) {
             resting = shownKey
@@ -91,6 +96,8 @@ class HintStabilizer(
     private data class Key(val kind: HintKind, val text: String, val figureIndex: Int?)
 
     private fun CoachHint.key() = Key(kind, text, figureIndex)
+
+    private fun CoachHint.isAboutSameLimbAs(other: CoachHint) = part != null && part == other.part && figureIndex == other.figureIndex
 
     private val HintKind.isUrgent: Boolean get() = this == HintKind.PERFECT || this == HintKind.NO_PERSON
 
