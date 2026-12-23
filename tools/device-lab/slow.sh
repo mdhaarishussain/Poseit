@@ -1,0 +1,33 @@
+#!/bin/bash
+# slow.sh on|off [per cent]: lets each of the emulated phone's processor cores run only part of the time (45 %), in
+# slices of 10 ms, so that one core is about as fast as a big core of a Galaxy M32 5G (Geekbench 6, one core: 599 there,
+# about 1300 on an EPYC 7763 like GitHub's). All four cores stay, because the emulated camera and screen use processor
+# time that a phone's camera and graphics chips save: with two of them (tried) 1.2.0 drew two pictures a second, far
+# worse than any phone. Drawing is done by the computer outside these cores. So the numbers compare two versions of the
+# app; they don't predict a real phone's.
+. "$(dirname "$0")/env.sh"
+SHARE=${2:-45}; CG=/sys/fs/cgroup/lab
+work() { # the best of three, in seconds
+  for k in 1 2 3; do a shell 'time (i=0; while [ $i -lt 400000 ]; do i=$((i+1)); done)' 2>&1; done |
+    grep real | awk -F'[ms]' '{print $1 * 60 + $2}' | sort -n | head -1
+}
+limit() { for c in $CG/core*; do echo "$1 10000" | sudo tee "$c/cpu.max" > /dev/null; done; }
+if [ "$1" = off ]; then limit max; echo "full speed: $(work) s"; exit; fi
+QEMU=$(pgrep -f 'qemu-system.*-avd lab' | head -1); [ -n "$QEMU" ] || exit 1
+if [ ! -d $CG ]; then
+  grep -m1 "model name" /proc/cpuinfo
+  # The threads that are the phone's processor cores are those that get busy when the phone does.
+  ticks() { for t in /proc/$QEMU/task/*; do awk -v t="${t##*/}" '{sub(/.*\) /,""); print t, $12+$13}' "$t/stat"; done 2>/dev/null; }
+  ticks > /tmp/t0
+  N=$(a shell nproc | tr -d '\r')
+  a shell "for k in $(seq -s' ' "$N"); do (timeout 3 sh -c 'while :; do :; done') & done; wait"
+  ticks > /tmp/t1
+  sudo mkdir -p $CG && echo $QEMU | sudo tee $CG/cgroup.procs > /dev/null
+  for t in $(join <(sort /tmp/t0) <(sort /tmp/t1) | awk '{print $3-$2, $1}' | sort -rn | head -"$N" | cut -d' ' -f2); do
+    sudo mkdir -p "$CG/core$t" && echo threaded | sudo tee "$CG/core$t/cgroup.type" > /dev/null
+  done
+  echo +cpu | sudo tee $CG/cgroup.subtree_control > /dev/null
+  for c in $CG/core*; do echo "${c##*core}" | sudo tee "$c/cgroup.threads" > /dev/null; done
+fi
+limit $((SHARE * 100))
+echo "each core slowed to $SHARE %: $(work) s"
