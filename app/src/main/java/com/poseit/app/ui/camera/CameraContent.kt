@@ -222,7 +222,8 @@ private fun Viewfinder(
     val ui = state.ui
     var enlarged by rememberSaveable { mutableStateOf(false) }
     val showLarge = enlarged && ui.pose != null
-    BackHandler(showLarge) { enlarged = false }
+    // Under the review the sample may still be open; back answers the review first.
+    BackHandler(showLarge && ui.review == null) { enlarged = false }
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
         val width = maxWidth
         val layout = cameraLayout(width, maxHeight, ui.aspect.ratio, stripHeight())

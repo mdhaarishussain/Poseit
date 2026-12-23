@@ -23,35 +23,29 @@ import java.io.Closeable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
-import kotlin.math.max
-import kotlin.math.roundToInt
 
 /**
  * @param people detected people in SCENE space (see com.poseit.app.pose.scene.SceneMapping docs), at most maxPoses
  * @param frameTimestampMs timestamp passed to [PoseDetector.detectLive]
- * @param inferenceMs how long MediaPipe took
  * @param sceneAspect the scene aspect passed to [PoseDetector.detectLive] for this frame (the space [people] are in)
  */
 data class DetectionResult(
     val people: List<Skeleton>,
     val frameTimestampMs: Long,
-    val inferenceMs: Long,
     val sceneAspect: Float,
 )
 
 /**
- * Wrapper around MediaPipe Pose Landmarker (models in assets/models/pose_landmarker_{lite,full}.task).
- *
- * - Live mode: feed upright, NON-mirrored camera frames with [detectLive]; results arrive asynchronously on
- *   [results]. One frame is in the detector at a time; frames that arrive meanwhile are skipped.
- * - Still mode: [detectStill] for photos picked from the gallery (blocking; call off the main thread).
+ * People in the live camera picture, found with MediaPipe's Pose Landmarker (assets/models/pose_landmarker_{lite,full}.task).
+ * Feed upright, NON-mirrored camera frames with [detectLive]; results arrive asynchronously on [results]. One frame is in
+ * the detector at a time; frames that arrive meanwhile are skipped.
  *
  * Runs on the CPU (XNNPACK): 25-40 ms per frame with the lite model on a mid-range phone, which is plenty. The GPU
  * delegate is left alone on purpose. On many Mali phones (most Samsung ones) it initialises and then stalls or returns
  * nothing, without an error.
  *
  * Creating the landmarker is slow (~100-500 ms); construct off the main thread. The constructor throws if it can't be
- * created. Detect calls never throw: errors are logged and reported via [errors]. A graph that silently stops
+ * created. [detectLive] never throws: errors are logged and reported via [errors]. A graph that silently stops
  * producing results shows in [silentFor]; the owner then replaces the detector.
  *
  * Landmarker setup adapted from the MediaPipe Pose Landmarker Android sample (PoseLandmarkerHelper.kt,
@@ -59,16 +53,9 @@ data class DetectionResult(
  * non-mirrored so MediaPipe's LEFT/RIGHT stay anatomical.
  *
  * @param accurate true = full model, false = lite model
- * @param maxPoses maximum number of people to detect (2 for couples, 3 for groups)
- * @param liveStream build the live-stream landmarker up front; false for still-photo-only use ([detectLive] is then
- *   a no-op and nothing is loaded until the first [detectStill])
+ * @param maxPoses maximum number of people to detect
  */
-class PoseDetector(
-    context: Context,
-    val accurate: Boolean,
-    val maxPoses: Int = 2,
-    liveStream: Boolean = true,
-) : Closeable {
+class PoseDetector(context: Context, accurate: Boolean, maxPoses: Int) : Closeable {
 
     private val appContext: Context = context.applicationContext ?: context
     private val numPoses = maxPoses.coerceIn(1, MAX_POSES)
@@ -90,14 +77,10 @@ class PoseDetector(
 
     private val closed = AtomicBoolean(false)
 
-    // Guarded by liveLock. The result/error listeners never take the lock: closing a landmarker waits for MediaPipe's
-    // graph thread, which may be inside a listener at that moment.
-    private val liveLock = Any()
-    private var live: PoseLandmarker? = null
-
-    // Still landmarker (IMAGE mode), created on first use; guarded by stillLock.
-    private val stillLock = Any()
-    private var still: PoseLandmarker? = null
+    // Guarded by lock. The result/error listeners never take it: closing a landmarker waits for MediaPipe's graph thread,
+    // which may be inside a listener at that moment.
+    private val lock = Any()
+    private var landmarker: PoseLandmarker? = null
 
     // Frame bookkeeping (camera thread + MediaPipe callback thread).
     private val inFlight = AtomicBoolean(false)
@@ -113,17 +96,15 @@ class PoseDetector(
     @Volatile var hasAnswered = false
         private set
 
-    private class PendingFrame(val width: Int, val height: Int, val sceneAspect: Float, val sentAtMs: Long)
+    private class PendingFrame(val width: Int, val height: Int, val sceneAspect: Float)
 
     init {
-        if (liveStream) {
-            live = try {
-                buildLandmarker(RunningMode.LIVE_STREAM)
-            } catch (e: Exception) {
-                throw IllegalStateException("Couldn't load the pose model $modelPath", e)
-            } catch (e: LinkageError) {
-                throw IllegalStateException("Pose detection isn't supported on this device", e)
-            }
+        landmarker = try {
+            createLandmarker()
+        } catch (e: Exception) {
+            throw IllegalStateException("Couldn't load the pose model $modelPath", e)
+        } catch (e: LinkageError) {
+            throw IllegalStateException("Pose detection isn't supported on this device", e)
         }
     }
 
@@ -148,9 +129,9 @@ class PoseDetector(
         val aspect = if (sceneAspect.isFinite() && sceneAspect > 0f) sceneAspect else width.toFloat() / height
         var input: Bitmap? = null
         try {
-            synchronized(liveLock) {
-                val landmarker = live
-                if (closed.get() || landmarker == null) {
+            synchronized(lock) {
+                val ready = landmarker
+                if (closed.get() || ready == null) {
                     inFlight.set(false)
                     return
                 }
@@ -159,11 +140,11 @@ class PoseDetector(
                 inFlightSince = now
                 lastSentTimestamp = timestampMs
                 if (pendingFrames.size >= MAX_PENDING) pendingFrames.clear()
-                pendingFrames[timestampMs] = PendingFrame(width, height, aspect, now)
+                pendingFrames[timestampMs] = PendingFrame(width, height, aspect)
                 if (unansweredSince == NEVER) unansweredSince = now
                 // MediaPipe copies the pixels into its own buffer before detectAsync returns, so the caller may
                 // reuse the bitmap right after this call.
-                landmarker.detectAsync(BitmapImageBuilder(argb).build(), timestampMs)
+                ready.detectAsync(BitmapImageBuilder(argb).build(), timestampMs)
             }
         } catch (e: Exception) {
             pendingFrames.remove(timestampMs)
@@ -174,43 +155,11 @@ class PoseDetector(
         }
     }
 
-    /**
-     * Returns people in IMAGE-normalized coordinates (sceneAspect = bitmap aspect). Blocking.
-     * Null when the still landmarker can't be created at all (missing model, unsupported device), so callers can
-     * tell "pose detection unavailable" from "nobody in the photo".
-     */
-    fun detectStill(bitmap: Bitmap): List<Skeleton>? {
-        if (closed.get() || bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) return emptyList()
-        synchronized(stillLock) {
-            if (closed.get()) return emptyList()
-            val landmarker = still ?: createStillLandmarker()?.also { still = it } ?: return null
-            var input: Bitmap? = null
-            return try {
-                val prepared = prepareStillInput(bitmap)
-                input = prepared
-                val result = landmarker.detect(BitmapImageBuilder(prepared).build())
-                toSkeletons(result, prepared.width, prepared.height, prepared.width.toFloat() / prepared.height)
-            } catch (e: Exception) {
-                report("Pose detection on the photo failed", e)
-                emptyList()
-            } catch (e: OutOfMemoryError) {
-                report("The photo is too large to analyse", e)
-                emptyList()
-            } finally {
-                input?.let { if (it !== bitmap) it.recycle() }
-            }
-        }
-    }
-
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
-        synchronized(liveLock) {
-            live?.closeQuietly()
-            live = null
-        }
-        synchronized(stillLock) {
-            still?.closeQuietly()
-            still = null
+        synchronized(lock) {
+            landmarker?.closeQuietly()
+            landmarker = null
         }
         pendingFrames.clear()
         inFlight.set(false)
@@ -232,8 +181,7 @@ class PoseDetector(
             if (timestamp >= lastSentTimestamp) inFlight.set(false)
             if (closed.get() || frame == null) return
             val people = toSkeletons(result, frame.width, frame.height, frame.sceneAspect)
-            val inferenceMs = SystemClock.uptimeMillis() - frame.sentAtMs
-            _results.tryEmit(DetectionResult(people, timestamp, inferenceMs, frame.sceneAspect))
+            _results.tryEmit(DetectionResult(people, timestamp, frame.sceneAspect))
         } catch (e: Throwable) {
             // Never let an exception escape into MediaPipe's native callback thread.
             inFlight.set(false)
@@ -253,36 +201,25 @@ class PoseDetector(
         if (!closed.get()) report("Live pose detection failed", error)
     }
 
-    // ------------------------------------------------------------------ landmarkers
+    // ------------------------------------------------------------------ landmarker
 
-    private fun createStillLandmarker(): PoseLandmarker? = try {
-        buildLandmarker(RunningMode.IMAGE)
-    } catch (e: Exception) {
-        report("Couldn't load the pose model", e)
-        null
-    } catch (e: LinkageError) {
-        report("Pose detection isn't supported on this device", e)
-        null
-    }
-
-    private fun buildLandmarker(mode: RunningMode): PoseLandmarker {
+    private fun createLandmarker(): PoseLandmarker {
         val baseOptions = BaseOptions.builder()
             .setModelAssetPath(modelPath)
             .setDelegate(Delegate.CPU)
             .build()
-        val builder = PoseLandmarker.PoseLandmarkerOptions.builder()
+        val options = PoseLandmarker.PoseLandmarkerOptions.builder()
             .setBaseOptions(baseOptions)
-            .setRunningMode(mode)
+            .setRunningMode(RunningMode.LIVE_STREAM)
             .setNumPoses(numPoses)
             .setMinPoseDetectionConfidence(MIN_CONFIDENCE)
             .setMinPosePresenceConfidence(MIN_CONFIDENCE)
             .setMinTrackingConfidence(MIN_CONFIDENCE)
             .setOutputSegmentationMasks(false)
-        if (mode == RunningMode.LIVE_STREAM) {
-            builder.setResultListener(this::onLiveResult)
-            builder.setErrorListener(this::onLiveError)
-        }
-        return PoseLandmarker.createFromOptions(appContext, builder.build())
+            .setResultListener(this::onLiveResult)
+            .setErrorListener(this::onLiveError)
+            .build()
+        return PoseLandmarker.createFromOptions(appContext, options)
     }
 
     // ------------------------------------------------------------------ helpers
@@ -305,19 +242,6 @@ class PoseDetector(
     /** MediaPipe only accepts ARGB_8888 bitmaps. */
     private fun argbCopyIfNeeded(bitmap: Bitmap): Bitmap =
         if (bitmap.config == Bitmap.Config.ARGB_8888) bitmap else bitmap.copy(Bitmap.Config.ARGB_8888, false)
-
-    /** ARGB_8888 and at most [MAX_STILL_SIDE] px (landmarks are normalized, so scaling doesn't change them). */
-    private fun prepareStillInput(bitmap: Bitmap): Bitmap {
-        val argb = argbCopyIfNeeded(bitmap)
-        val longest = max(argb.width, argb.height)
-        if (longest <= MAX_STILL_SIDE) return argb
-        val scale = MAX_STILL_SIDE.toFloat() / longest
-        val width = (argb.width * scale).roundToInt().coerceAtLeast(1)
-        val height = (argb.height * scale).roundToInt().coerceAtLeast(1)
-        val scaled = Bitmap.createScaledBitmap(argb, width, height, true)
-        if (argb !== bitmap && argb !== scaled) argb.recycle()
-        return scaled
-    }
 
     /** Logs and emits an error, at most once per [ERROR_REPORT_INTERVAL_MS] so a failing graph can't flood. */
     private fun report(message: String, error: Throwable) {
@@ -351,8 +275,5 @@ class PoseDetector(
         const val LOST_FRAME_MS = 1_500L
         const val MAX_PENDING = 8
         const val ERROR_REPORT_INTERVAL_MS = 1_000L
-
-        /** Longest side fed to the still landmarker (MediaPipe downsamples to 256 px anyway). */
-        const val MAX_STILL_SIDE = 1920
     }
 }

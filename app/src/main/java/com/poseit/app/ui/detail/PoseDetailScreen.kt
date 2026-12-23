@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -43,7 +42,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -79,6 +77,7 @@ import com.poseit.app.pose.CameraAdvice
 import com.poseit.app.pose.PoseTemplate
 import com.poseit.app.pose.ShotType
 import com.poseit.app.ui.components.BackButton
+import com.poseit.app.ui.components.ConfirmDialog
 import com.poseit.app.ui.components.EmptyState
 import com.poseit.app.ui.components.FavoriteButton
 import com.poseit.app.ui.components.Loading
@@ -248,10 +247,14 @@ internal fun PosePage(
     }
 
     if (confirmDelete) {
-        DeleteDialog(pose.name, onDismiss = { confirmDelete = false }) {
-            confirmDelete = false
-            onDelete()
-        }
+        ConfirmDialog(
+            "Delete this pose?",
+            "“${pose.name}” goes from My poses for good. Photos you took with it stay.",
+            confirm = "Delete",
+            onConfirm = { confirmDelete = false; onDelete() },
+            onDismiss = { confirmDelete = false },
+            forGood = true,
+        )
     }
 }
 
@@ -392,18 +395,3 @@ private fun SimilarPoses(poses: List<PoseTemplate>, onOpenPose: (String) -> Unit
 }
 
 private val SIMILAR_HEIGHT = 192.dp
-
-@Composable
-private fun DeleteDialog(name: String, onDismiss: () -> Unit, onDelete: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Delete this pose?") },
-        text = { Text("“$name” goes from My poses for good. Photos you took with it stay.") },
-        confirmButton = {
-            TextButton(onDelete, shapes = ButtonDefaults.shapes(), colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
-                Text("Delete")
-            }
-        },
-        dismissButton = { TextButton(onDismiss, shapes = ButtonDefaults.shapes()) { Text("Cancel") } },
-    )
-}

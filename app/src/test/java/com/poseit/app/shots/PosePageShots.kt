@@ -1,6 +1,5 @@
 package com.poseit.app.shots
 
-import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -8,8 +7,8 @@ import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
@@ -18,11 +17,11 @@ import com.poseit.app.pose.PoseSource
 import com.poseit.app.pose.PoseTemplate
 import com.poseit.app.pose.library.BuiltInPoses
 import com.poseit.app.ui.detail.NoPose
-import com.poseit.app.ui.detail.PhotoCredit
 import com.poseit.app.ui.detail.PoseDetailScreen
 import com.poseit.app.ui.detail.PoseDetailUiState
 import com.poseit.app.ui.detail.PosePage
 import com.poseit.app.ui.library.LibraryFiltering
+import com.poseit.app.ui.settings.PhotoCredit
 import com.poseit.app.ui.theme.PoseitTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -79,7 +78,7 @@ class PosePageShots : Shots() {
     @Test fun largeText() = shot("pose_large", before = { systemBars() }) { LargeText { Page(pose("walk_hat_hold")) } }
     @Test fun largeTextSteps() = shot("pose_large_steps", before = { scrollTo("Where to put the phone") }) { LargeText { Page(pose("walk_hat_hold")) } }
 
-    @Test fun credit() = shot("pose_credit") { Column { PhotoCredit(app.appContainer.posePhotos.photoFor("sit_one_knee_up")!!) } }
+    @Test fun credit() = shot("pose_credit") { PhotoCredit(app.appContainer.posePhotos.photoFor("sit_one_knee_up")!!) {} }
 
     /** The real screen: a flipped pose goes into the camera flipped, and a similar one opens. */
     @Test

@@ -46,6 +46,7 @@ import com.poseit.app.ui.components.PoseImage
 import com.poseit.app.ui.components.PoseitIcons
 import com.poseit.app.ui.components.Sym
 import com.poseit.app.ui.library.isWide
+import com.poseit.app.ui.settings.PhotoCreditSheet
 import com.poseit.app.ui.theme.Dimens
 import kotlinx.coroutines.launch
 

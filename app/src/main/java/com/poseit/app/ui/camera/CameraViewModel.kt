@@ -13,13 +13,11 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.poseit.app.appContainer
 import com.poseit.app.camera.DeviceTilt
 import com.poseit.app.camera.FlashMode
-import com.poseit.app.camera.LevelSensor
 import com.poseit.app.camera.Lens
+import com.poseit.app.camera.LevelSensor
 import com.poseit.app.camera.PoseCamera
 import com.poseit.app.camera.SceneAspect
 import com.poseit.app.data.AppSettings
-import com.poseit.app.data.GuideStyle
-import com.poseit.app.data.GridType
 import com.poseit.app.data.PhotoRepository
 import com.poseit.app.data.PoseRepository
 import com.poseit.app.data.SettingsRepository
@@ -189,7 +187,6 @@ class CameraViewModel(
     val hasFlash: StateFlow<Boolean> = cameraState(false) { camera.hasFlash }
     val maxZoom: StateFlow<Float> = cameraState(1f) { camera.maxZoom }
     val exposureRange: StateFlow<IntRange> = cameraState(0..0) { camera.exposureRange }
-    val exposureStepEv: StateFlow<Float> = cameraState(0f) { camera.exposureStepEv }
 
     private val _events = Channel<CameraEvent>(Channel.BUFFERED)
     val events: Flow<CameraEvent> = _events.receiveAsFlow()
@@ -330,10 +327,6 @@ class CameraViewModel(
         _ui.update { it.copy(poseLoaded = true) }
     }
 
-    fun toggleFavorite(id: String) {
-        scope.launch { safely { poseRepository.toggleFavorite(id) } }
-    }
-
     /**
      * Returns the template figures in SCENE space for the given overlay state, cached per
      * (pose, transform, mirror, aspect). Safe to call from any thread (used by the pipeline and the overlay).
@@ -371,8 +364,6 @@ class CameraViewModel(
         _ui.update { it.copy(flash = next) }
         safely { camera.setFlash(next) }
     }
-
-    fun cycleGrid() = updateSettings { it.copy(grid = GridType.entries[(it.grid.ordinal + 1) % GridType.entries.size]) }
 
     fun setZoom(ratio: Float) {
         if (!ratio.isFinite()) return
@@ -433,8 +424,6 @@ class CameraViewModel(
     fun setAutoFit(on: Boolean) {
         _ui.update { it.copy(autoFit = on) }
     }
-
-    fun setGuide(style: GuideStyle) = updateSettings { it.copy(guide = style) }
 
     // ------------------------------------------------------------------ after the shot
 
@@ -499,15 +488,6 @@ class CameraViewModel(
                     tick(now)
                 }
             }
-        }
-    }
-
-    /** Stop button of a running timer / photoshoot. */
-    fun stopSession() {
-        scope.launch(pipeline) {
-            safely { coach.cancel() }
-            safely { voice.stop() }
-            tick(SystemClock.uptimeMillis())
         }
     }
 

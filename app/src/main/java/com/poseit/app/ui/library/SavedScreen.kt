@@ -18,9 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -28,7 +26,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,15 +38,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.poseit.app.appContainer
+import com.poseit.app.ui.components.CameraButton
+import com.poseit.app.ui.components.ChoiceButtons
 import com.poseit.app.ui.components.EmptyState
 import com.poseit.app.ui.components.PoseitIcons
 import com.poseit.app.ui.components.Sym
@@ -132,7 +128,13 @@ internal fun SavedContent(
         topBar = {
             Column {
                 TopAppBar(title = { Text("Saved", style = MaterialTheme.typography.headlineMedium) })
-                PartSwitch(part, onSelect = { part = it })
+                ChoiceButtons(
+                    SavedPart.entries,
+                    part,
+                    { it.label },
+                    { part = it },
+                    Modifier.padding(start = Dimens.screen, end = Dimens.screen, bottom = 12.dp),
+                )
             }
         },
         bottomBar = bottomBar,
@@ -157,28 +159,6 @@ internal fun SavedContent(
                     onToggleFavorite = if (part == SavedPart.FAVORITES) onRemoveFavorite else null,
                 )
             }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun PartSwitch(selected: SavedPart, onSelect: (SavedPart) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(start = Dimens.screen, end = Dimens.screen, bottom = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
-        for (part in SavedPart.entries) {
-            ToggleButton(
-                checked = part == selected,
-                onCheckedChange = { onSelect(part) },
-                shapes = if (part == SavedPart.entries.first()) {
-                    ButtonGroupDefaults.connectedLeadingButtonShapes()
-                } else {
-                    ButtonGroupDefaults.connectedTrailingButtonShapes()
-                },
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp).semantics { role = Role.RadioButton },
-            ) { Text(part.label) }
         }
     }
 }

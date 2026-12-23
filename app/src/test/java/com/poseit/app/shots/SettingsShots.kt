@@ -85,6 +85,10 @@ class SettingsShots : Shots() {
         waitForText("Original title")
         compose.mainClock.advanceTimeBy(1_000)
         captureScreenRoboImage("build/screenshots/credits_photo_commons.png")
+        compose.onNodeWithText("Licence").performClick()
+        waitForText("Creative Commons")
+        compose.mainClock.advanceTimeBy(1_000)
+        captureScreenRoboImage("build/screenshots/credits_photo_licence.png")
     }
 
     @Test

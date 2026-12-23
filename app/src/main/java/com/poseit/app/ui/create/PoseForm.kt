@@ -6,16 +6,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.IconButton
@@ -24,7 +21,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,19 +40,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.poseit.app.pose.PoseCategory
 import com.poseit.app.pose.PoseTag
+import com.poseit.app.ui.components.ConfirmDialog
 import com.poseit.app.ui.components.PoseitIcons
 import com.poseit.app.ui.components.Sym
 import com.poseit.app.ui.theme.Dimens
 import kotlinx.coroutines.delay
-
-/** The one main action at the bottom of a screen or sheet. */
-@Composable
-internal fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: Int? = null, enabled: Boolean = true) {
-    Button(onClick, shapes = ButtonDefaults.shapes(), modifier = modifier.fillMaxWidth().heightIn(min = 56.dp), enabled = enabled) {
-        if (icon != null) Sym(icon, null, Modifier.padding(end = 8.dp).size(24.dp))
-        Text(text, style = MaterialTheme.typography.titleMedium)
-    }
-}
 
 /**
  * What the user can say about a pose they are saving: its name and, folded away because nobody has to fill them in, its
@@ -158,10 +146,5 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) = Filter
 
 /** Asks before unsaved work is thrown away. */
 @Composable
-internal fun LeaveDialog(text: String, onLeave: () -> Unit, onStay: () -> Unit) = AlertDialog(
-    onDismissRequest = onStay,
-    title = { Text("Leave without saving?") },
-    text = { Text(text) },
-    confirmButton = { TextButton(onLeave) { Text("Leave") } },
-    dismissButton = { TextButton(onStay) { Text("Stay") } },
-)
+internal fun LeaveDialog(text: String, onLeave: () -> Unit, onStay: () -> Unit) =
+    ConfirmDialog("Leave without saving?", text, confirm = "Leave", onConfirm = onLeave, onDismiss = onStay, dismiss = "Stay")

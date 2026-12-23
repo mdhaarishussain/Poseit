@@ -1,8 +1,6 @@
 package com.poseit.app.ui.gallery
 
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.text.format.DateFormat
 import androidx.compose.runtime.Immutable
 import com.poseit.app.data.SavedPhoto
@@ -55,10 +53,4 @@ private fun startOfDay(cal: Calendar, millis: Long): Long {
     cal.set(Calendar.SECOND, 0)
     cal.set(Calendar.MILLISECOND, 0)
     return cal.timeInMillis
-}
-
-internal tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }

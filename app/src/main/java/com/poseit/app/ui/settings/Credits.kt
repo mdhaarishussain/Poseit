@@ -25,7 +25,7 @@ internal object Credits {
         Credit("Material Symbols", "The icons, by Google", Licence.Apache),
     )
     val software = listOf(
-        Credit("MediaPipe", "Finds people and their poses in the camera picture, with its Pose Landmarker and DeepLab v3 models. By Google.", Licence.Apache),
+        Credit("MediaPipe", "Finds people and their poses in the camera picture, with its Pose Landmarker models. By Google.", Licence.Apache),
         Credit("AndroidX", "Jetpack Compose, Material 3, CameraX, Navigation, DataStore and more. By the Android Open Source Project.", Licence.Apache),
         Credit("Kotlin", "The language, coroutines and serialization. By JetBrains and contributors.", Licence.Apache),
         Credit("Coil", "Loads pictures. By the Coil contributors.", Licence.Apache),

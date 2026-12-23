@@ -37,7 +37,6 @@ fun PoseImage(
     modifier: Modifier = Modifier,
     shape: Shape = RectangleShape,
     mirrored: Boolean = false,
-    contentScale: ContentScale = ContentScale.Crop,
     alignment: Alignment = Alignment.Center,
     label: String? = if (pose.personCount > 1) "People doing ${pose.name}" else "Person doing ${pose.name}",
 ) {
@@ -57,7 +56,7 @@ fun PoseImage(
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = if (mirrored) -1f else 1f },
                 alignment = alignment,
-                contentScale = contentScale,
+                contentScale = ContentScale.Crop,
                 onError = { failed = true },
             )
         }

@@ -1,10 +1,10 @@
 package com.poseit.app.ui.theme
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.content.res.Configuration
-import android.view.Window
+import android.graphics.Color as AndroidColor
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -22,7 +22,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
+import com.poseit.app.ui.findActivity
 
 private val LocalExtraColors = staticCompositionLocalOf { LightExtras }
 
@@ -51,7 +51,7 @@ object Dimens {
 fun PoseitTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     val outer = LocalDarkScreens.current
     val darkScreens = outer ?: remember { DarkScreenCounter() }
-    if (outer == null) SystemBarIconsOwner(darkScreens, dark)
+    if (outer == null) SystemBars(darkScreens, dark)
     val colors = if (dark) PoseitDarkColors else PoseitLightColors
     MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), typography = PoseitTypography) {
         CompositionLocalProvider(
@@ -64,8 +64,7 @@ fun PoseitTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -
 }
 
 /**
- * A screen that is dark whatever the phone's setting (camera, photo viewer): dark colours, white system-bar icons, and
- * night mode reported to the bottom sheets and dialogs it opens.
+ * A screen that is dark whatever the phone's setting (camera, photo viewer): dark colours, dark system bars, and night mode reported to the bottom sheets and dialogs it opens.
  */
 @Composable
 fun PoseitDarkTheme(content: @Composable () -> Unit) {
@@ -83,7 +82,7 @@ fun PoseitDarkTheme(content: @Composable () -> Unit) {
 
 /**
  * How many always-dark screens are composed. During a screen change two screens are composed at once, so they don't set
- * and restore the window's icons themselves: they count in and out, and the outermost theme is the single owner.
+ * and restore the window's bars themselves: they count in and out, and the outermost theme is the single owner.
  */
 @Stable
 internal class DarkScreenCounter {
@@ -92,22 +91,21 @@ internal class DarkScreenCounter {
 
 private val LocalDarkScreens = staticCompositionLocalOf<DarkScreenCounter?> { null }
 
+/** Light or dark system bars: their icons and, where Android draws a scrim of its own behind the buttons, that too. */
 @Composable
-private fun SystemBarIconsOwner(counter: DarkScreenCounter, darkTheme: Boolean) {
+private fun SystemBars(counter: DarkScreenCounter, darkTheme: Boolean) {
     val view = LocalView.current
-    val window = remember(view) { view.context.findActivityWindow() }
-    val whiteIcons = darkTheme || counter.count > 0
-    DisposableEffect(window, whiteIcons) {
-        window?.let { WindowCompat.getInsetsController(it, view) }?.run {
-            isAppearanceLightStatusBars = !whiteIcons
-            isAppearanceLightNavigationBars = !whiteIcons
-        }
+    val activity = remember(view) { view.context.findActivity() as? ComponentActivity }
+    val dark = darkTheme || counter.count > 0
+    DisposableEffect(activity, dark) {
+        activity?.enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT) { dark },
+            navigationBarStyle = SystemBarStyle.auto(LightScrim, DarkScrim) { dark },
+        )
         onDispose {}
     }
 }
 
-private tailrec fun Context.findActivityWindow(): Window? = when (this) {
-    is Activity -> window
-    is ContextWrapper -> baseContext.findActivityWindow()
-    else -> null
-}
+/** Behind the navigation buttons on Android 8 and 9, where the bar can't be see-through and stay readable. */
+private val LightScrim = AndroidColor.argb(0xE6, 0xFF, 0xFF, 0xFF)
+private val DarkScrim = AndroidColor.argb(0x80, 0x1B, 0x1B, 0x1B)

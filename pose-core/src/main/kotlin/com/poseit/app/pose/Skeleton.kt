@@ -71,9 +71,6 @@ data class Skeleton(
         unit = unit,
     )
 
-    /** Mirrors only the coordinates (x -> 1 - x) WITHOUT swapping labels – for drawing on a mirrored preview. */
-    fun flippedForDisplay(): Skeleton = copy(points = points.mapValues { (_, p) -> Vec2(1f - p.x, p.y) })
-
     fun mapPoints(transform: (Vec2) -> Vec2): Skeleton = copy(points = points.mapValues { (_, p) -> transform(p) })
 
     companion object {

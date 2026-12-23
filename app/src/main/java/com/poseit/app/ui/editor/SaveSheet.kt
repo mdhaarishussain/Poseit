@@ -24,7 +24,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.poseit.app.pose.PoseCategory
-import com.poseit.app.ui.create.MainButton
+import com.poseit.app.ui.components.MainButton
 import com.poseit.app.ui.create.PoseForm
 import com.poseit.app.ui.theme.Dimens
 

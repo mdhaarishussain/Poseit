@@ -16,7 +16,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -55,8 +54,6 @@ class PoseRepository(private val context: Context) {
     val recent: Flow<List<String>> = context.libraryStore.data.map { prefs ->
         prefs[Keys.recent]?.split(',')?.filter { it.isNotBlank() } ?: emptyList()
     }
-
-    val favoritePoses: Flow<List<PoseTemplate>> = combine(allPoses, favorites) { all, fav -> all.filter { it.id in fav } }
 
     init {
         scope.launch { _custom.value = loadCustom() }

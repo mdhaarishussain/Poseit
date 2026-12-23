@@ -236,8 +236,7 @@ internal object PhotoCredits {
 
 /**
  * The sample photos of the built-in poses: their credits (credits.json, parsed once) and their pixels (decoded off the
- * main thread at the size they are shown, kept in a small memory cache). Get it from `context.appContainer.posePhotos`
- * or, in a composable, `rememberPosePhotos()`.
+ * main thread at the size they are shown, kept in a small memory cache). Get it from `context.appContainer.posePhotos`.
  */
 class PosePhotos(context: Context, private val includeMixkit: Boolean = BuildConfig.MIXKIT_PHOTOS) {
 
@@ -266,9 +265,6 @@ class PosePhotos(context: Context, private val includeMixkit: Boolean = BuildCon
 
     /** The photo of [pose], or null: poses people make never have one, even when copied from a built-in pose. */
     fun photoFor(pose: PoseTemplate): PosePhoto? = if (pose.source == PoseSource.BUILT_IN) photoFor(pose.id) else null
-
-    /** The credit of [poseId] whether or not its pixels decode; for `rememberPosePhoto`, which checks [isBroken]. */
-    internal fun recordFor(poseId: String): PosePhoto? = photos[poseId]
 
     /** True once [poseId]'s photo has failed to decode. Snapshot state: a composable that reads it recomposes. */
     fun isBroken(poseId: String): Boolean = broken[poseId] == true

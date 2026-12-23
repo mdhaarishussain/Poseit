@@ -77,7 +77,7 @@ internal object GuideRenderer {
         return out
     }
 
-    /** Radius of the majority filter: ~1 px per 400 px of the short side (DeepLab masks are upsampled ~4x). */
+    /** Radius of the majority filter: ~1 px per 400 px of the short side (masks are coarser than the photo). */
     fun smoothingRadius(width: Int, height: Int): Int = max(1, (min(width, height) / 400f).roundToInt())
 
     /**

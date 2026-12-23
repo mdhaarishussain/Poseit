@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,6 +48,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.poseit.app.pose.match.HintKind
 import com.poseit.app.ui.components.EmptyState
+import com.poseit.app.ui.components.MainButton
 import com.poseit.app.ui.components.PoseitIcons
 import com.poseit.app.ui.components.Sym
 import com.poseit.app.ui.theme.PoseitTheme
@@ -248,9 +248,7 @@ internal fun TipCard(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
             TipLine(PoseitIcons.Mobile, "Put the phone down or hand it to someone.")
             TipLine(PoseitIcons.DirectionsWalk, "Step back until the outline fits you.")
             TipLine(PoseitIcons.PhotoCamera, "Copy the picture. The photo takes itself.")
-            Button(onDismiss, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Text("Got it", style = MaterialTheme.typography.titleMedium)
-            }
+            MainButton("Got it", onDismiss)
         }
     }
 }

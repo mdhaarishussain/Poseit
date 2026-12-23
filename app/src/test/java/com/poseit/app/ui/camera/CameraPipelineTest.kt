@@ -72,7 +72,7 @@ class CameraPipelineTest {
     private fun watch(people: List<Skeleton>?, millis: Long) = runBlocking {
         repeat((millis / 66).toInt()) {
             ShadowSystemClock.advanceBy(Duration.ofMillis(66))
-            if (people != null) withContext(vm.pipeline) { vm.onDetection(DetectionResult(people, ++frame * 66, 20, 0.75f)) }
+            if (people != null) withContext(vm.pipeline) { vm.onDetection(DetectionResult(people, ++frame * 66, 0.75f)) }
             // The ticker of the view model runs in real time.
             Thread.sleep(36)
             ShadowLooper.idleMainLooper()

@@ -41,6 +41,7 @@ import com.poseit.app.input.HardwareKeys
 import com.poseit.app.pose.coach.CaptureState
 import com.poseit.app.pose.library.BuiltInPoses
 import com.poseit.app.pose.match.HintKind
+import com.poseit.app.ui.openAppSettings
 import com.poseit.app.ui.theme.PoseitDarkTheme
 import kotlin.math.abs
 import kotlinx.coroutines.CancellationException

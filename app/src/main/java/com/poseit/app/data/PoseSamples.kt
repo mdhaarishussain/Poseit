@@ -30,8 +30,6 @@ object PoseSamples {
         else -> null
     }
 
-    fun hasPicture(pose: PoseTemplate): Boolean = picture(pose) != null
-
     /**
      * The person or people (and what they lean or sit on) of a built-in [pose] on a transparent background, in the
      * pose's own frame; null when there is none or it can't be read. Decoded off the main thread, at least

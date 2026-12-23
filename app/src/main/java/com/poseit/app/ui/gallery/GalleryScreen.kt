@@ -5,7 +5,6 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
@@ -30,12 +29,9 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FabPosition
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -51,7 +47,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,10 +73,14 @@ import com.poseit.app.appContainer
 import com.poseit.app.data.PhotoRepository
 import com.poseit.app.data.SavedPhoto
 import com.poseit.app.ui.components.BackButton
+import com.poseit.app.ui.components.CameraButton
+import com.poseit.app.ui.components.ConfirmDialog
 import com.poseit.app.ui.components.EmptyState
 import com.poseit.app.ui.components.Loading
 import com.poseit.app.ui.components.PoseitIcons
 import com.poseit.app.ui.components.Sym
+import com.poseit.app.ui.findActivity
+import com.poseit.app.ui.openAppSettings
 import com.poseit.app.ui.theme.Dimens
 import com.poseit.app.ui.theme.PoseitDarkTheme
 import kotlinx.coroutines.delay
@@ -154,10 +153,7 @@ fun GalleryScreen(onOpenCamera: () -> Unit, onBack: (() -> Unit)? = null, bottom
         val name = repository.readPermission ?: return
         if (asked && context.findActivity()?.shouldShowRequestPermissionRationale(name) == false) {
             // Refused for good: the system won't ask again, only its settings help.
-            open(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-                "Open your phone's settings, then Apps, Poseit, to allow photo access",
-            )
+            context.openAppSettings()
         } else {
             asked = true
             permission.launch(name)
@@ -259,13 +255,17 @@ fun GalleryScreen(onOpenCamera: () -> Unit, onBack: (() -> Unit)? = null, bottom
 
     confirmDelete?.let { photos ->
         val dialog = @Composable {
-            DeleteDialog(
-                count = photos.size,
-                onDismiss = { confirmDelete = null },
-                onDelete = {
+            val one = photos.size == 1
+            ConfirmDialog(
+                if (one) "Delete this photo?" else "Delete ${photoCount(photos.size)}?",
+                if (one) "It also disappears from your gallery." else "They also disappear from your gallery.",
+                confirm = "Delete",
+                onConfirm = {
                     confirmDelete = null
                     viewModel.delete(photos)
                 },
+                onDismiss = { confirmDelete = null },
+                forGood = true,
             )
         }
         if (viewerOpen) PoseitDarkTheme(dialog) else dialog()
@@ -295,7 +295,6 @@ private fun PhotosPage(
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val onTab = onBack == null
     val hasPhotos = state.photos.isNotEmpty()
-    val atRest by remember(grid) { derivedStateOf { grid.firstVisibleItemIndex == 0 || grid.lastScrolledBackward } }
 
     Scaffold(
         modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -339,12 +338,7 @@ private fun PhotosPage(
                         onDelete = { onDelete(state.selected) },
                     )
                 } else if (onTab && hasPhotos) {
-                    ExtendedFloatingActionButton(
-                        text = { Text("Camera") },
-                        icon = { Sym(PoseitIcons.PhotoCameraFill, if (atRest) null else "Open camera") },
-                        onClick = onOpenCamera,
-                        expanded = atRest,
-                    )
+                    CameraButton(grid, onOpenCamera)
                 }
             }
         },
@@ -431,21 +425,4 @@ private fun OlderPhotos(onAllowAccess: () -> Unit) {
         )
         TextButton(onAllowAccess) { Text("Allow access") }
     }
-}
-
-@Composable
-private fun DeleteDialog(count: Int, onDismiss: () -> Unit, onDelete: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Sym(PoseitIcons.Delete, null) },
-        title = { Text(if (count == 1) "Delete this photo?" else "Delete ${photoCount(count)}?") },
-        text = { Text(if (count == 1) "It also disappears from your gallery." else "They also disappear from your gallery.") },
-        confirmButton = {
-            Button(
-                onDelete,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
-            ) { Text("Delete") }
-        },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
-    )
 }

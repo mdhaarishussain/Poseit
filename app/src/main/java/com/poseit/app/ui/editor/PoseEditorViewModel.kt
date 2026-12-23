@@ -258,11 +258,6 @@ class PoseEditorViewModel(
         persist()
     }
 
-    fun select(index: Int) {
-        if (index in figures.indices) selected = index
-        persist()
-    }
-
     // ---- toolbar ---------------------------------------------------------------------------------------------
 
     fun undo() {

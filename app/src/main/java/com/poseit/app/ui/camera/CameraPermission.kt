@@ -1,13 +1,7 @@
 package com.poseit.app.ui.camera
 
 import android.Manifest
-import android.app.Activity
-import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.ContextWrapper
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,14 +14,11 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -51,29 +42,15 @@ import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.poseit.app.pose.PoseTemplate
+import com.poseit.app.ui.components.MainButton
 import com.poseit.app.ui.components.PoseImage
 import com.poseit.app.ui.components.PoseitIcons
 import com.poseit.app.ui.components.Sym
+import com.poseit.app.ui.findActivity
+import com.poseit.app.ui.openAppSettings
 import com.poseit.app.ui.theme.Dimens
 
 private const val PREFS = "poseit_camera_permissions"
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
-/** Opens Poseit's page in the system settings, where a permission that was denied for good can be given. */
-internal fun Context.openAppSettings() {
-    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    try {
-        startActivity(intent)
-    } catch (e: ActivityNotFoundException) {
-        safely { startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    }
-}
 
 /**
  * One runtime permission. It remembers whether it was ever asked for, because Android answers "never asked" and "denied
@@ -191,10 +168,10 @@ internal fun CameraPermissionScreen(
                 )
             }
         }
-        Button(
+        MainButton(
+            if (deniedForGood) "Open settings" else "Allow camera",
             if (deniedForGood) onOpenSettings else onAllow,
-            shapes = ButtonDefaults.shapes(),
-            modifier = Modifier.fillMaxWidth().padding(Dimens.screen).heightIn(min = 56.dp),
-        ) { Text(if (deniedForGood) "Open settings" else "Allow camera", style = MaterialTheme.typography.titleMedium) }
+            Modifier.padding(Dimens.screen),
+        )
     }
 }

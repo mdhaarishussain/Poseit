@@ -53,6 +53,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.poseit.app.appContainer
 import com.poseit.app.pose.PoseTemplate
+import com.poseit.app.ui.components.CameraButton
 import com.poseit.app.ui.components.EmptyState
 import com.poseit.app.ui.components.PoseImage
 import com.poseit.app.ui.components.PoseitIcons

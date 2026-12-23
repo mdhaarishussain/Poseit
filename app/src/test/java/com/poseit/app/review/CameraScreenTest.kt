@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.Settings
 import android.util.Log
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso
 import com.poseit.app.PoseitApp
 import com.poseit.app.camera.DeviceTilt
 import com.poseit.app.data.AppSettings
@@ -237,6 +239,37 @@ class CameraScreenTest {
         tap("Make the picture small again")
         compose.waitForIdle()
         compose.onAllNodesWithText(pose.tips.first(), useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun `back answers what is on top`() {
+        val done = mutableListOf<String>()
+        state = state.copy(handsFree = false)
+        val leave = object : OnBackPressedCallback(true) { override fun handleOnBackPressed() { done += "leave" } }
+        // First, so it comes after everything the screen adds, as the navigation does.
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.addCallback(leave) }
+        show(CameraActions(keepPhoto = { done += "keep"; state = state.copy(ui = state.ui.copy(review = null)) }))
+        fun back() {
+            Espresso.pressBack()
+            compose.waitForIdle()
+        }
+
+        tap("More")
+        compose.waitForIdle()
+        back()
+        compose.onAllNodesWithText("Take the photo for me").assertCountEquals(0)
+
+        tap("Picture of ${state.ui.pose!!.name}. Show it large with the steps")
+        compose.waitForIdle()
+        ui { it.copy(review = PhotoReview(Uri.parse("content://photo/1"), 90)) }
+        back()
+        assertEquals("the photo first, though the sample is still open", listOf("keep"), done)
+        compose.onNodeWithContentDescription("Make the picture small again").assertIsDisplayed()
+        back()
+        compose.onAllNodes(hasContentDescription("Make the picture small again")).assertCountEquals(0)
+        assertEquals(listOf("keep"), done)
+        back()
+        assertEquals(listOf("keep", "leave"), done)
     }
 
     @Test

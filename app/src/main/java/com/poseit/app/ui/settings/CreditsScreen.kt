@@ -61,7 +61,7 @@ import com.poseit.app.ui.theme.Dimens
 fun CreditsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val photos = remember(context) { context.appContainer.posePhotos }
-    // The credits, a photo's sheet over them, or a licence's text in their place; back goes the same way.
+    // The credits, a photo's sheet over them, or a licence's text in their place.
     var photoId by rememberSaveable { mutableStateOf<String?>(null) }
     var licenceAsset by rememberSaveable { mutableStateOf<String?>(null) }
     val photo = photoId?.let(photos::photoFor)
@@ -78,14 +78,7 @@ fun CreditsScreen(onBack: () -> Unit) {
             CreditsList(photos, list, onBack, onPhoto = { photoId = it.poseId }, onLicence = { licenceAsset = it.asset })
         }
     }
-    if (photo != null && licence == null) {
-        PhotoCreditSheet(
-            photo = photo,
-            photos = photos,
-            onReadLicence = { licenceAsset = photo.licenceTextPath },
-            onDismiss = { photoId = null },
-        )
-    }
+    if (photo != null) PhotoCreditSheet(photo, onDismiss = { photoId = null })
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)

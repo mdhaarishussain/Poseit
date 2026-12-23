@@ -38,18 +38,10 @@ import com.poseit.app.ui.components.Sym
 import com.poseit.app.ui.theme.Dimens
 import kotlinx.coroutines.launch
 
-/** The full text of a licence, as shipped with the app. */
+/** A licence with its full text, as shipped with the app. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LicencePage(licence: Licence, photos: PosePhotos, onBack: () -> Unit) {
-    // One item per paragraph: a licence is several screens of text, too much to lay out in one piece.
-    val paragraphs by produceState<List<String>?>(null, licence) {
-        value = runCatching { photos.licenceText(licence.asset) }.getOrDefault("")
-            .split("\n\n").filter { it.isNotBlank() }
-            // The files indent and centre with spaces, for a page 80 characters wide.
-            .map { it.trim('\n').lines().joinToString("\n") { line -> line.trim() } }
-    }
-    val browser = LocalUriHandler.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
@@ -59,39 +51,57 @@ internal fun LicencePage(licence: Licence, photos: PosePhotos, onBack: () -> Uni
             TopAppBar(
                 title = { Text(licence.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { BackButton(onBack) },
-                actions = {
-                    IconButton(
-                        { if (!browser.tryOpen(licence.url)) scope.launch { snackbar.showSnackbar(NO_BROWSER) } },
-                        shapes = IconButtonDefaults.shapes(),
-                    ) { Sym(PoseitIcons.OpenInNew, "Open its web page") }
-                },
+                actions = { WebPageButton(licence.url, onNoBrowser = { scope.launch { snackbar.showSnackbar(NO_BROWSER) } }) },
                 scrollBehavior = scroll,
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
-        val text = paragraphs
-        when {
-            text == null -> Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) { Loading() }
-            text.isEmpty() -> Text(
-                "The text didn't load. It is also at ${licence.url}",
-                Modifier.padding(padding).padding(Dimens.screen),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-            else -> SelectionContainer {
-                LazyColumn(
-                    Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = Dimens.screen,
-                        end = Dimens.screen,
-                        top = padding.calculateTopPadding() + 8.dp,
-                        bottom = padding.calculateBottomPadding() + Dimens.section,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) { items(text) { Text(it, style = MaterialTheme.typography.bodyMedium) } }
+        LicenceBody(
+            licence,
+            photos,
+            Modifier.fillMaxSize(),
+            PaddingValues(
+                start = Dimens.screen,
+                end = Dimens.screen,
+                top = padding.calculateTopPadding() + 8.dp,
+                bottom = padding.calculateBottomPadding() + Dimens.section,
+            ),
+        )
+    }
+}
+
+/** The text itself, scrolling. */
+@Composable
+internal fun LicenceBody(licence: Licence, photos: PosePhotos, modifier: Modifier = Modifier, contentPadding: PaddingValues) {
+    // One item per paragraph: a licence is several screens of text, too much to lay out in one piece.
+    val paragraphs by produceState<List<String>?>(null, licence) {
+        value = runCatching { photos.licenceText(licence.asset) }.getOrDefault("")
+            .split("\n\n").filter { it.isNotBlank() }
+            // The files indent and centre with spaces, for a page 80 characters wide.
+            .map { it.trim('\n').lines().joinToString("\n") { line -> line.trim() } }
+    }
+    val text = paragraphs
+    when {
+        text == null -> Box(modifier.padding(contentPadding), contentAlignment = Alignment.Center) { Loading() }
+        text.isEmpty() -> Text(
+            "The text didn't load. It is also at ${licence.url}",
+            modifier.padding(contentPadding),
+            style = MaterialTheme.typography.bodyLarge,
+        )
+        else -> SelectionContainer {
+            LazyColumn(modifier, contentPadding = contentPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(text) { Text(it, style = MaterialTheme.typography.bodyMedium) }
             }
         }
     }
+}
+
+/** Opens a licence's own page in the browser. */
+@Composable
+internal fun WebPageButton(url: String, onNoBrowser: () -> Unit) {
+    val browser = LocalUriHandler.current
+    IconButton({ if (!browser.tryOpen(url)) onNoBrowser() }, shapes = IconButtonDefaults.shapes()) { Sym(PoseitIcons.OpenInNew, "Open its web page") }
 }
 
 internal const val NO_BROWSER = "This phone has no app for opening web pages"

@@ -67,6 +67,7 @@ import com.poseit.app.pose.Joint
 import com.poseit.app.pose.library.BuiltInPoses
 import com.poseit.app.ui.components.BackButton
 import com.poseit.app.ui.components.EmptyState
+import com.poseit.app.ui.components.MainButton
 import com.poseit.app.ui.components.PoseImage
 import com.poseit.app.ui.components.PoseitIcons
 import com.poseit.app.ui.components.SectionTitle

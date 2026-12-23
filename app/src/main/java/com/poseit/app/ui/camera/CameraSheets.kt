@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -26,13 +25,10 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -42,8 +38,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,7 +49,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -72,6 +69,8 @@ import com.poseit.app.data.Strictness
 import com.poseit.app.pose.PoseCategory
 import com.poseit.app.pose.PoseSource
 import com.poseit.app.pose.PoseTemplate
+import com.poseit.app.ui.components.ChoiceButtons
+import com.poseit.app.ui.components.MainButton
 import com.poseit.app.ui.components.PoseImage
 import com.poseit.app.ui.components.PoseitIcons
 import com.poseit.app.ui.components.Sym
@@ -185,36 +184,7 @@ private fun <T> ChoiceRow(@DrawableRes icon: Int, title: String, choices: List<T
     Column(Modifier.padding(bottom = 8.dp)) {
         ListItem(headlineContent = { Text(title) }, leadingContent = { Sym(icon, null) }, colors = rowColors())
         // Under the title, past the icon.
-        Choices(choices, chosen, label, onChoose, Modifier.padding(start = Dimens.screen + 40.dp, end = Dimens.screen))
-    }
-}
-
-/** Connected buttons of which one is on. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun <T> Choices(
-    choices: List<T>,
-    chosen: T,
-    label: (T) -> String,
-    onChoose: (T) -> Unit,
-    modifier: Modifier = Modifier,
-    weight: (T) -> Float = { 1f },
-) {
-    Row(modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        choices.forEachIndexed { i, choice ->
-            ToggleButton(
-                checked = choice == chosen,
-                onCheckedChange = { onChoose(choice) },
-                modifier = Modifier.weight(weight(choice)).heightIn(min = 48.dp).semantics { role = Role.RadioButton },
-                shapes = when (i) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    choices.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-                colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-                contentPadding = PaddingValues(horizontal = 4.dp),
-            ) { Text(label(choice), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        }
+        ChoiceButtons(choices, chosen, label, onChoose, Modifier.padding(start = Dimens.screen + 40.dp, end = Dimens.screen))
     }
 }
 
@@ -249,6 +219,9 @@ private fun <T> MenuRow(@DrawableRes icon: Int, title: String, choices: List<T>,
 @Composable
 private fun BrightnessRow(index: Int, range: IntRange, onChange: (Int) -> Unit) {
     var value by remember(index) { mutableFloatStateOf(index.toFloat()) }
+    // Only a keyboard moves the focus, as with every other row: Android 8 gives it to the first control that takes it,
+    // which was this one, and the sheet opened scrolled down to it.
+    val keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard
     ListItem(
         headlineContent = { Text("Brightness") },
         leadingContent = { Sym(PoseitIcons.LightMode, null) },
@@ -256,7 +229,7 @@ private fun BrightnessRow(index: Int, range: IntRange, onChange: (Int) -> Unit) 
             Slider(
                 value = value.coerceIn(range.first.toFloat(), range.last.toFloat()),
                 onValueChange = { value = it; onChange(it.roundToInt()) },
-                modifier = Modifier.semantics { contentDescription = "Brightness" },
+                modifier = Modifier.focusProperties { canFocus = keyboard }.semantics { contentDescription = "Brightness" },
                 valueRange = range.first.toFloat()..range.last.toFloat(),
             )
         },
@@ -371,13 +344,9 @@ internal fun PhotoshootOptions(initial: TimerOption.Photoshoot?, onSet: (TimerOp
         Text("Photoshoot", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         Text("One photo after another, so you can keep moving. Start it with the shutter.", style = MaterialTheme.typography.bodyLarge)
         Text("How many photos", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
-        Choices(TimerOption.SHOT_CHOICES, shots, { if (it == 0) "Until I stop" else "$it" }, { shots = it }, weight = { if (it == 0) 2.2f else 1f })
+        ChoiceButtons(TimerOption.SHOT_CHOICES, shots, { if (it == 0) "Until I stop" else "$it" }, { shots = it }, weight = { if (it == 0) 2.2f else 1f })
         Text("Time between them", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
-        Choices(TimerOption.INTERVAL_CHOICES, interval, { "$it s" }, { interval = it })
-        Button(
-            { onSet(TimerOption.Photoshoot(shots, interval)) },
-            shapes = ButtonDefaults.shapes(),
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 56.dp),
-        ) { Text("Use photoshoot", style = MaterialTheme.typography.titleMedium) }
+        ChoiceButtons(TimerOption.INTERVAL_CHOICES, interval, { "$it s" }, { interval = it })
+        MainButton("Use photoshoot", { onSet(TimerOption.Photoshoot(shots, interval)) }, Modifier.padding(top = 12.dp))
     }
 }

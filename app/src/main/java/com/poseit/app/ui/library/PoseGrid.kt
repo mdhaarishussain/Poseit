@@ -12,12 +12,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
@@ -25,8 +20,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import com.poseit.app.pose.PoseTemplate
 import com.poseit.app.ui.components.PoseCard
-import com.poseit.app.ui.components.PoseitIcons
-import com.poseit.app.ui.components.Sym
 import com.poseit.app.ui.theme.Dimens
 
 /** Two on a phone, more on a tablet. */
@@ -71,18 +64,6 @@ internal fun LazyGridScope.poseItems(
         aspect = if (pose.isWide) pose.frameAspect else 3f / 4f,
         favorite = pose.id in favorites,
         onFavorite = onToggleFavorite?.let { { it(pose.id) } },
-    )
-}
-
-/** Opens the camera. Shrinks to its icon while scrolling down, out of the way of the pictures. */
-@Composable
-internal fun CameraButton(grid: LazyGridState, onClick: () -> Unit) {
-    val expanded by remember(grid) { derivedStateOf { !grid.lastScrolledForward || !grid.canScrollBackward } }
-    ExtendedFloatingActionButton(
-        text = { Text("Camera") },
-        icon = { Sym(PoseitIcons.PhotoCameraFill, if (expanded) null else "Camera") },
-        onClick = onClick,
-        expanded = expanded,
     )
 }
 
