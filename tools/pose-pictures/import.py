@@ -129,7 +129,9 @@ def measure(people, figs, ref, aspect, size):
     who = assign(people, figs); have = [(p, f, r) for p, f, r in zip(who, figs, ref) if p]
     if not have: return None
     P = np.array([p[0][n] for p, f, r in have for n in BODY if n in f["inside"]]); T = np.array([(r[0] if r else f["points"])[n] for p, f, r in have for n in BODY if n in f["inside"]])
-    h, o = fit(P, T, min(size[1], size[0] / aspect), size, aspect); off, dist, head = {}, [], []
+    h, o = fit(P, T, min(size[1], size[0] / aspect), size, aspect)
+    if len(have) < len(figs): h = min(size[1], size[0] / aspect); o = (np.array(size) - h * np.array([aspect, 1])) / 2      # somebody was missed: keep the whole picture
+    off, dist, head = {}, [], []
     for k, (p, f, r) in enumerate(have):
         q = {n: (np.array(v) - o) / h for n, v in p[0].items()}; tag = f"person {who.index(p) + 1}, " if len(figs) > 1 else ""
         dist += [min(math.dist(q[n], f["points"][n]), math.dist(q[n], r[0][n]) if r else 9) for n in BODY if n in f["inside"]]
