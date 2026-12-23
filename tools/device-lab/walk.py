@@ -429,6 +429,10 @@ def settings(w):
     w.step("Back up my poses", tap_scroll("Back up my poses"), in_front("documentsui"))
     w.step("The back-up is saved", "=Save", see="Exported|Couldn't")
     w.step("Credits", tap_scroll("Credits and licences"), see="Pictures of the poses|Made for Poseit")
+    w.step("A photo's credit", tap_scroll("Photo of a person in the Hand on hip pose"), see="=Changes")
+    w.step("Its licence", "=Licence", see="Open its web page")
+    w.step("Back leads to the credit, then to the list", lambda p: p.back(), lambda p: p.see("=Changes", 4) and None, lambda p: p.back(),
+           lambda p: p.gone("=Changes", 4) and None, see="Photos from Mixkit")
     w.step("Out of settings", leave_to_tabs)
 
 
