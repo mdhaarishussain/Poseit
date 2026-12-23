@@ -1,0 +1,17 @@
+{
+ "sit_armchair_lounge": ["ok", "Reads clearly, but the raised elbow points back instead of straight up as in the template; that keeps the face visible (that elbow is about 20 % of the frame height off)."],
+ "couple_back_hug": ["ok", "The hug reads well; the back partner's face is about a third hidden behind the front partner's head."],
+ "couple_dip": ["ok", "Good dip; the follower's arm goes around the leader's neck, higher than the template's stretched arm."],
+ "couple_cheek_kiss": ["ok", "Kiss and embrace read well; her right forearm sinks slightly into his shirt."],
+ "floor_low_crouch": ["ok", "A real crouch on the balls of the feet; knees and hips sit lower than in the template (4 % mean error), which is not reachable with real leg lengths."],
+ "lean_foot_on_wall": ["ok", "The foot is on the wall behind him, but from the front it is hard to see that the sole touches the wall."],
+ "group_walk_line": ["ok", "The right person's jacket arm is bent at the shoulder with the elbow down; the template's raised elbow is not possible with the hand at the shoulder. The hanging jacket looks a bit flat."],
+ "group_jump": ["ok", "Reads well; the raised hands of the left and middle person overlap, as in the template."],
+ "group_levels": ["ok", "Three clear levels; the front person's shoes touch the bottom edge of the frame."],
+ "selfie_high_angle": ["ok", "Good, but only the lower half of the raised phone is inside the frame."],
+ "pro_blazer_pocket": ["ok", "Pocket hand and front hand are right, but he wears a shirt, not a blazer."],
+ "stand_collar_touch": ["ok", "Hand rests just below the collar rather than pinching its edge."],
+ "port_collar_adjust": ["ok", "Hand rests just below the collar rather than pinching its edge."],
+ "fun_laugh_bend": ["ok", "Bend and hands are right; the face smiles but does not really laugh."],
+ "port_face_frame": ["ok", "Hands frame the jaw, but the fingers curl at the cheeks more than the text's open palms."]
+}
