@@ -1,0 +1,1 @@
+06:17:32.636 E CameraViewModel: No pose result for 6006 ms, starting the detector again

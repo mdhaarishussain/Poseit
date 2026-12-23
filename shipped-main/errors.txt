@@ -1,0 +1,3 @@
+06:15:06.894 E CameraViewModel: No pose result for 6019 ms, starting the detector again
+06:17:07.162 E ConsumerBase: [ImageReader-1280x960f21m4-3261-0] abandonLocked: ConsumerBase is abandoned!   (x9)
+06:17:12.606 E ConsumerBase: [SurfaceTexture-0-3261-0] abandonLocked: ConsumerBase is abandoned!   (x3)
