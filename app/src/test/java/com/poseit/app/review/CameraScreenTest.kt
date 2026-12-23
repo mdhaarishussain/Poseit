@@ -539,7 +539,8 @@ class CameraScreenTest {
     fun `a photo taken with a finger says nothing about the next one`() {
         var ui by mutableStateOf(CameraUiState())
         lateinit var byHand: MutableState<Boolean>
-        compose.setContent { byHand = rememberTakenByHand(ui) }
+        var countdown by mutableStateOf<Int?>(null)
+        compose.setContent { byHand = rememberTakenByHand(ui, countdown) }
         fun next(change: CameraUiState.() -> CameraUiState) {
             ui = ui.change()
             compose.waitForIdle()
@@ -556,6 +557,11 @@ class CameraScreenTest {
         byHand.value = true
         next { copy(capturing = true) }
         next { copy(capturing = false) }
+        assertFalse(byHand.value)
+        // One that failed too fast to be seen here ends when the next countdown starts.
+        byHand.value = true
+        countdown = 3
+        compose.waitForIdle()
         assertFalse(byHand.value)
     }
 

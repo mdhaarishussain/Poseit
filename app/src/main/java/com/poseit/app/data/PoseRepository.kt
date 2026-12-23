@@ -134,21 +134,28 @@ class PoseRepository(private val context: Context) {
     private suspend fun loadCustom(): List<PoseTemplate> = withContext(Dispatchers.IO) {
         fileMutex.withLock {
             if (!file.exists()) return@withLock emptyList()
-            val content = try {
-                PoseJson.read(file.readText())
-            } catch (e: IOException) {
-                Log.e(TAG, "Could not read custom poses", e)
-                PoseJson.Content(emptyList(), complete = false)
-            }
+            val content = readCustom() ?: readCustom() ?: PoseJson.Content(emptyList(), complete = false)
             // The next save replaces the file; what it holds must not be lost with it.
             if (!content.complete) keepDamagedFile()
             content.poses.map { it.copy(referenceImage = imageHere(it.referenceImage), outlineImage = imageHere(it.outlineImage)) }
         }
     }
 
+    /** Null when the storage gives an error, which can pass. */
+    private fun readCustom(): PoseJson.Content? = try {
+        PoseJson.read(file.readText())
+    } catch (e: IOException) {
+        Log.e(TAG, "Could not read custom poses", e)
+        null
+    }
+
     private fun keepDamagedFile() {
-        Log.e(TAG, "Some custom poses can't be read; keeping the file as $DAMAGED")
-        val copy = File(file.parentFile, DAMAGED)
+        // Once per damaged file, and a second one doesn't replace the first copy.
+        val first = File(file.parentFile, DAMAGED)
+        val kept = runCatching { first.exists() && first.readBytes().contentEquals(file.readBytes()) }.getOrDefault(false)
+        if (kept) return
+        val copy = if (first.exists()) File(file.parentFile, "${System.currentTimeMillis()}-$DAMAGED") else first
+        Log.e(TAG, "Some custom poses can't be read; keeping the file as ${copy.name}")
         try {
             file.copyTo(copy, overwrite = true)
         } catch (e: IOException) {

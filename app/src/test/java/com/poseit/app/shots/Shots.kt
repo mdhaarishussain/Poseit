@@ -31,7 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The owner's phone, a Samsung Galaxy M32 5G: 720 x 1600 at 320 dpi. */
+/** The phone the app is tuned for, a Samsung Galaxy M32 5G: 720 x 1600 at 320 dpi. */
 const val M32 = "w360dp-h800dp-xhdpi"
 
 /** A small old phone: 720 x 1280 at 320 dpi. */

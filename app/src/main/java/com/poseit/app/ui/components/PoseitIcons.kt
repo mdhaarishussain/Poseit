@@ -54,7 +54,6 @@ object PoseitIcons {
     val LightMode = R.drawable.sym_light_mode
     val Lightbulb = R.drawable.sym_lightbulb
     val Mobile = R.drawable.sym_mobile
-    val MobileLandscape = R.drawable.sym_mobile_landscape
     val MoreVert = R.drawable.sym_more_vert
     val MotionPhotosAuto = R.drawable.sym_motion_photos_auto
     val NoPhotography = R.drawable.sym_no_photography

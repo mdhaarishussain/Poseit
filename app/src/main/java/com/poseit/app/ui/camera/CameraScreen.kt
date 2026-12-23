@@ -136,7 +136,7 @@ private fun LiveCamera(vm: CameraViewModel, onBack: () -> Unit, onOpenGallery: (
     LaunchedEffect(Unit) { if (context.needsLegacyStoragePermission() && !storage.askedBefore) askStorage(thenShoot = false) }
 
     // ---- the shutter: on screen, or a volume key (also a selfie stick or remote)
-    var takenByHand by rememberTakenByHand(ui)
+    var takenByHand by rememberTakenByHand(ui, countdown)
     fun shoot(byHand: Boolean) {
         if (session == null && context.needsLegacyStoragePermission()) {
             askStorage(thenShoot = true)
@@ -253,10 +253,12 @@ private fun LiveCamera(vm: CameraViewModel, onBack: () -> Unit, onOpenGallery: (
  * starts without: over as soon as nothing is taken or shown any more, whether it was kept, taken again or failed.
  */
 @Composable
-internal fun rememberTakenByHand(ui: CameraUiState): MutableState<Boolean> {
+internal fun rememberTakenByHand(ui: CameraUiState, countdown: Int?): MutableState<Boolean> {
     val byHand = remember { mutableStateOf(false) }
     val over = !ui.capturing && ui.review == null
     LaunchedEffect(over) { if (over) byHand.value = false }
+    // A tap that fails at once can begin and end within one frame, which the line above never sees.
+    LaunchedEffect(countdown) { if (countdown != null) byHand.value = false }
     return byHand
 }
 

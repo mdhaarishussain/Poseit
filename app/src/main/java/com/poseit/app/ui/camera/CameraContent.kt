@@ -176,8 +176,14 @@ internal fun CameraContent(
     val ui = state.ui
     var sheet by rememberSaveable { mutableStateOf<CameraSheet?>(null) }
     BackHandler(ui.review != null, actions.keepPhoto)
-    // Leaving now would lose the photo that is being saved.
-    BackHandler(ui.capturing) {}
+    // Back waits for the photo that is being saved, but not for ever: a camera that hangs must let people go.
+    var waited by remember { mutableStateOf(false) }
+    LaunchedEffect(ui.capturing) {
+        waited = false
+        delay(BACK_WAITS_MS)
+        waited = true
+    }
+    BackHandler(ui.capturing && !waited) {}
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim)) {
         // Under the photo just taken nothing of the camera is there for a screen reader.
         Box(if (ui.review != null) Modifier.clearAndSetSemantics {} else Modifier) {
@@ -360,6 +366,9 @@ private val SampleCorner = TransformOrigin(0.12f, 0.12f)
 
 /** How long the poses stay after a tap on the name of the pose, from the last one picked. */
 internal const val POSES_MILLIS = 8000L
+
+/** How long Back waits for a photo that is being saved; it is saved without the screen too. */
+private const val BACK_WAITS_MS = 3000L
 
 /** How long the words keep their place while there is nothing to say. */
 internal const val QUIET_MILLIS = 3000L

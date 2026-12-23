@@ -34,7 +34,7 @@ POSES = ROOT / "app" / "src" / "main" / "assets" / "pose_samples"
 # Colour roles of ui/theme/Color.kt: surfaceContainer, onSurface, onSurfaceVariant.
 LIGHT = {"card": "#F9ECE2", "text": "#201A15", "soft": "#5C4D42"}
 DARK = {"card": "#251E19", "text": "#F3E6DD", "soft": "#D7C3B4"}
-CORAL = "#DB340D"
+CORAL = "#C92D08"
 SUCCESS, ON_SUCCESS = "#78DC87", "#00390F"
 # A thin edge round a screenshot, so that light ones show on white and dark ones on black.
 EDGE = "#A08D80"

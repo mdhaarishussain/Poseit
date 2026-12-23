@@ -358,7 +358,8 @@ private fun PhonePlacement(camera: CameraAdvice) {
     ) {
         PlacementRow(PoseitIcons.Height, camera.height.label, camera.height.advice)
         PlacementRow(PoseitIcons.FramePerson, camera.shot.label, camera.shot.howTo)
-        if (camera.landscape) PlacementRow(PoseitIcons.MobileLandscape, "Phone on its side") else PlacementRow(PoseitIcons.Mobile, "Phone upright")
+        // Always: the camera screen stays in portrait, and nobody can be followed lying on their side.
+        PlacementRow(PoseitIcons.Mobile, "Phone upright", if (camera.landscape) "This one is wide, so step back until everyone fits." else null)
         camera.note?.let { PlacementRow(PoseitIcons.Lightbulb, "Good to know", it) }
     }
 }
