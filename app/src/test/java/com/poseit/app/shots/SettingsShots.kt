@@ -26,10 +26,6 @@ import org.robolectric.annotation.Config
 @OptIn(ExperimentalRoborazziApi::class)
 class SettingsShots : Shots() {
 
-    @Composable
-    private fun LargeText(content: @Composable () -> Unit) =
-        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f), content = content)
-
     private fun waitForText(text: String) {
         compose.waitUntil(5_000) { compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
         // The guide's example picture is decoded on another thread.
