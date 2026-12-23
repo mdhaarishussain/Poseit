@@ -317,7 +317,7 @@ def upgrade_photo(w):
     w.step("My poses", leave_to_tabs, "=Saved", "=My poses", pause(1.5), see=f"={TRACED}")
     w.step("The person in the photo from 1.2.0", create_from_photo(200), limit=240)
     new_camera(w, TRACED, first=True)
-    w.step("Its photo as the guide", "=More", lambda p: p.scroll_to("Guide on the picture") and None, "=Picture", pause(1), lambda p: p.back(), pause(2),
+    w.step("Its photo as the guide", "=More", lambda p: p.scroll_to("Guide") and None, "=Picture", pause(1), lambda p: p.back(), pause(2),
            see=SHUTTER, wait=10)
     new_photos(w)
     new_restart(w, [TRACED])
