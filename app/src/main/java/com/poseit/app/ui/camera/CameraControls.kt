@@ -2,9 +2,13 @@ package com.poseit.app.ui.camera
 
 import android.net.Uri
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -14,12 +18,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -53,6 +57,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -81,13 +86,15 @@ import kotlinx.coroutines.flow.collectLatest
 
 /**
  * @param flash null on a camera without one
- * @param poseName the pose, where there is no room for the strip that shows it; opens the pose picker
+ * @param showPoseName while the strip, which has the name otherwise, isn't there or is too small for it
  */
 @Composable
 internal fun CameraTopRow(
     flash: FlashMode?,
     timer: TimerOption,
-    poseName: String?,
+    poseName: String,
+    showPoseName: Boolean,
+    capturing: Boolean,
     onClose: () -> Unit,
     onFlash: () -> Unit,
     onTimer: (TimerOption) -> Unit,
@@ -96,20 +103,8 @@ internal fun CameraTopRow(
     onMore: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().height(TopRowHeight).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClose, shapes = IconButtonDefaults.shapes()) { Sym(PoseitIcons.Close, "Close camera") }
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            if (poseName != null) {
-                TextButton(
-                    onPoses,
-                    shapes = ButtonDefaults.shapes(),
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-                    contentPadding = PaddingValues(start = 12.dp, end = 4.dp),
-                ) {
-                    Text(poseName, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                    Sym(PoseitIcons.KeyboardArrowDown, "Choose another pose")
-                }
-            }
-        }
+        IconButton(onClose, shapes = IconButtonDefaults.shapes(), enabled = !capturing) { Sym(PoseitIcons.Close, "Close camera") }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { PoseNameButton(poseName, showPoseName, onPoses) }
         if (flash != null) {
             IconButton(onFlash, shapes = IconButtonDefaults.shapes()) {
                 when (flash) {
@@ -121,6 +116,21 @@ internal fun CameraTopRow(
         }
         TimerButton(timer, onTimer, onPhotoshoot)
         IconButton(onMore, shapes = IconButtonDefaults.shapes()) { Sym(PoseitIcons.MoreVert, "More") }
+    }
+}
+
+@Composable
+private fun PoseNameButton(name: String, visible: Boolean, onClick: () -> Unit) {
+    AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut()) {
+        TextButton(
+            onClick,
+            shapes = ButtonDefaults.shapes(),
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+            contentPadding = PaddingValues(start = 12.dp, end = 4.dp),
+        ) {
+            Text(name, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+            Sym(PoseitIcons.KeyboardArrowDown, "Choose another pose")
+        }
     }
 }
 
@@ -177,17 +187,20 @@ internal val StripNameHeight = 26.sp
 internal val StripPicturesHeight = 76.dp
 private val StripPictureWidth = 49.dp
 private val StripItem = StripPictureWidth + 10.dp
+private val StripFade = 40.dp
 
 /**
  * The poses in a row; the one in the middle is the one to copy. Swiping picks whichever stops in the middle, a tap picks
  * directly, "All" at the end opens the picker.
  *
+ * @param showName the name of the current pose over the pictures
  * @param width of the strip, to centre its pictures
  */
 @Composable
 internal fun PoseStrip(
     poses: List<PoseTemplate>,
     current: PoseTemplate?,
+    showName: Boolean,
     mirrored: Boolean,
     currentMirrored: Boolean,
     width: Dp,
@@ -199,15 +212,21 @@ internal fun PoseStrip(
     val index = poses.indexOfFirst { it.id == current?.id }
     FollowSelection(list, index)
     PickCentred(list) { poses.getOrNull(it)?.let(onSelect) }
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
-        Text(
-            current?.name ?: "No pose",
-            Modifier.padding(horizontal = 24.dp),
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-        )
+    Column(
+        modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = if (showName) Arrangement.SpaceBetween else Arrangement.Center,
+    ) {
+        if (showName) {
+            Text(
+                current?.name ?: "No pose",
+                Modifier.padding(horizontal = 24.dp),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
         Box(Modifier.height(StripPicturesHeight)) {
             LazyRow(
                 Modifier.fillMaxSize(),
@@ -276,20 +295,24 @@ private fun StripPicture(pose: PoseTemplate, selected: Boolean, mirrored: Boolea
     }
 }
 
-/** Stays at the end of the strip; the pictures slide under it. */
+/** Stays at the end of the strip; the pictures fade out before it. */
 @Composable
 private fun AllPosesButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(modifier, color = MaterialTheme.colorScheme.scrim) {
-        Surface(
-            onClick = onClick,
-            modifier = Modifier.padding(start = 8.dp, end = 12.dp, top = 5.dp, bottom = 5.dp).size(56.dp, StripPicturesHeight - 10.dp)
-                .semantics { contentDescription = "All poses" },
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Sym(PoseitIcons.GridView, null)
-                Text("All", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
+    val behind = MaterialTheme.colorScheme.scrim
+    Row(modifier) {
+        Spacer(Modifier.size(StripFade, StripPicturesHeight).background(Brush.horizontalGradient(0f to behind.copy(alpha = 0f), 0.75f to behind)))
+        Surface(color = behind) {
+            Surface(
+                onClick = onClick,
+                modifier = Modifier.padding(end = 12.dp, top = 5.dp, bottom = 5.dp).size(56.dp, StripPicturesHeight - 10.dp)
+                    .semantics { contentDescription = "All poses" },
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Sym(PoseitIcons.GridView, null)
+                    Text("All", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
     }
@@ -315,24 +338,25 @@ internal fun ShutterRow(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LastPhotoButton(lastPhoto, onPhotos)
+        LastPhotoButton(lastPhoto, enabled = !capturing, onPhotos)
         Shutter(running, timer, capturing, enabled, matched, frames, onShutter)
-        FilledTonalIconButton(onFlipLens, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) {
+        FilledTonalIconButton(onFlipLens, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp), enabled = !capturing) {
             Sym(PoseitIcons.Cameraswitch, "Switch camera")
         }
     }
 }
 
 @Composable
-private fun LastPhotoButton(photo: Uri?, onClick: () -> Unit) {
+private fun LastPhotoButton(photo: Uri?, enabled: Boolean, onClick: () -> Unit) {
     if (photo == null) {
-        FilledTonalIconButton(onClick, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) {
+        FilledTonalIconButton(onClick, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp), enabled = enabled) {
             Sym(PoseitIcons.PhotoLibrary, "Your photos")
         }
     } else {
         Surface(
             onClick,
             Modifier.size(56.dp).semantics { contentDescription = "Your photos" },
+            enabled = enabled,
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) { AsyncImage(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }

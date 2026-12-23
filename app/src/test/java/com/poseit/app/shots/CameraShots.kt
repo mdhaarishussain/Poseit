@@ -82,6 +82,14 @@ class CameraShots : Shots() {
         hint = hint("Bring your right hand closer to your body", part = BodyPart.RIGHT_ARM),
     )
 
+    @Test fun leg() = camera(
+        "leg", pose = "stand_crossed_ankles", score = 58, hint = hint("Left foot in front of your right", part = BodyPart.LEFT_LEG),
+    )
+
+    @Test fun mirroredCorrection() = camera(
+        "front_correction", pose = "stand_hand_in_hair", mirrored = true, score = 62, hint = hint("Left hand behind your head", part = BodyPart.LEFT_ARM),
+    )
+
     @Test fun matched() = camera("matched", score = 100, matched = true, capture = CaptureState.Countdown(2, 0.45f, manual = false), countdown = 2)
 
     @Test fun bright() = camera(
@@ -115,7 +123,7 @@ class CameraShots : Shots() {
         it.copy(ui = it.ui.copy(aspect = SceneAspect.RATIO_1_1))
     }
 
-    @Test fun tall() = camera("tall", score = 40, hint = hint("Step back", HintKind.FRAMING)) {
+    @Test fun tall() = camera("tall", pose = "stand_hand_in_hair", score = 40, hint = hint("Left hand behind your head", part = BodyPart.LEFT_ARM)) {
         it.copy(ui = it.ui.copy(aspect = SceneAspect.RATIO_9_16))
     }
 
@@ -130,6 +138,11 @@ class CameraShots : Shots() {
     @Test @Config(qualifiers = SMALL)
     fun small() = camera("small", pose = "stand_hand_in_hair", hint = hint("Raise your left hand", part = BodyPart.LEFT_ARM), score = 62)
 
+    @Test @Config(qualifiers = SMALL) fun smallPoses() = camera("small_poses", photo = null, hint = hint("Step into the frame", HintKind.NO_PERSON), score = null)
+
+    @Test @Config(qualifiers = SMALL)
+    fun smallMatched() = camera("small_matched", score = 100, matched = true, capture = CaptureState.Countdown(2, 0.45f, manual = false), countdown = 2)
+
     @Test @Config(qualifiers = SMALL) fun smallTip() = camera("tip_small", score = 30) { it.copy(showTip = true) }
 
     @Test fun largeText() = camera(
@@ -139,11 +152,15 @@ class CameraShots : Shots() {
 
     @Test fun largeTextTip() = camera("tip_large_text", score = 30, fontScale = 1.3f) { it.copy(showTip = true) }
 
-    @Test fun review() {
+    @Test fun review() = review("review")
+
+    @Test @Config(qualifiers = SMALL) fun reviewSmall() = review("review_small")
+
+    private fun review(name: String) {
         compose.mainClock.autoAdvance = false
         show(1f) { Screen("stand_hand_on_hip", screen("stand_hand_on_hip").let { it.copy(ui = it.ui.copy(review = PhotoReview(photoUri("stand_hand_on_hip"), 90))) }, frames(null)) }
         compose.mainClock.advanceTimeBy(1600)
-        captureCamera("review")
+        captureCamera(name)
     }
 
     @Test fun permission() = page("permission") { CameraPermissionScreen(BuiltInPoses.all.first(), false, {}, {}, {}) }
