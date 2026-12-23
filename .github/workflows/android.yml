@@ -31,11 +31,23 @@ jobs:
           path: app/src/main/assets/models
           key: mediapipe-models-v1
 
+      # The Android versions that Robolectric runs the tests on; downloading them now and then fails.
+      - name: Cache Robolectric's Android versions
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+
       - name: Unit tests (pose engine)
         run: ./gradlew :pose-core:test --console=plain
 
       - name: App tests (Robolectric UI flows + screenshots)
-        run: ./gradlew :app:testDebugUnitTest --console=plain
+        # Again only if a download failed, never because a test did.
+        run: |
+          ./gradlew :app:testDebugUnitTest --console=plain || {
+            grep -rql "Failed to fetch maven artifact" app/build/test-results
+            ./gradlew :app:testDebugUnitTest --console=plain
+          }
 
       - name: Build debug + release APKs
         run: ./gradlew :app:assembleDebug :app:assembleRelease --console=plain

@@ -52,8 +52,17 @@ jobs:
         run: |
           ./gradlew :app:processReleaseMainManifest --console=plain -q
           python3 tools/device-lab/manifest.py app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
       - name: Tests and screen pictures
-        run: ./gradlew :pose-core:test :app:testDebugUnitTest --continue --console=plain -q
+        # Again only if a download failed, never because a test did.
+        run: |
+          ./gradlew :pose-core:test :app:testDebugUnitTest --continue --console=plain -q || {
+            grep -rql "Failed to fetch maven artifact" app/build/test-results
+            ./gradlew :app:testDebugUnitTest --console=plain -q
+          }
       - name: Failed tests
         if: always()
         run: python3 tools/device-lab/failures.py

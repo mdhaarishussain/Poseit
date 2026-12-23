@@ -42,10 +42,10 @@ release is signed with the same key.
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/pose-page-dark.webp">
     <img src="docs/images/screens/pose-page.webp" width="32%" alt="The page of the pose Hat in the wind: a large picture of a person walking with one hand on their hat, one sentence about the pose, and the button Try this pose.">
   </picture>
-  <img src="docs/images/screens/camera-hint.webp" width="32%" alt="The camera: the sample picture small in the corner, a white outline of the pose around the person, their left arm marked in coral, and the hint Left hand to your waist in large letters.">
+  <img src="docs/images/screens/camera-hint.webp" width="32%" alt="The camera: the sample picture small in the corner, a white outline of the pose around the person, a coral arrow from their left hand to the waist, and the hint Left hand to your waist in large letters.">
   <br>
-  <img src="docs/images/screens/camera-match.webp" width="32%" alt="The camera a moment later: the person has a hand on their hip, the outline is green, the hint says Hold still, and a large 2 counts down to the photo.">
-  <img src="docs/images/screens/camera-keep.webp" width="32%" alt="After the shot: the photo, the question Keep this one? and buttons to share it, retake it or keep it.">
+  <img src="docs/images/screens/camera-match.webp" width="32%" alt="The camera a moment later: the person has a hand on their hip, the outline is green, the hint says Hold still, and a large 3 counts down to the photo.">
+  <img src="docs/images/screens/camera-keep.webp" width="32%" alt="After the shot: the photo, the sample picture beside the words Keeping in 3, and buttons to share it, retake it or keep it.">
   <img src="docs/images/screens/from-a-photo.webp" width="32%" alt="Copy a pose from a photo: two example pictures, one with an outline around the person, a line on which photos work best, and the button Choose a photo.">
 </p>
 

@@ -343,7 +343,7 @@ def main(w):
     w.step("More closed", lambda p: p.back(), see=SHUTTER)
     w.step("Retake deletes the photo", note_count, SHUTTER, pause(3), photo_count(+1), "Retake", photo_count(-1), see=SHUTTER, wait=10, limit=60, photo=True)
     # Whoever leaves right after the shutter still has the photo.
-    w.step("Shutter, and home at once", SHUTTER, lambda p: p.home(), pause(4), photo_count(+1), lambda p: p.launch(),
+    w.step("Shutter, and home at once", SHUTTER, lambda p: p.home(), pause(4), lambda p: p.launch(), photo_count(+1),
            lambda p: p.tap_if("Keep", 5) and None, see=SHUTTER, wait=15, limit=80, photo=True)
     w.step("Shutter", note_count, SHUTTER, pause(3), photo_count(+1), limit=60, photo=True)
     w.step("Keep the second one", lambda p: p.tap_if("Keep", 3) and None, see=SHUTTER, wait=10)
