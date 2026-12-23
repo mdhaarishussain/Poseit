@@ -42,11 +42,11 @@ jobs:
         run: ./gradlew :pose-core:test --console=plain
 
       - name: App tests (Robolectric UI flows + screenshots)
-        # Again only if a download failed, never because a test did.
+        # Again only if Maven Central turned a download away, never because a test failed: then from Google's copy of it.
         run: |
           ./gradlew :app:testDebugUnitTest --console=plain || {
             grep -rql "Failed to fetch maven artifact" app/build/test-results
-            ./gradlew :app:testDebugUnitTest --console=plain
+            ./gradlew :app:testDebugUnitTest --console=plain -ProbolectricRepoUrl=https://maven-central.storage-download.googleapis.com/maven2
           }
 
       - name: Build debug + release APKs
