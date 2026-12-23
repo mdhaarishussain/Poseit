@@ -360,7 +360,7 @@ def own_pose(w):
     w.step("Save sheet", "=Save", see="Save as a new pose|Save pose")
     w.step("Saved as my pose", save_new_pose, pause(2), see="Saved as a new pose|Pose saved|My pose|Try this pose")
     w.step("It is under My poses", back_to("=Saved", 5), "=Saved", "My poses", pause(1.5))
-    w.step("Create from a photo", create_from_photo, limit=90)
+    w.step("Create from a photo", create_from_photo(), limit=90)
     w.step("Back again", leave_to_tabs)
 
 
@@ -376,19 +376,22 @@ def save_new_pose(p):
     p.d.click(*max(buttons or [n], key=lambda n: n.centre[1]).centre)
 
 
-def create_from_photo(p):
-    p.tap("From a photo")
-    p.tap("Choose a photo", 8)
-    time.sleep(3)
-    p.look()
-    w, h = p.size()
-    pick = p.match("Photo taken|Poseit_|IMG_|image")
-    p.d.click(*(pick.centre if pick else (w // 6, int(h * .55))))
-    p.tap_if("Add|Done", 1.5)
-    n = p.see("Save pose|Nobody found|Too little|Can't look|doesn't open|isn't supported", 40)
-    if plain(n.text) != "save pose":
-        raise AssertionError(n.words[0])
-    return "found the person in the photo"
+def create_from_photo(patience=40):
+    def do(p):
+        p.tap("From a photo")
+        p.tap("Choose a photo", 8)
+        time.sleep(3)
+        p.look()
+        w, h = p.size()
+        pick = p.match("Photo taken|Poseit_|IMG_|image")
+        p.d.click(*(pick.centre if pick else (w // 6, int(h * .55))))
+        t0 = time.time()
+        p.tap_if("Add|Done", 1.5)
+        n = p.see("Save pose|Nobody found|Too little|Can't look|doesn't open|isn't supported", patience)
+        if plain(n.text) != "save pose":
+            raise AssertionError(n.words[0])
+        return f"found the person in the photo after {time.time() - t0:.0f} s"
+    return do
 
 
 def leave_to_tabs(p):
@@ -505,6 +508,8 @@ def shipped(w):
     w.step("Shutter", note_count, SHUTTER, pause(5), photo_count(+1), limit=60)
     w.step("The photo", pull_photo)
     w.step("Front camera", lambda p: p.tap_if("Keep", 3) and None, "Switch camera", pause(4), live_camera)
+    w.step("Leave the camera", "Close camera", back_to("=Saved", 5), "=Saved", "My poses", see="From a photo")
+    w.step("It finds the person in a photo", create_from_photo(200), limit=230)
 
 
 def tracking_started(p):
@@ -575,18 +580,6 @@ def released(w):
     w.step("Settings", back_to("Settings"), "Settings", pause(1.5))
 
 
-def shutter(w):
-    """Only the released app's camera and one photo."""
-    w.step("First launch", fresh, see="Skip", wait=30)
-    w.step("Home", "Skip", pause(1.5), "Get started", PERMISSION, see="Search poses", wait=15)
-    w.step("Camera", "Pose camera", see=SHUTTER, wait=20)
-    w.step("The camera shows a picture", pause(3), live_camera)
-    w.step("Shutter", note_count, SHUTTER, pause(6), photo_count(+1), limit=60)
-    w.step("Shutter again", note_count, SHUTTER, pause(6), photo_count(+1), limit=60)
-    w.step("The photo", pull_photo)
-    w.step("Front camera", "Switch camera", pause(4), live_camera)
-
-
 def tracking_state(p):
     p.find("Pose match|Nobody detected|Pose detection unavailable|Pose matching unavailable", 12)
     hit = p.match("Pose detection unavailable|Pose matching unavailable|Pose detection couldn't start")
@@ -596,7 +589,7 @@ def tracking_state(p):
     return hit.words[0] if hit else "nothing said: " + p.text()[:120]
 
 
-SCENARIOS = dict(main=main, denied=denied, long=long, small=small, shipped=shipped, released=released, shutter=shutter)
+SCENARIOS = dict(main=main, denied=denied, long=long, small=small, shipped=shipped, released=released)
 
 if __name__ == "__main__":
     signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(TimeoutError()))
