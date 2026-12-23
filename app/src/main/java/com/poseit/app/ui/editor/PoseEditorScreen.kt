@@ -102,7 +102,7 @@ fun PoseEditorScreen(basePoseId: String?, onBack: () -> Unit, onSaved: (id: Stri
                     Button(
                         { naming = true },
                         shapes = ButtonDefaults.shapes(),
-                        modifier = Modifier.padding(end = 12.dp),
+                        modifier = Modifier.padding(start = 8.dp, end = 12.dp),
                         enabled = !viewModel.loading,
                     ) { Text("Save") }
                 },
