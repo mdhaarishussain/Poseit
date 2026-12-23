@@ -366,7 +366,7 @@ def own_pose(w):
 
 def top_of_list(p):
     for _ in range(4):
-        p.swipe(.5, .3, .5, .8, 180)
+        p.swipe(.5, .3, .5, .8, 400)  # a quicker one counts as a tap on a slow phone
 
 
 def save_new_pose(p):
