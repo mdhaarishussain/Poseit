@@ -38,6 +38,8 @@ data class AppSettings(
     val handRaise: Boolean = true,
     /** Camera quick setting "Hints are for": the name of a com.poseit.app.ui.camera.AudienceMode. */
     val audience: String = "AUTO",
+    /** The short "how it works" card of the camera was read. */
+    val cameraTipSeen: Boolean = false,
 )
 
 /** Countdown lengths offered by both Settings and the camera's quick settings, so each shows the other's choice. */
@@ -66,6 +68,7 @@ class SettingsRepository(private val context: Context) {
         val onboarding = booleanPreferencesKey("onboarding_done")
         val handRaise = booleanPreferencesKey("hand_raise")
         val audience = stringPreferencesKey("audience")
+        val cameraTip = booleanPreferencesKey("camera_tip_seen")
     }
 
     val settings: Flow<AppSettings> = context.settingsStore.data.map { it.toSettings() }
@@ -87,6 +90,7 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.onboarding] = s.onboardingDone
             prefs[Keys.handRaise] = s.handRaise
             prefs[Keys.audience] = s.audience
+            prefs[Keys.cameraTip] = s.cameraTipSeen
         }
     }
 
@@ -107,6 +111,7 @@ class SettingsRepository(private val context: Context) {
             onboardingDone = this[Keys.onboarding] ?: d.onboardingDone,
             handRaise = this[Keys.handRaise] ?: d.handRaise,
             audience = this[Keys.audience] ?: d.audience,
+            cameraTipSeen = this[Keys.cameraTip] ?: d.cameraTipSeen,
         )
     }
 }
