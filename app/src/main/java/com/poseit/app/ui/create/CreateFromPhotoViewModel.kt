@@ -10,8 +10,6 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.poseit.app.data.PoseRepository
-import com.poseit.app.detect.PersonSegmenter
-import com.poseit.app.detect.PoseDetector
 import com.poseit.app.pose.Joint
 import com.poseit.app.pose.PoseCategory
 import com.poseit.app.pose.PoseTag
@@ -27,28 +25,31 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.util.UUID
 
 /** Where the "create from photo" flow is. */
-enum class CreateStep { INTRO, LOADING, DETECTING, NO_PERSON, ERROR, REVIEW }
+enum class CreateStep { CHOOSE, OPENING, FINDING, PROBLEM, REVIEW }
 
-enum class OutlineStatus { IDLE, WORKING, READY, UNAVAILABLE }
+/** Why there is no pose to review. */
+enum class CreateProblem { UNREADABLE, NOBODY, CUT_OFF, NO_TRACKING }
 
-data class CreateUiState(
-    val step: CreateStep = CreateStep.INTRO,
+internal data class CreateUiState(
+    val step: CreateStep = CreateStep.CHOOSE,
+    val problem: CreateProblem? = null,
     /** The picked photo, upright and downscaled. */
     val photo: Bitmap? = null,
-    /** Detected people in image-normalised coordinates, ordered left to right. */
-    val people: List<Skeleton> = emptyList(),
-    /** Indices into [people] that will be saved. */
+    /** Who was found, ordered left to right. */
+    val people: List<PhotoPerson> = emptyList(),
+    /** Indices into [people] that will be saved; never empty in the review. */
     val selected: Set<Int> = emptySet(),
-    val outline: Bitmap? = null,
-    val outlineStatus: OutlineStatus = OutlineStatus.IDLE,
-    val errorMessage: String? = null,
+    /** The selected people cut out of [photo], see [PhotoPeople.cutout]; null when that isn't possible. */
+    val cutout: Bitmap? = null,
+    /** Being saved, or saved and about to leave the screen. */
     val saving: Boolean = false,
 ) {
     val imageAspect: Float get() = photo?.let { it.width.toFloat() / it.height.coerceAtLeast(1) } ?: (3f / 4f)
-    val selectedPeople: List<Skeleton> get() = selected.sorted().mapNotNull { people.getOrNull(it) }
+    val selectedPeople: List<PhotoPerson> get() = selected.sorted().mapNotNull { people.getOrNull(it) }
 }
 
 sealed interface CreateEvent {
@@ -60,82 +61,99 @@ sealed interface CreateEvent {
 internal const val POSE_NAME_MAX_LENGTH = 40
 
 /**
- * Pick a photo -> decode it upright -> detect up to 4 people (MediaPipe, accurate model) -> let the user choose who to
- * keep and name the pose -> save the reference JPEG, the segmentation outline PNG and the custom template.
+ * Pick a photo -> decode it upright -> find up to 4 people in it (MediaPipe, accurate model) -> let the user choose who
+ * to keep and name the pose -> save the reference JPEG, the outline PNG and the custom template.
+ *
+ * @param findPeople see [PhotoPeople.find]; replaced in tests, which have no native libraries
  */
-class CreateFromPhotoViewModel(
+class CreateFromPhotoViewModel internal constructor(
     context: Context,
     private val poseRepository: PoseRepository,
+    private val findPeople: (Bitmap) -> List<PhotoPerson>?,
 ) : ViewModel() {
+
+    constructor(context: Context, poseRepository: PoseRepository) :
+        this(context, poseRepository, { PhotoPeople.find(context.applicationContext, it, MAX_PEOPLE) })
 
     private val appContext = context.applicationContext
 
-    var state by mutableStateOf(CreateUiState())
+    internal var state by mutableStateOf(CreateUiState())
         private set
 
     var name by mutableStateOf("")
     var category by mutableStateOf(PoseCategory.CUSTOM)
     var tags by mutableStateOf<Set<PoseTag>>(emptySet())
 
+    /** The name a pose gets when the field is left empty. */
+    var suggestedName by mutableStateOf("")
+        private set
+
     private val _events = Channel<CreateEvent>(Channel.BUFFERED)
     val events: Flow<CreateEvent> = _events.receiveAsFlow()
 
     private var analyzeJob: Job? = null
-    private var outlineJob: Job? = null
+    private var cutoutJob: Job? = null
 
-    fun onPhotoPicked(uri: Uri) {
+    fun onPhotoPicked(uri: Uri) = analyze {
+        state = CreateUiState(step = CreateStep.OPENING)
+        withContext(Dispatchers.IO) { PhotoLoader.loadUpright(appContext, uri, MAX_SIDE) }
+    }
+
+    /** Looks at the same photo again, after body tracking failed. */
+    fun retry() {
+        val photo = state.photo ?: return
+        analyze { photo }
+    }
+
+    private fun analyze(open: suspend () -> Bitmap?) {
         analyzeJob?.cancel()
-        outlineJob?.cancel()
+        cutoutJob?.cancel()
         analyzeJob = viewModelScope.launch {
-            state = CreateUiState(step = CreateStep.LOADING)
-            val photo = withContext(Dispatchers.IO) { PhotoLoader.loadUpright(appContext, uri, MAX_SIDE) }
+            val photo = open()
             if (photo == null) {
-                state = CreateUiState(step = CreateStep.ERROR, errorMessage = "Couldn't open that photo. Try another one.")
+                state = CreateUiState(step = CreateStep.PROBLEM, problem = CreateProblem.UNREADABLE)
                 return@launch
             }
-            state = state.copy(step = CreateStep.DETECTING, photo = photo)
-            val detected = withContext(Dispatchers.Default) { detect(photo) }
-            if (detected == null) {
-                state = state.copy(step = CreateStep.ERROR, errorMessage = "Pose detection isn't available on this device right now.")
+            state = CreateUiState(step = CreateStep.FINDING, photo = photo)
+            val found = withContext(Dispatchers.Default) { findPeople(photo) }
+            val people = found.orEmpty().filter { it.skeleton.isUsable() }.sortedBy { centerX(it.skeleton) }.take(MAX_PEOPLE)
+            val problem = when {
+                found == null -> CreateProblem.NO_TRACKING
+                found.isEmpty() -> CreateProblem.NOBODY
+                people.isEmpty() -> CreateProblem.CUT_OFF
+                else -> null
+            }
+            if (problem != null) {
+                state = CreateUiState(step = CreateStep.PROBLEM, problem = problem, photo = photo)
                 return@launch
             }
-            val people = detected
-                .filter { person -> person.points.keys.count { person.isVisible(it, MIN_VISIBILITY) } >= MIN_VISIBLE_JOINTS }
-                .sortedBy { centerX(it) }
-                .take(MAX_PEOPLE)
-            if (people.isEmpty()) {
-                state = state.copy(step = CreateStep.NO_PERSON)
-                return@launch
-            }
-            if (name.isBlank()) name = nextDefaultName()
-            state = state.copy(step = CreateStep.REVIEW, people = people, selected = people.indices.toSet())
-            startOutline(photo)
+            val cutout = withContext(Dispatchers.Default) { cutout(photo, people) }
+            suggestedName = nextDefaultName()
+            if (name.isBlank()) name = suggestedName
+            state = CreateUiState(step = CreateStep.REVIEW, photo = photo, people = people, selected = people.indices.toSet(), cutout = cutout)
         }
     }
 
-    /** Back to the explainer (e.g. "pick another photo" from an error). */
+    /** Back to choosing a photo. */
     fun reset() {
         analyzeJob?.cancel()
-        outlineJob?.cancel()
+        cutoutJob?.cancel()
         state = CreateUiState()
     }
 
     fun togglePerson(index: Int) {
         val s = state
-        if (index !in s.people.indices) return
+        val photo = s.photo ?: return
+        if (s.saving || index !in s.people.indices) return
         val next = if (index in s.selected) s.selected - index else s.selected + index
         // At least one person has to stay selected.
-        if (next.isNotEmpty()) state = s.copy(selected = next)
-    }
-
-    private fun startOutline(photo: Bitmap) {
-        outlineJob?.cancel()
-        state = state.copy(outline = null, outlineStatus = OutlineStatus.WORKING)
-        outlineJob = viewModelScope.launch {
-            val outline = withContext(Dispatchers.Default) { segment(photo) }
-            if (state.photo === photo) {
-                state = state.copy(outline = outline, outlineStatus = if (outline != null) OutlineStatus.READY else OutlineStatus.UNAVAILABLE)
-            }
+        if (next.isEmpty()) return
+        val changed = s.copy(selected = next)
+        state = changed
+        cutoutJob?.cancel()
+        cutoutJob = viewModelScope.launch {
+            val cutout = withContext(Dispatchers.Default) { cutout(photo, changed.selectedPeople) }
+            state = state.copy(cutout = cutout)
         }
     }
 
@@ -154,25 +172,19 @@ class CreateFromPhotoViewModel(
             val refFile = File(refsDir, "$id.jpg")
             val outlineFile = File(refsDir, "${id}_outline.png")
             try {
-                // The outline preview is usually ready by now; otherwise wait for it (or make it now).
-                outlineJob?.join()
-                val outline = when (state.outlineStatus) {
-                    OutlineStatus.READY -> state.outline
-                    OutlineStatus.UNAVAILABLE -> null
-                    else -> withContext(Dispatchers.Default) { segment(photo) }
-                }
+                val outline = withContext(Dispatchers.Default) { PhotoPeople.outline(people) }
                 val outlinePath = withContext(Dispatchers.IO) {
                     if (!PhotoLoader.write(photo, refFile, Bitmap.CompressFormat.JPEG, JPEG_QUALITY)) {
-                        throw java.io.IOException("Could not write the reference photo")
+                        throw IOException("Could not write the reference photo")
                     }
-                    // A missing outline is fine: the mannequin and the photo still work as guides.
+                    // A missing outline is fine: the drawn figure and the photo still work as guides.
                     outline?.takeIf { PhotoLoader.write(it, outlineFile, Bitmap.CompressFormat.PNG, 100) }?.let { outlineFile.absolutePath }
                 }
                 val template: PoseTemplate = CustomPoseFactory.fromDetection(
                     id = id,
                     name = poseName,
                     category = poseCategory,
-                    people = people,
+                    people = people.map { it.skeleton },
                     imageAspect = s.imageAspect,
                     referenceImage = refFile.absolutePath,
                     createdAt = System.currentTimeMillis(),
@@ -184,44 +196,28 @@ class CreateFromPhotoViewModel(
                 cleanup(refFile, outlineFile)
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Could not save pose from photo", e)
-                cleanup(refFile, outlineFile)
-                _events.send(CreateEvent.Message("Couldn't save the pose. Try again."))
-            } catch (e: Error) {
-                // NotImplementedError / OutOfMemoryError from a dependency: report instead of crashing.
-                Log.e(TAG, "Could not save pose from photo", e)
-                cleanup(refFile, outlineFile)
-                _events.send(CreateEvent.Message("Couldn't save the pose. Try again."))
-            } finally {
-                state = state.copy(saving = false)
+                saveFailed(e, refFile, outlineFile)
+            } catch (e: OutOfMemoryError) {
+                saveFailed(e, refFile, outlineFile)
             }
         }
+    }
+
+    private suspend fun saveFailed(error: Throwable, vararg files: File) {
+        Log.e(TAG, "Could not save pose from photo", error)
+        cleanup(*files)
+        state = state.copy(saving = false)
+        _events.send(CreateEvent.Message("Couldn't save the pose. Try again."))
     }
 
     private fun cleanup(vararg files: File) {
         files.forEach { runCatching { it.delete() } }
     }
 
-    /** Runs MediaPipe on [photo]. Null when the detector can't run at all (missing model, native crash, ...). */
-    private fun detect(photo: Bitmap): List<Skeleton>? = try {
-        // Still-photo only: no live-stream (GPU) landmarker, so the full model is loaded once, not twice.
-        PoseDetector(appContext, accurate = true, maxPoses = MAX_PEOPLE, liveStream = false).use { it.detectStill(photo) }
-    } catch (e: Exception) {
-        Log.e(TAG, "Pose detection failed", e)
-        null
-    } catch (e: Error) {
-        // NotImplementedError, UnsatisfiedLinkError, OutOfMemoryError ... must not crash the screen.
-        Log.e(TAG, "Pose detection failed", e)
-        null
-    }
-
-    private fun segment(photo: Bitmap): Bitmap? = try {
-        PersonSegmenter(appContext).use { it.createGuide(photo) }
-    } catch (e: Exception) {
-        Log.w(TAG, "Segmentation failed", e)
-        null
-    } catch (e: Error) {
-        Log.w(TAG, "Segmentation failed", e)
+    private fun cutout(photo: Bitmap, people: List<PhotoPerson>): Bitmap? = try {
+        PhotoPeople.cutout(photo, people)
+    } catch (e: OutOfMemoryError) {
+        Log.w(TAG, "Not enough memory for the cut-out", e)
         null
     }
 
@@ -243,8 +239,18 @@ class CreateFromPhotoViewModel(
         const val MAX_PEOPLE = 4
         private const val MAX_SIDE = 1600
         private const val JPEG_QUALITY = 90
-        const val MIN_VISIBILITY = 0.5f
-        private const val MIN_VISIBLE_JOINTS = 4
         private const val TAG = "CreateFromPhoto"
     }
 }
+
+/** Fewest clearly visible joints that make a pose. */
+private const val MIN_VISIBLE_JOINTS = 4
+
+/** Whether enough of someone can be seen to copy them: a face alone, or a stray arm, is no pose. */
+private fun Skeleton.isUsable(): Boolean {
+    val seen = visibleJoints()
+    return seen.size >= MIN_VISIBLE_JOINTS && (Joint.LEFT_SHOULDER in seen || Joint.RIGHT_SHOULDER in seen)
+}
+
+/** The joints the photo really shows (and the saved pose will have). */
+internal fun Skeleton.visibleJoints(): Set<Joint> = points.keys.filterTo(mutableSetOf()) { isVisible(it, CustomPoseFactory.MIN_VISIBILITY) }

@@ -243,7 +243,7 @@ fun PoseFigure(pose: PoseTemplate, modifier: Modifier = Modifier, mirrored: Bool
         val rect = fitFrameRect(size, pose.frameAspect)
         clipRect(rect.left, rect.top, rect.right, rect.bottom) {
             figures.forEachIndexed { i, figure ->
-                drawPoseFigure(figure, pose.frameAspect, rect, FigurePaint(outline = contour, partColors = FigureColors.person(i)))
+                drawPerson(figure, pose.frameAspect, rect, PersonLook.of(i), contour)
             }
         }
     }
