@@ -75,6 +75,14 @@ class PosePageShots : Shots() {
 
     @Test @Config(qualifiers = SMALL) fun small() = shot("pose_small", before = { systemBars() }) { Page(pose("stand_sunglasses")) }
     @Test @Config(qualifiers = SMALL) fun smallPhoto() = shot("pose_small_photo", before = { toPhoto() }) { Page(pose("stand_hand_on_hip")) }
+    @Test @Config(qualifiers = SMALL) fun smallDark() = shot("pose_small", dark = true, before = { systemBars() }) { Page(pose("walk_across")) }
+    @Test fun menu() {
+        shot("pose_menu_behind", before = { systemBars() }) { Page(drawn) }
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.waitForIdle()
+        captureScreen("pose_menu")
+    }
+
     @Test fun largeText() = shot("pose_large", before = { systemBars() }) { LargeText { Page(pose("walk_hat_hold")) } }
     @Test fun largeTextSteps() = shot("pose_large_steps", before = { scrollTo("Where to put the phone") }) { LargeText { Page(pose("walk_hat_hold")) } }
 
@@ -92,6 +100,16 @@ class PosePageShots : Shots() {
         compose.onNodeWithContentDescription("Flip left and right").performClick()
         compose.onNode(hasText("Try this pose") and hasClickAction()).performClick()
         assertEquals(listOf("stand_hand_on_hip" to false, "stand_hand_on_hip" to true), tried)
+    }
+
+    /** The photo can't be flipped, so while it shows there is no button for it. */
+    @Test
+    fun flipIsForThePictureOnly() {
+        compose.setContent { PoseitTheme { Page(pose("sit_one_knee_up")) } }
+        compose.onNodeWithContentDescription("Flip left and right").assertExists()
+        compose.onNodeWithText("See a real photo").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Flip left and right").assertDoesNotExist()
     }
 
     /** Name and button on the first screen, whatever the pose and with a photo or without. */

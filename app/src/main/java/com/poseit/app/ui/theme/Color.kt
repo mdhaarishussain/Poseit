@@ -11,7 +11,8 @@ import androidx.compose.ui.graphics.Color
  */
 
 internal val PoseitLightColors = lightColorScheme(
-    primary = Color(0xFFDB340D),
+    // Dark enough for text on every surface up to the containers (4.5:1).
+    primary = Color(0xFFC92D08),
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFFFDAD2),
     onPrimaryContainer = Color(0xFF630F00),
@@ -45,7 +46,7 @@ internal val PoseitLightColors = lightColorScheme(
     surfaceContainer = Color(0xFFF9ECE2),
     surfaceContainerHigh = Color(0xFFF3E6DD),
     surfaceContainerHighest = Color(0xFFEDE0D7),
-    surfaceTint = Color(0xFFDB340D),
+    surfaceTint = Color(0xFFC92D08),
     scrim = Color(0xFF000000),
 )
 
@@ -54,7 +55,7 @@ internal val PoseitDarkColors = darkColorScheme(
     onPrimary = Color(0xFF450700),
     primaryContainer = Color(0xFF941B00),
     onPrimaryContainer = Color(0xFFFFE2DC),
-    inversePrimary = Color(0xFFCD2900),
+    inversePrimary = Color(0xFFC92D08),
     secondary = Color(0xFFE5BFA9),
     onSecondary = Color(0xFF432B1C),
     secondaryContainer = Color(0xFF573C2D),

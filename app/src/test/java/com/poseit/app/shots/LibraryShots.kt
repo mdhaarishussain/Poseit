@@ -6,8 +6,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -39,6 +43,7 @@ import com.poseit.app.ui.library.SavedScreen
 import com.poseit.app.ui.library.SavedUiState
 import com.poseit.app.ui.theme.PoseitTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
 
@@ -89,6 +94,29 @@ class LibraryShots : Shots() {
     private val used = listOf("group_arms_around", "stand_hand_on_hip", "couple_dip", "selfie_peace", "lean_foot_on_wall", "sit_high_perch")
 
     @Test fun returning() = shot("library_returning", before = { systemBars() }) { Library(state(recent = used)) }
+    @Test fun returningDark() = shot("library_returning", dark = true, before = { systemBars() }) { Library(state(recent = used)) }
+    /** One or two used poses don't get a row. */
+    @Test fun usedOne() = shot("library_used_one", before = { systemBars() }) { Library(state(recent = used.take(1))) }
+    @Test @Config(qualifiers = SMALL) fun returningSmall() = shot("library_returning_small", before = { systemBars() }) { Library(state(recent = used)) }
+    @Test fun returningLargeText() = shot("library_returning_large", before = { systemBars() }) { LargeText { Library(state(recent = used)) } }
+    @Test @Config(qualifiers = SMALL) fun smallScrolled() = shot("library_small_scrolled", before = { systemBars(); scrollDown() }) { Library(state()) }
+
+    /** On the first screen the camera button leaves the chips and the hearts alone. */
+    @Test fun cameraButtonIsClear() = cameraButtonIsClear(emptyList())
+    @Test fun cameraButtonIsClearReturning() = cameraButtonIsClear(used)
+    @Test @Config(qualifiers = SMALL) fun cameraButtonIsClearSmall() = cameraButtonIsClear(emptyList())
+    @Test @Config(qualifiers = "w360dp-h720dp-xhdpi") fun cameraButtonIsClearMedium() = cameraButtonIsClear(used)
+
+    private fun cameraButtonIsClear(recent: List<String>) {
+        compose.setContent { PoseitTheme { Library(state(recent = recent)) } }
+        systemBars()
+        val button = compose.onNode(hasContentDescription("Camera") and hasClickAction()).getBoundsInRoot()
+        val hearts = compose.onAllNodes(hasContentDescription("favourites", substring = true)).let { all -> List(all.fetchSemanticsNodes().size) { all[it].getBoundsInRoot() } }
+        for (other in hearts + compose.onNodeWithContentDescription("Filters").getBoundsInRoot()) {
+            val apart = other.right <= button.left || other.bottom <= button.top || other.top >= button.bottom
+            assertTrue("camera button $button covers $other", apart)
+        }
+    }
 
     @Test fun scrolled() = shot("library_scrolled", before = { systemBars(); scrollDown(2) }) { Library(state()) }
     @Test fun scrolledDark() = shot("library_scrolled", dark = true, before = { systemBars(); scrollDown(3) }) { Library(state()) }
@@ -117,10 +145,16 @@ class LibraryShots : Shots() {
     @Test fun largeText() = shot("library_large", before = { systemBars(); scrollDown() }) { LargeText { Library(state()) } }
 
     @Test fun favorites() = shot("saved_favorites", before = { systemBars() }) { Saved(savedState()) }
+    @Test fun favoritesScrolled() = shot("saved_scrolled", before = {
+        systemBars()
+        compose.onNodeWithText("Doorway lean").performTouchInput { swipeUp(startY = 0f, endY = -600f) }
+    }) { Saved(savedState()) }
+    @Test @Config(qualifiers = SMALL) fun favoritesSmall() = shot("saved_small", before = { systemBars() }) { Saved(savedState()) }
     @Test fun favoritesDark() = shot("saved_favorites", dark = true, before = { systemBars() }) { Saved(savedState()) }
     @Test fun noFavorites() = shot("saved_no_favorites", before = { systemBars() }) { Saved(SavedUiState(loading = false)) }
     @Test fun ownPoses() = shot("saved_mine", before = { systemBars() }) { Saved(savedState(), SavedPart.MINE) }
     @Test fun noOwnPoses() = shot("saved_no_mine", before = { systemBars() }) { Saved(SavedUiState(loading = false), SavedPart.MINE) }
+    @Test @Config(qualifiers = SMALL) fun noOwnPosesSmall() = shot("saved_no_mine_small", before = { systemBars() }) { Saved(SavedUiState(loading = false), SavedPart.MINE) }
     @Test @Config(qualifiers = SMALL) fun noOwnPosesLarge() = shot("saved_no_mine_large", dark = true, before = { systemBars() }) {
         LargeText { Saved(SavedUiState(loading = false), SavedPart.MINE) }
     }
@@ -135,17 +169,53 @@ class LibraryShots : Shots() {
             PoseitTheme { if (saved) SavedScreen({}, {}, {}, {}, {}) else LibraryScreen({}, {}, {}) }
         }
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Hand on hip").fetchSemanticsNodes().isNotEmpty() }
-        compose.onAllNodesWithContentDescription("Save pose").onFirst().performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Remove from saved").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithContentDescription("Add Hand on hip to favourites").onFirst().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Remove Hand on hip from favourites").fetchSemanticsNodes().isNotEmpty() }
         saved = true
-        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Remove from saved").fetchSemanticsNodes().size == 1 }
-        compose.onNodeWithContentDescription("Remove from saved").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Remove Hand on hip from favourites").fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithContentDescription("Remove Hand on hip from favourites").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("No favourites yet").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Undo").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Remove from saved").fetchSemanticsNodes().size == 1 }
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Remove Hand on hip from favourites").fetchSemanticsNodes().size == 1 }
         // Leave nothing behind for the other tests.
-        compose.onNodeWithContentDescription("Remove from saved").performClick()
+        compose.onNodeWithContentDescription("Remove Hand on hip from favourites").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithText("No favourites yet").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** A search looks everywhere, also from inside a category, and afterwards the chips are back at "All". */
+    @Test
+    fun searchInsideACategory() {
+        compose.setContent { PoseitTheme { LibraryScreen({}, {}, {}) } }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("All").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Sitting").performClick()
+        compose.onNodeWithContentDescription("Search poses").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("hand on hip")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Hand on hip").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Close search").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("All").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("All").assertIsSelected()
+    }
+
+    /** "Clear filters" brings the chosen chip back into sight, not only back on. */
+    @Test
+    fun clearedCategoryShowsAll() {
+        var filter by mutableStateOf(LibraryFilter(people = PeopleFilter.ME))
+        compose.setContent { PoseitTheme { LibraryContent(state(filter), "", {}, { filter = it }, { filter = LibraryFilter() }, {}, {}, {}, {}) } }
+        filter = filter.copy(category = PoseCategory.GROUP)
+        compose.waitForIdle()
+        assertTrue("scrolled away", compose.onAllNodesWithText("All").fetchSemanticsNodes().none { it.boundsInRoot.width > 0f })
+        compose.onNodeWithText("Clear filters").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("All").assertIsDisplayed().assertIsSelected()
+    }
+
+    /** The confirmation of a deleted pose shows on the screen it was opened from, also when that is Poses. */
+    @Test
+    fun deletedMessage() {
+        var message by mutableStateOf<String?>("Pose deleted")
+        compose.setContent { PoseitTheme { LibraryScreen({}, {}, {}, message = message, onMessageShown = { message = null }) } }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Pose deleted").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(null, message)
     }
 
     /** The real screen with its view model: search as you type, open a pose, close the search. */

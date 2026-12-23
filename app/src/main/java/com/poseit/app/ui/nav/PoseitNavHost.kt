@@ -142,10 +142,13 @@ fun PoseitNavHost(startOnboarding: Boolean) {
             })
         }
         composable(Routes.LIBRARY) { entry ->
+            val message by entry.savedStateHandle.getStateFlow<String?>(MESSAGE, null).collectAsState()
             LibraryScreen(
                 onOpenPose = { id -> nav.ifCurrent(entry) { navigate(Routes.detail(id)) } },
                 onOpenCamera = { id -> nav.ifCurrent(entry) { navigate(Routes.camera(id)) } },
                 onOpenSettings = { nav.ifCurrent(entry) { navigate(Routes.SETTINGS) } },
+                message = message,
+                onMessageShown = { entry.savedStateHandle[MESSAGE] = null },
                 bottomBar = { Bar(entry, MainTab.POSES) },
             )
         }

@@ -68,6 +68,9 @@ import kotlin.math.roundToInt
 
 private const val MAX_VIEW_ZOOM = 4f
 
+/** How far from a dot a finger may land and still grab it. */
+private val REACH = 24.dp
+
 /** How strongly the pose's picture shows behind the figure: enough to compare with, not enough to compete. */
 private const val PICTURE_ALPHA = 0.4f
 
@@ -148,7 +151,7 @@ internal fun EditorCanvas(viewModel: PoseEditorViewModel, picture: Painter?, mod
                 .fillMaxSize()
                 .semantics { contentDescription = "The person in your pose. Drag a dot to bend an arm or a leg." }
                 .pointerInput(viewModel) {
-                    val reach = 24.dp.toPx()
+                    val reach = REACH.toPx()
                     fun viewport() = editorViewport(size.toSize(), viewModel.aspect, padding, zoom, pan)
                     fun clampPan(p: Offset, z: Float) = Offset(
                         p.x.coerceIn(-size.width * z / 2f, size.width * z / 2f),
@@ -211,14 +214,14 @@ internal fun EditorCanvas(viewModel: PoseEditorViewModel, picture: Painter?, mod
                 }
             }
             drawPeople(viewModel, viewport, contour = handles.dot)
-            // What lies outside the photo stays reachable, but fades.
+            // What lies outside the photo shows, faintly, only while something is being dragged.
             val outside = Path().apply {
                 fillType = PathFillType.EvenOdd
                 addRect(Rect(Offset.Zero, size))
                 addPath(frame)
             }
-            drawPath(outside, colors.surface, alpha = 0.8f)
-            drawHandles(viewModel, viewport, handles, lastActive, grown)
+            drawPath(outside, colors.surface, alpha = 1f - 0.25f * grown.coerceIn(0f, 1f))
+            drawHandles(viewModel, viewport, REACH.toPx(), handles, lastActive, grown)
         }
 
         Box(Modifier.aboveFrame { size -> editorViewport(size, viewModel.aspect, padding).frame.top }) { hint() }
@@ -273,13 +276,26 @@ private fun DrawScope.drawPeople(viewModel: PoseEditorViewModel, viewport: Edito
 
 private class HandlePaint(val dot: Color, val edge: Color, val lean: Painter, val move: Painter)
 
-/** The dots of the selected person; the one being dragged ([active]) swells and turns coral, by [grown] (0..1). */
-private fun DrawScope.drawHandles(viewModel: PoseEditorViewModel, viewport: EditorViewport, paint: HandlePaint, active: DragTarget?, grown: Float) {
+/**
+ * The dots of the selected person that a finger with [reach] can grab; the one being dragged ([active]) swells and turns
+ * coral, by [grown] (0..1).
+ */
+private fun DrawScope.drawHandles(
+    viewModel: PoseEditorViewModel,
+    viewport: EditorViewport,
+    reach: Float,
+    paint: HandlePaint,
+    active: DragTarget?,
+    grown: Float,
+) {
     val person = viewModel.figures.getOrNull(viewModel.selected) ?: return
     val unit = person.estimatedUnit(viewModel.aspect) * viewport.frame.height
     val main = (unit * 0.07f).coerceIn(4.dp.toPx(), 6.5.dp.toPx())
     val edge = 2.dp.toPx()
-    val handles = SkeletonEditing.handles(person, viewModel.aspect).sortedBy { if (it.target == active) 2 else if (it.target.isMain) 1 else 0 }
+    val shown = SkeletonEditing.reachableHandles(person, viewModel.aspect, reach / viewport.frame.height)
+    // Dragged out of the picture, or grabbed by the arm itself: its dot shows all the same.
+    val dragged = if (grown > 0f && shown.none { it.target == active }) SkeletonEditing.handles(person, viewModel.aspect).filter { it.target == active } else emptyList()
+    val handles = (shown + dragged).sortedBy { if (it.target == active) 2 else if (it.target.isMain) 1 else 0 }
     for (handle in handles) {
         val center = viewport.toPx(handle.position)
         val swell = if (handle.target == active) grown else 0f

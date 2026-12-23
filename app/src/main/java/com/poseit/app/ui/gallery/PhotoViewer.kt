@@ -22,7 +22,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -55,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.poseit.app.data.SavedPhoto
 import com.poseit.app.ui.components.BackButton
 import com.poseit.app.ui.components.PoseitIcons
+import com.poseit.app.ui.components.PopupMenu
 import com.poseit.app.ui.components.Sym
 import com.poseit.app.ui.theme.PoseitDarkTheme
 import kotlinx.coroutines.CancellationException
@@ -207,7 +207,7 @@ private fun MoreMenu(onOpenElsewhere: () -> Unit, modifier: Modifier = Modifier)
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         IconButton({ open = true }, shapes = IconButtonDefaults.shapes()) { Sym(PoseitIcons.MoreVert, "More") }
-        DropdownMenu(open, onDismissRequest = { open = false }) {
+        PopupMenu(open, onDismiss = { open = false }, gap = (-16).dp) {
             DropdownMenuItem(
                 text = { Text("Open in gallery app") },
                 onClick = {

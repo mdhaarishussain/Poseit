@@ -19,14 +19,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,6 +51,7 @@ import com.poseit.app.ui.components.CameraButton
 import com.poseit.app.ui.components.ChoiceButtons
 import com.poseit.app.ui.components.EmptyState
 import com.poseit.app.ui.components.PoseitIcons
+import com.poseit.app.ui.components.ShowMessage
 import com.poseit.app.ui.components.Sym
 import com.poseit.app.ui.theme.Dimens
 import kotlinx.coroutines.launch
@@ -77,13 +81,7 @@ fun SavedScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(message) {
-        if (message != null) {
-            // Shown in its own scope: clearing the message restarts this effect, which must not cut the snackbar off.
-            onMessageShown()
-            scope.launch { snackbar.showSnackbar(message) }
-        }
-    }
+    ShowMessage(message, snackbar, onMessageShown)
     SavedContent(
         state = state,
         onOpenPose = onOpenPose,
@@ -103,7 +101,7 @@ fun SavedScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SavedContent(
     state: SavedUiState,
@@ -124,10 +122,21 @@ internal fun SavedContent(
     val poses = remember(state, part, columns) {
         LibraryFiltering.inRows(if (part == SavedPart.FAVORITES) state.favorites else state.mine, columns)
     }
+    val bar = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    LaunchedEffect(part, poses.isEmpty()) {
+        // The other part may be at its top, or too short to scroll the title back.
+        if (!grid.canScrollBackward) bar.state.heightOffset = 0f
+    }
     Scaffold(
+        modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
         topBar = {
             Column {
-                TopAppBar(title = { Text("Saved", style = MaterialTheme.typography.headlineMedium) })
+                LargeFlexibleTopAppBar(
+                    title = { Text("Saved") },
+                    // The buttons below stick to the bar: one surface for both.
+                    colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
+                    scrollBehavior = bar,
+                )
                 ChoiceButtons(
                     SavedPart.entries,
                     part,
@@ -175,7 +184,7 @@ private fun NoFavorites(onBrowse: () -> Unit) = EmptyState(
 private fun NoOwnPoses(onCreateFromPhoto: () -> Unit, onDraw: () -> Unit) = EmptyState(
     icon = PoseitIcons.PersonAdd,
     title = "Add your own pose",
-    body = "Seen a photo you’d love to copy? Pick it, and Poseit turns it into a pose. Or draw one yourself.",
+    body = "Pick a photo of someone, and Poseit turns it into a pose. Or draw one yourself.",
     action = {
         Column(Modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onCreateFromPhoto, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {

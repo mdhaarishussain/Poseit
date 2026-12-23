@@ -45,18 +45,19 @@ fun PoseCard(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (onFavorite != null) FavoriteButton(favorite, onFavorite, Modifier.align(Alignment.TopEnd).padding(4.dp))
+        // At the start, where the floating camera button never covers it.
+        if (onFavorite != null) FavoriteButton(pose.name, favorite, onFavorite, Modifier.align(Alignment.TopStart))
     }
 }
 
-/** The heart, readable on any picture. */
+/** The heart, readable on any picture. It takes up the 48dp it can be tapped in, 4dp more on each side than it shows. */
 @Composable
-fun FavoriteButton(favorite: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+fun FavoriteButton(poseName: String, favorite: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     FilledTonalIconToggleButton(
         checked = favorite,
         onCheckedChange = { onToggle() },
         shapes = IconButtonDefaults.toggleableShapes(),
-        modifier = modifier.size(40.dp),
+        modifier = modifier,
         colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
             containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -64,6 +65,10 @@ fun FavoriteButton(favorite: Boolean, onToggle: () -> Unit, modifier: Modifier =
             checkedContentColor = MaterialTheme.colorScheme.primary,
         ),
     ) {
-        Sym(if (favorite) PoseitIcons.FavoriteFill else PoseitIcons.Favorite, if (favorite) "Remove from saved" else "Save pose", Modifier.size(20.dp))
+        Sym(
+            if (favorite) PoseitIcons.FavoriteFill else PoseitIcons.Favorite,
+            if (favorite) "Remove $poseName from favourites" else "Add $poseName to favourites",
+            Modifier.size(20.dp),
+        )
     }
 }

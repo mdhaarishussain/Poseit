@@ -18,8 +18,8 @@ object ProfessionalPoses {
             description = "The profile-picture standard: shoulders angled away, face turned back to the camera and " +
                 "chin pushed slightly forward. Looks approachable and sharp."
             tips(
-                "Turn your shoulders about 30° away from the camera",
-                "Turn your face back toward the lens",
+                "Turn your shoulders a little to one side, not square to the camera",
+                "Turn your face back towards the lens",
                 "Push your chin slightly forward and down to define the jawline",
                 "Smile with your eyes: think of something that made you laugh",
             )
@@ -45,7 +45,7 @@ object ProfessionalPoses {
                 "Relax your shoulders and give a small, confident smile",
             )
             tags(PoseTag.CONFIDENT, PoseTag.OFFICE, PoseTag.CITY, PoseTag.WALL)
-            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "A slightly low camera makes the subject look more authoritative.")
+            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "A slightly low camera gives the pose more authority.")
             difficulty = 1
             figure(cx = 0.5f, bottom = 0.95f, bodyHeight = 0.84f) {
                 facing = -25f
@@ -61,7 +61,7 @@ object ProfessionalPoses {
             description = "One hand in the trouser pocket, the other at the jacket button: relaxed but polished. " +
                 "A go-to for speaker bios and team pages."
             tips(
-                "Slide your near hand into your trouser pocket, thumb out",
+                "Slide the hand closer to the camera into your trouser pocket, thumb out",
                 "Rest your other hand on your jacket button",
                 "Shift your weight onto your back leg",
                 "Keep your chin level and look straight into the lens",
@@ -83,7 +83,7 @@ object ProfessionalPoses {
         },
         pose("pro_desk_edge", "Desk-edge perch", PoseCategory.PROFESSIONAL) {
             description = "Perching on the edge of a desk feels relaxed yet in charge. Perfect for office, studio " +
-                "and founder portraits. The desk itself is not drawn."
+                "and founder portraits."
             tips(
                 "Sit on the front edge of a desk, one foot planted on the floor",
                 "Let the other leg hang relaxed",
@@ -108,13 +108,13 @@ object ProfessionalPoses {
             description = "An open palm mid-sentence looks engaged and trustworthy: the classic keynote or panel " +
                 "shot. Keep talking while the photo is taken for a natural expression."
             tips(
-                "Hold your near hand out at waist height, palm up and open",
+                "Hold out the hand closer to the camera at waist height, palm up and open",
                 "Keep the elbow bent and close to your body",
                 "Rest your weight on your back leg",
                 "Actually talk while the photos are taken",
             )
             tags(PoseTag.CONFIDENT, PoseTag.CANDID, PoseTag.OFFICE, PoseTag.PARTY)
-            camera(CameraHeight.CHEST, ShotType.THREE_QUARTER, note = "Use burst mode and pick the frame with the best expression.")
+            camera(CameraHeight.CHEST, ShotType.THREE_QUARTER, note = "Take several photos and pick the one with the best expression.")
             difficulty = 2
             figure(cx = 0.55f, top = 0.06f, bodyHeight = 1.15f) {
                 facing = 20f
@@ -132,7 +132,7 @@ object ProfessionalPoses {
                 "Great for meeting-room and startup portraits."
             tips(
                 "Stand behind a table and place both hands flat, a little wider than your shoulders",
-                "Lean your upper body slightly toward the camera",
+                "Lean your upper body slightly towards the camera",
                 "Keep your elbows soft, not locked",
                 "Look straight into the lens with a calm smile",
             )
@@ -174,7 +174,7 @@ object ProfessionalPoses {
             description = "Holding a folder, notebook or tablet against the chest gives the hands a job and tells a " +
                 "work story at a glance."
             tips(
-                "Hold a folder against your chest with your near arm",
+                "Hold a folder against your chest with the arm closer to the camera",
                 "Let the other arm hang relaxed",
                 "Stand tall with your weight on your back leg",
                 "Tilt your head slightly and smile",

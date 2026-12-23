@@ -77,7 +77,7 @@ private fun Pictures(modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier) {
         val tall = maxHeight >= 340.dp
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Picture("walk_hat_hold", Arch, Modifier.weight(1f).fillMaxHeight())
+            Picture("walk_jacket_shoulder", Arch, Modifier.weight(1f).fillMaxHeight())
             if (tall) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Picture("selfie_peace", MaterialShapes.Cookie9Sided.toShape(), Modifier.fillMaxWidth().aspectRatio(1f), BiasAlignment(0f, -0.7f))

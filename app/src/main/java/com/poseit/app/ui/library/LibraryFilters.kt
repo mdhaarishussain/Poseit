@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -34,8 +34,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -94,11 +98,13 @@ internal fun CategoryRow(
     modifier: Modifier = Modifier,
 ) {
     val list = rememberLazyListState()
-    val scope = rememberCoroutineScope()
-    fun choose(index: Int, category: PoseCategory?) {
-        onFilterChange(filter.copy(category = category))
-        // Bring the neighbours of the chosen chip into view, so there is always a next one to tap.
-        scope.launch { list.animateScrollToItem((index - 1).coerceAtLeast(0)) }
+    val chosen = filter.category?.let { categories.indexOf(it) + 1 } ?: 0
+    var shown by rememberSaveable { mutableIntStateOf(chosen) }
+    LaunchedEffect(chosen) {
+        // The chosen chip with the one before it, so there is always a next one to tap; also when it wasn't chosen here
+        // but by "Clear filters". Not when the row only comes back.
+        if (chosen != shown) list.animateScrollToItem((chosen - 1).coerceAtLeast(0))
+        shown = chosen
     }
     Row(modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface), verticalAlignment = Alignment.CenterVertically) {
         LazyRow(
@@ -107,9 +113,9 @@ internal fun CategoryRow(
             contentPadding = PaddingValues(start = Dimens.screen, end = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item(key = "all") { ChoiceChip("All", filter.category == null) { choose(0, null) } }
-            itemsIndexed(categories, key = { _, category -> category.name }) { i, category ->
-                ChoiceChip(category.label, filter.category == category) { choose(i + 1, category) }
+            item(key = "all") { ChoiceChip("All", filter.category == null) { onFilterChange(filter.copy(category = null)) } }
+            items(categories, key = { it.name }) { category ->
+                ChoiceChip(category.label, filter.category == category) { onFilterChange(filter.copy(category = category)) }
             }
         }
         FilterButton(filter.sheetCount, onOpenFilters)

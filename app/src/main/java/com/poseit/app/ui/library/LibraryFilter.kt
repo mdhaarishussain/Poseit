@@ -57,23 +57,21 @@ val PoseTemplate.rowAspect: Float get() = frameAspect.coerceIn(0.6f, 1.5f)
 object LibraryFiltering {
 
     /**
-     * The poses that match [filter]. Unfiltered they are [mixed]; when searching, poses whose name matches come first;
-     * otherwise [all]'s order stays.
+     * The poses that match [filter]. A search looks through all of them, whatever else is chosen, and puts those whose
+     * name matches first. Without a category they are [mixed]; otherwise [all]'s order stays.
      */
     fun results(all: List<PoseTemplate>, filter: LibraryFilter): List<PoseTemplate> {
         val tokens = tokenize(filter.query)
+        if (tokens.isNotEmpty()) {
+            return all.filter { matches(searchText(it), tokens) }.sortedByDescending { matches(normalize(it.name), tokens) }
+        }
         val matches = all.filter { pose ->
             filter.people.matches(pose.personCount) &&
                 (filter.category == null || pose.category == filter.category) &&
                 (filter.place == null || filter.place in pose.tags) &&
-                (filter.mood == null || filter.mood in pose.tags) &&
-                matches(searchText(pose, tokens), tokens)
+                (filter.mood == null || filter.mood in pose.tags)
         }
-        return when {
-            tokens.isNotEmpty() -> matches.sortedByDescending { matches(normalize(it.name), tokens) }
-            filter.category == null -> mixed(matches)
-            else -> matches
-        }
+        return if (filter.category == null) mixed(matches) else matches
     }
 
     /**
@@ -106,12 +104,15 @@ object LibraryFiltering {
         return out + waiting
     }
 
+    /** Not for the big pictures of the day: these show less clearly than others what to do. */
+    private val NOT_FOR_TODAY = setOf("floor_overhead_lie", "couple_cheek_kiss", "couple_side_hug", "port_collar_adjust")
+
     /**
      * Today's few poses: the same all day long, others tomorrow. Only built-in upright ones, from different categories
      * as far as possible. [firstTime] (no pose tried yet) picks easy ones for one person; the easiest come first anyway.
      */
     fun forToday(all: List<PoseTemplate>, epochDay: Long, firstTime: Boolean, count: Int = 6): List<PoseTemplate> {
-        val pool = all.filter { !it.isCustom && !it.isWide && (!firstTime || (it.difficulty == 1 && it.personCount == 1)) }
+        val pool = all.filter { !it.isCustom && !it.isWide && it.id !in NOT_FOR_TODAY && (!firstTime || (it.difficulty == 1 && it.personCount == 1)) }
             .shuffled(Random(epochDay))
         val (varied, more) = pool.withIndex().partition { (i, pose) -> pool.indexOfFirst { it.category == pose.category } == i }
         return (varied + more).map { it.value }.take(count).sortedBy { it.difficulty }
@@ -127,26 +128,20 @@ object LibraryFiltering {
             }
             .take(count)
 
-    /**
-     * What a search looks through: name, description, category, tags and the number of people. Empty without [tokens],
-     * so that browsing doesn't pay for it.
-     */
-    private fun searchText(pose: PoseTemplate, tokens: List<String>): String {
-        if (tokens.isEmpty()) return ""
-        return normalize(
-            buildString {
-                append(pose.name).append(' ').append(pose.description).append(' ').append(pose.category.label)
-                pose.tags.forEach { append(' ').append(it.label) }
-                append(
-                    when {
-                        pose.personCount <= 1 -> " solo single"
-                        pose.personCount == 2 -> " couple duo pair two"
-                        else -> " group friends"
-                    },
-                )
-            },
-        )
-    }
+    /** What a search looks through: name, description, category, tags and the number of people. */
+    private fun searchText(pose: PoseTemplate): String = normalize(
+        buildString {
+            append(pose.name).append(' ').append(pose.description).append(' ').append(pose.category.label)
+            pose.tags.forEach { append(' ').append(it.label) }
+            append(
+                when {
+                    pose.personCount <= 1 -> " solo single"
+                    pose.personCount == 2 -> " couple duo pair two"
+                    else -> " group friends"
+                },
+            )
+        },
+    )
 
     private fun matches(text: String, tokens: List<String>) = tokens.all { it in text }
 

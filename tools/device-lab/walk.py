@@ -309,7 +309,7 @@ def main(w):
     w.step("Search inside a category still finds everything", "Sitting", "Search", type_("hand on hip"), see="=Hand on hip")
     w.step("Search closed", hide_keyboard, clear_filters, "Close search", see="Settings")
     open_pose(w)
-    w.step("Save it as a favourite", "Save pose", see="Remove from saved")
+    w.step("Save it as a favourite", "Add Hand on hip to favourites", see="Remove Hand on hip")
     w.step("How to do it", scroll("Where to put the phone"))
     w.step("More like this", scroll("More like this"), optional=True)
     w.step("Flip", lambda p: [p.swipe(.5, .3, .5, .8, 200) for _ in range(4)] and None, "Flip left and right", pause(1))
