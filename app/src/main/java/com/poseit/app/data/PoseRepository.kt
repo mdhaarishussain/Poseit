@@ -150,11 +150,10 @@ class PoseRepository(private val context: Context) {
     }
 
     private fun keepDamagedFile() {
-        // Once per damaged file, and a second one doesn't replace the first copy.
-        val first = File(file.parentFile, DAMAGED)
-        val kept = runCatching { first.exists() && first.readBytes().contentEquals(file.readBytes()) }.getOrDefault(false)
-        if (kept) return
-        val copy = if (first.exists()) File(file.parentFile, "${System.currentTimeMillis()}-$DAMAGED") else first
+        // Once per damaged file, however often the app starts, and a second one doesn't replace the first copy.
+        val copies = file.parentFile?.listFiles().orEmpty().filter { it.name.endsWith(DAMAGED) }
+        if (runCatching { file.readBytes().let { now -> copies.any { it.readBytes().contentEquals(now) } } }.getOrDefault(false)) return
+        val copy = File(file.parentFile, if (copies.isEmpty()) DAMAGED else "${System.currentTimeMillis()}-$DAMAGED")
         Log.e(TAG, "Some custom poses can't be read; keeping the file as ${copy.name}")
         try {
             file.copyTo(copy, overwrite = true)
