@@ -1,12 +1,17 @@
 name: Device lab
 
 # Runs on claude/* branches: compiles, tests, draws every screen on the JVM and, when the commit message says [lab],
-# walks through the app on an emulator shaped like a Samsung Galaxy M32 whose camera shows a picture of a person.
-# Pictures and logs land on lab-results/* branches (overwritten by every run).
+# walks through the app on emulators shaped like a Samsung Galaxy M32 whose camera sees a person.
+# [lab] runs every scenario (tools/device-lab/phones.py), [lab main small] only those.
+# Pictures and logs land on lab-results/shots-* and lab-results/phone-* branches (overwritten by every run).
 on:
   push:
     branches: ["claude/**"]
   workflow_dispatch:
+    inputs:
+      scenarios:
+        description: "[lab] for every scenario, or for example [lab main small]"
+        default: "[lab]"
 
 permissions:
   contents: write
@@ -49,11 +54,17 @@ jobs:
           ls lab-out | head -1 | grep -q . && bash tools/device-lab/publish.sh "shots-${RESULTS#claude/}" || echo "no pictures"
 
   apk:
-    if: contains(github.event.head_commit.message, '[lab]') || github.event_name == 'workflow_dispatch'
+    if: contains(github.event.head_commit.message, '[lab]') || contains(github.event.head_commit.message, '[lab ') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    outputs:
+      phones: ${{ steps.phones.outputs.phones }}
     steps:
       - uses: actions/checkout@v4
+      - id: phones
+        env:
+          MESSAGE: ${{ github.event.head_commit.message || inputs.scenarios }}
+        run: echo "phones=$(python3 tools/device-lab/phones.py)" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -74,17 +85,49 @@ jobs:
 
   phone:
     needs: apk
+    if: needs.apk.outputs.phones != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include: ${{ fromJSON(needs.apk.outputs.phones) }}
+    name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: emulator-apks
           path: /tmp/apk
-      - run: bash tools/device-lab/setup.sh 33
+      - run: bash tools/device-lab/setup.sh ${{ matrix.api }} ${{ matrix.screen }}
       - name: Walk through the app (the minified release build)
-        run: bash tools/device-lab/probe.sh /tmp/apk/release/*.apk
-      - name: Keep the results
+        env:
+          SLOW: ${{ matrix.slow }}
+          LAB_LABEL: ${{ matrix.name }}
+        run: bash tools/device-lab/run.sh ${{ matrix.scenario }} /tmp/apk/release/*.apk
+      - uses: actions/upload-artifact@v4
         if: always()
-        run: bash tools/device-lab/publish.sh "phone-${RESULTS#claude/}"
+        with:
+          name: walk-${{ matrix.name }}
+          path: lab-out
+          retention-days: 7
+
+  results:
+    needs: phone
+    if: always() && needs.phone.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: walk-*
+          path: lab-out
+      - name: One folder per scenario, one summary
+        run: |
+          cd lab-out
+          for d in walk-*; do mv "$d" "${d#walk-}"; done
+          cat */summary.md > summary.md || echo "no summaries" > summary.md
+          cat summary.md
+          cd .. && bash tools/device-lab/publish.sh "phone-${RESULTS#claude/}"

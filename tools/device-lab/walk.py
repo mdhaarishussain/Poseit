@@ -13,13 +13,13 @@ import traceback
 
 from PIL import Image
 
-from phone import PACKAGE, Phone
+from phone import PACKAGE, Phone, plain
 
 NAME, OUT = sys.argv[1], sys.argv[2]
 PNG = NAME == "released"
 PERMISSION = "While using the app|Only this time|=Allow"
 REFUSE = "Don't allow|=Deny|Deny & don't ask again"
-SHUTTER = "Take photo|Take the photo|Shutter|Start timer|Stop timer|Stop"
+SHUTTER = "=Take a photo|=Start the timer|=Stop the timer|=Taking the photo|=Take photo|=Start timer|=Stop timer"
 
 
 class Walk:
@@ -151,6 +151,11 @@ def pause(s):
     return lambda p: time.sleep(s)
 
 
+def hide_keyboard(p):
+    if "mInputShown=true" in p.shell("dumpsys input_method"):
+        p.back()
+
+
 def allow_camera(p):
     """The app's own reason first, if it shows one, then Android's question."""
     if not p.tap_if(PERMISSION, 2):
@@ -244,7 +249,7 @@ def pull_photo(p):
 def open_pose(w, name="Hand on hip"):
     w.step("Search opens", "Search", see="Search")
     w.step("Search finds the pose", type_(name.lower()), see=name)
-    w.step("Pose page", lambda p: p.shell("input keyevent 111") and None, name, see="Try this pose")
+    w.step("Pose page", hide_keyboard, name, see="Try this pose")
 
 
 def intro(w):
@@ -256,19 +261,19 @@ def main(w):
     p = w.p
     intro(w)
     w.step("Scroll the poses", lambda p: [p.swipe(.5, .75, .5, .3) for _ in range(3)] and None)
-    w.step("Back to the top", lambda p: [p.swipe(.5, .3, .5, .8, 200) for _ in range(5)] and None)
+    w.step("Back to the top", top_of_list)
     w.step("A category", "Sitting", pause(1))
     w.step("All poses again", "=All", pause(1))
-    w.step("Filters", "Filter|Filters", see="Just me|People|Anyone")
-    w.step("Filter by people", "Two|=2", pause(1), optional=True)
-    w.step("Filters closed", lambda p: p.back(), see="Search")
-    w.step("Filters cleared", lambda p: p.tap_if("Clear filters|Clear", 2) and None, optional=True)
+    w.step("Filters", "Filters", see="Just me")
+    w.step("Filter by people", "Two people", pause(1))
+    w.step("Filters closed", "Show ", see="Search poses")
+    w.step("Filters cleared", "Filters", "Anyone", "Show ", see="Search poses")
     open_pose(w)
-    w.step("Save it as a favourite", "Favourite|Save|Add to favourites|Save to favourites", pause(1))
+    w.step("Save it as a favourite", "Save pose", see="Remove from saved")
     w.step("How to do it", scroll("Where to put the phone"))
     w.step("More like this", scroll("More like this"), optional=True)
-    w.step("Flip", lambda p: [p.swipe(.5, .3, .5, .8, 200) for _ in range(4)] and None, "Flip|Mirror", pause(1))
-    w.step("Flip back", "Flip|Mirror", pause(1))
+    w.step("Flip", lambda p: [p.swipe(.5, .3, .5, .8, 200) for _ in range(4)] and None, "Flip left and right", pause(1))
+    w.step("Flip back", "Flip left and right", pause(1))
     w.step("Try this pose asks for the camera", note_count, "Try this pose", pause(3))
     w.step("Allow the camera", allow_camera, see=SHUTTER, wait=15)
     w.step("The camera shows a picture", live_camera)
@@ -276,10 +281,10 @@ def main(w):
     w.step("After the shot", see="Keep|Retake", wait=3, optional=True)
     w.step("Keep", lambda p: p.tap_if("Keep", 1) and None, see=SHUTTER, wait=10)
     w.step("The photo is on the phone", photo_count(+1), pull_photo)
-    w.step("The sample picture opens large", "How to do it|Sample|Show the pose|Hand on hip", pause(1), optional=True)
-    w.step("and closes again", lambda p: p.find(SHUTTER, 1) or p.back(), see=SHUTTER, optional=True)
-    w.step("More", "More", see="Spoken help|Guide|Take the photo for me")
-    w.step("Take photos by hand", "Take the photo for me", pause(1), optional=True)
+    w.step("The sample picture opens large", "Picture of Hand on hip", see="Make the picture small again")
+    w.step("and closes again", "Make the picture small again", see="Picture of Hand on hip")
+    w.step("More", "=More", see="Take the photo for me")
+    w.step("Take photos by hand", "Take the photo for me", pause(1))
     w.step("More closed", lambda p: p.back(), see=SHUTTER)
     w.step("Shutter", note_count, SHUTTER, pause(3), photo_count(+1), limit=60)
     w.step("Keep the second one", lambda p: p.tap_if("Keep", 3) and None, see=SHUTTER, wait=10)
@@ -288,19 +293,21 @@ def main(w):
     w.step("Front camera", "Switch camera", pause(3), live_camera)
     w.step("Rear camera again", "Switch camera", pause(3), live_camera)
     w.step("Home and back", lambda p: (p.home(), time.sleep(4), p.launch()) and None, pause(2), live_camera)
-    w.step("Leave the camera", back_to("Search", 5), see="Saved")
-    w.step("Photos tab", "Photos", pause(1.5))
+    w.step("Leave the camera", "Close camera", back_to("=Saved", 5), see="Search poses|Search")
+    w.step("Photos tab", "=Photos", pause(1.5))
     w.step("Photo viewer", first_photo, see="Share")
     w.step("Share", "Share", in_front("chooser", "resolver", "intentresolver"))
     w.step("Share closed", lambda p: p.back(), see="Delete")
-    w.step("Delete a photo", note_count, "Delete", pause(1), lambda p: p.tap_if("=Delete|Move to bin", 2) and None, photo_count(-1), limit=60)
-    w.step("Back to the tabs", back_to("Saved"), "Saved", see="Hand on hip|Favourites")
-    w.step("My poses", "My poses|Mine", pause(1))
+    w.step("Delete a photo", note_count, "=Delete", see="Delete this photo?")
+    w.step("Deleted", confirm_delete, photo_count(-1), limit=60)
+    w.step("Back to the tabs", back_to("=Saved"), "=Saved", see="Hand on hip")
+    w.step("My poses", "My poses", see="From a photo")
     own_pose(w)
     settings(w)
     w.step("The app survives being closed", restart, see="Search|Saved", wait=20)
-    w.step("Killed in the background on a pose page", lambda p: p.tap("Hand on hip|Search") and None, pause(1), killed_in_background, pause(2))
-    w.step("Frames while scrolling the poses", back_to("Poses"), scroll_frames, limit=60)
+    open_pose(w)
+    w.step("Killed in the background on a pose page", killed_in_background, see="Try this pose", wait=15)
+    w.step("Frames while scrolling the poses", back_to("=Saved"), "=Poses", pause(1), scroll_frames, limit=60)
 
 
 def first_photo(p):
@@ -314,21 +321,39 @@ def first_photo(p):
     p.find("Share", 4) or p.d.click(w // 2, h // 2)
 
 
+def confirm_delete(p):
+    """The button of the question, not the one behind it."""
+    p.see("Delete this photo?", 3)
+    n = max((n for n in p.nodes if plain(n.text) == "delete"), key=lambda n: n.centre[1])
+    p.d.click(*n.centre)
+
+
 def own_pose(w):
-    w.step("Edit a copy of a pose", back_to("Poses"), "=Poses", pause(1), tap_scroll("Hand on hip", top=True), see="Try this pose")
-    w.step("Editor", "More options|More|Menu", "Edit a copy", pause(2), see="Save")
-    w.step("Move an arm", lambda p: p.swipe(.62, .45, .7, .35, 600), pause(1))
-    w.step("Save sheet", "Save", pause(1.5))
-    w.step("Saved as my pose", lambda p: (p.back() if p.shell("dumpsys input_method | grep mInputShown=true") else None), "=Save|Save pose", pause(2), optional=True)
-    w.step("It is under My poses", back_to("Saved", 5), "Saved", "My poses|Mine", pause(1))
+    w.step("A pose page for editing", back_to("=Poses"), "=Poses", pause(1), top_of_list)
+    open_pose(w)
+    w.step("Editor", "=More", "Edit a copy", see="Drag the dots|Save")
+    w.step("Move an arm", lambda p: p.swipe(.62, .42, .72, .33, 700), pause(1))
+    w.step("Save sheet", "=Save", see="Save as a new pose|Save pose")
+    w.step("Saved as my pose", save_new_pose, pause(2), see="Saved as a new pose|Pose saved|My pose|Try this pose")
+    w.step("It is under My poses", back_to("=Saved", 5), "=Saved", "My poses", pause(1.5))
     w.step("Create from a photo", create_from_photo, limit=90)
     w.step("Back again", leave_to_tabs)
 
 
+def top_of_list(p):
+    for _ in range(4):
+        p.swipe(.5, .3, .5, .8, 180)
+
+
+def save_new_pose(p):
+    hide_keyboard(p)
+    n = p.see("Save as a new pose|=Save pose", 3)
+    buttons = [n for n in p.nodes if plain(n.text) in ("save as a new pose", "save pose", "save")]
+    p.d.click(*max(buttons or [n], key=lambda n: n.centre[1]).centre)
+
+
 def create_from_photo(p):
-    if not p.tap_if("From a photo|Create from photo", 2):
-        p.tap("Add|New pose|Create|+")
-        p.tap("From a photo")
+    p.tap("From a photo")
     p.tap("Choose a photo", 8)
     time.sleep(3)
     p.look()
@@ -336,13 +361,15 @@ def create_from_photo(p):
     pick = p.match("Photo taken|Poseit_|IMG_|image")
     p.d.click(*(pick.centre if pick else (w // 6, int(h * .55))))
     p.tap_if("Add|Done", 1.5)
-    n = p.see("Save pose|Choose another|find", 40)
-    return f"found: {(n.words or [''])[0]}"
+    n = p.see("Save pose|Nobody found|Too little|Can't look|doesn't open|isn't supported", 40)
+    if plain(n.text) != "save pose":
+        raise AssertionError(n.words[0])
+    return "found the person in the photo"
 
 
 def leave_to_tabs(p):
     for _ in range(6):
-        if p.tap_if("Discard|Leave", .5):
+        if p.tap_if("=Leave|=Discard", .5):
             continue
         if p.find("=Saved", .8) and p.find("=Photos", .5):
             return
@@ -351,12 +378,12 @@ def leave_to_tabs(p):
 
 
 def settings(w):
-    w.step("Settings", back_to("Poses"), "=Poses", pause(1), lambda p: [p.swipe(.5, .3, .5, .8, 200) for _ in range(4)] and None, "Settings",
-           see="Take the photo for me|Countdown|Taking photos")
-    w.step("How closely to match", "Strict", pause(.7), optional=True)
-    w.step("Back up my poses", tap_scroll("Back up my poses"), pause(3), in_front("documentsui", PACKAGE))
-    w.step("The back-up is saved", lambda p: p.tap_if("=Save", 4) and None, pause(2), see="Back up|Backed up|saved", wait=8, optional=True)
-    w.step("Credits", back_to("Settings|Taking photos|Back up my poses"), tap_scroll("Credits"), pause(1.5))
+    w.step("Settings", back_to("Poses"), "=Poses", pause(1), top_of_list, "Settings", see="Taking photos")
+    w.step("Strict, and back to normal", "=Strict", pause(.7), "=Normal", pause(.7))
+    w.step("Further down", scroll("Photos"), pause(.5))
+    w.step("Back up my poses", tap_scroll("Back up my poses"), in_front("documentsui"))
+    w.step("The back-up is saved", "=Save", see="Exported|Couldn't")
+    w.step("Credits", tap_scroll("Credits and licences"), see="Pictures of the poses|Made for Poseit")
     w.step("Out of settings", leave_to_tabs)
 
 
@@ -462,19 +489,20 @@ def small(w):
     p.shell("cmd uimode night yes")
     intro(w)
     w.step("Scrolled", lambda p: p.swipe(.5, .75, .5, .3))
-    w.step("Filters", "Filter|Filters", pause(1))
-    w.step("Filters closed", lambda p: p.back(), lambda p: p.swipe(.5, .3, .5, .8, 200), see="Search")
+    w.step("Filters", "Filters", see="Just me")
+    w.step("Filters closed", "Show ", top_of_list, see="Search")
     open_pose(w)
     w.step("The button is still there after scrolling", scroll("Where to put the phone"), see="Try this pose")
     w.step("To the camera", "Try this pose", pause(3), allow_camera, see=SHUTTER, wait=20)
     w.step("The camera shows a picture", live_camera)
     w.step("It takes the photo by itself", wait_for_photo(80), limit=110)
     w.step("Keep", lambda p: p.tap_if("Keep", 1) and None, see=SHUTTER, wait=10)
-    w.step("More", "More", pause(1))
-    w.step("Leave the camera", back_to("Saved", 6))
-    w.step("Saved", "Saved", pause(1))
-    w.step("Photos", "Photos", pause(1))
-    w.step("Settings", "=Poses", pause(1), lambda p: p.swipe(.5, .3, .5, .8, 200), "Settings", pause(1))
+    w.step("More", "=More", pause(1))
+    w.step("Leave the camera", back_to("=Saved", 6))
+    w.step("Saved", "=Saved", pause(1))
+    w.step("My poses", "My poses", pause(1))
+    w.step("Photos", "=Photos", pause(1))
+    w.step("Settings", "=Poses", pause(1), top_of_list, "Settings", pause(1))
     w.step("Settings, further down", lambda p: p.swipe(.5, .8, .5, .2), pause(.5))
     w.step("Light again", lambda p: p.shell("cmd uimode night no") and None, pause(2))
 
@@ -484,13 +512,13 @@ def released(w):
     w.step("First launch", fresh, see="Next|Get started", wait=30)
     for i in range(3):
         w.step(f"Introduction {i + 2}", "Next", pause(1.2))
-    w.step("Home", "Get started", pause(3))
+    w.step("Asks for the camera", "Get started", see=PERMISSION)
+    w.step("Home", PERMISSION, see="Search poses", wait=15)
     w.step("Home, further down", lambda p: p.swipe(.5, .75, .5, .3), pause(1))
     w.step("Search", lambda p: [p.swipe(.5, .3, .5, .85, 200) for _ in range(3)] and None, "Search poses", type_("hand on hip"), see="Hand on hip")
-    w.step("Pose page", lambda p: p.back(), "=Hand on hip|Hand on hip", see="Try this pose")
+    w.step("Pose page", hide_keyboard, "=Hand on hip", see="Try this pose")
     w.step("Pose page, further down", lambda p: p.swipe(.5, .7, .5, .3), pause(1))
-    w.step("Try this pose", "Try this pose", pause(2))
-    w.step("Allow the camera", allow_camera, see=SHUTTER, wait=20)
+    w.step("Try this pose", "Try this pose", see=SHUTTER, wait=20)
     w.step("The camera shows a picture", pause(3), live_camera)
     w.step("Body tracking runs", tracking_state)
     w.step("It takes the photo by itself", note_count, wait_for_photo(60), limit=90)
@@ -507,7 +535,8 @@ def tracking_state(p):
     hit = p.match("Pose detection unavailable|Pose matching unavailable|Pose detection couldn't start")
     if hit:
         raise AssertionError(hit.words[0])
-    return (p.match("Pose match|Nobody detected|Starting pose detection") or p.nodes[0]).words[0]
+    hit = p.match("Pose match|Nobody detected|Starting pose detection")
+    return hit.words[0] if hit else "nothing said: " + p.text()[:120]
 
 
 SCENARIOS = dict(main=main, denied=denied, long=long, small=small, released=released)

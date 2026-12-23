@@ -1,9 +1,10 @@
 #!/bin/bash
 # slow.sh on|off [per cent]: lets each of the emulated phone's two processor cores run only part of the time, in slices
-# of 10 ms, so that the app gets about as much computing as on a Galaxy M32 5G. Drawing is not slowed down: without
+# of 10 ms, so that the app gets about as much computing as on a Galaxy M32 5G (Geekbench 6: 599 for one core, 1441 for
+# all; an EPYC 7763 like GitHub's: about 1300 for one core). Drawing is not slowed down: without
 # a graphics chip it is already slower than on the phone. Prints what the phone needs for a fixed piece of work.
 . "$(dirname "$0")/env.sh"
-SHARE=${2:-40}; CG=/sys/fs/cgroup/lab
+SHARE=${2:-45}; CG=/sys/fs/cgroup/lab
 work() { a shell 'time (i=0; while [ $i -lt 400000 ]; do i=$((i+1)); done)' 2>&1 | grep -oE '[0-9.]+(m[0-9.]+)?s real' | head -1; }
 if [ "$1" = off ]; then echo max | sudo tee $CG/cpus/cpu.max > /dev/null; echo "full speed: $(work)"; exit; fi
 QEMU=$(pgrep -f 'qemu-system.*-avd lab' | head -1); [ -n "$QEMU" ] || exit 1

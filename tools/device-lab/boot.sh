@@ -23,7 +23,7 @@ for i in $(seq 120); do
 done
 echo "booted after ${SECONDS} s, $(a shell getprop ro.product.cpu.abilist | tr -d '\r')"
 for s in window_animation_scale transition_animation_scale; do a shell settings put global $s 0; done
-a shell settings put secure show_ime_with_hard_keyboard 0
+a shell settings put secure show_ime_with_hard_keyboard 1
 a shell svc power stayon true
 a shell wm dismiss-keyguard
 exit 0

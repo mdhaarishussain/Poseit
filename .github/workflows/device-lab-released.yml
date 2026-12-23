@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: lab-released
+  group: lab-released-${{ contains(github.event.head_commit.message, '[released]') && 'phones' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -66,17 +66,17 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - { name: arm }
-          - { name: same }
-          - { name: kept }
-          - { name: kept-slow, slow: 1 }
+          - { name: arm, api: 30 }  # its image translates ARM code
+          - { name: same, api: 33 }
+          - { name: kept, api: 33 }
+          - { name: kept-slow, api: 33, slow: 1 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: released-apks
           path: /tmp/apk
-      - run: bash tools/device-lab/setup.sh 33
+      - run: bash tools/device-lab/setup.sh ${{ matrix.api }}
       - name: Walk
         env:
           GH_TOKEN: ${{ github.token }}
