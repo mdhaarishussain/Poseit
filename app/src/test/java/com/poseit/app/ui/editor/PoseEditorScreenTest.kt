@@ -3,6 +3,7 @@ package com.poseit.app.ui.editor
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
@@ -47,17 +48,12 @@ class PoseEditorScreenTest {
         PoseitTheme { PoseEditorScreen(poseId, onBack = { left++ }, onSaved = { _, message -> saved += message }) }
     }
 
-    /** Drags the left wrist of someone standing upwards. */
+    /** Drags the left wrist of someone standing. */
     private fun dragWrist() {
-        val standing = SkeletonEditing.neutralFigure(3f / 4f)
-        compose.onNode(hasContentDescription("The person in your pose", substring = true)).performTouchInput {
-            val viewport = editorViewport(Size(width.toFloat(), height.toFloat()), 3f / 4f, Size(16.dp.toPx(), 8.dp.toPx()), 1f, Offset.Zero)
-            val wrist = viewport.toPx(standing[Joint.LEFT_WRIST]!!.let { Vec2(it.x * 3f / 4f, it.y) })
-            down(wrist)
-            repeat(6) { moveBy(Offset(10f, -20f)) }
-            compose.onNodeWithText("Left wrist").assertExists()
-            up()
-        }
+        val canvas = compose.onNode(hasContentDescription("The person in your pose", substring = true))
+        canvas.performTouchInput { dragLeftWristUp() }
+        compose.onNodeWithText("Left wrist").assertExists()
+        canvas.performTouchInput { up() }
         compose.waitForIdle()
     }
 
@@ -119,4 +115,13 @@ class PoseEditorScreenTest {
         assertEquals(listOf("Pose saved"), saved)
         assertTrue(repository.customPoses.value.any { it.name == "Wave" })
     }
+}
+
+/** Puts a finger on the left wrist of the standing person the editor starts with, and lifts the forearm to the side. */
+internal fun TouchInjectionScope.dragLeftWristUp() {
+    val aspect = 3f / 4f
+    val wrist = SkeletonEditing.neutralFigure(aspect)[Joint.LEFT_WRIST]!!
+    val viewport = editorViewport(Size(width.toFloat(), height.toFloat()), aspect, framePadding())
+    down(viewport.toPx(Vec2(wrist.x * aspect, wrist.y)))
+    repeat(8) { moveBy(Offset(8.dp.toPx(), -12.dp.toPx())) }
 }

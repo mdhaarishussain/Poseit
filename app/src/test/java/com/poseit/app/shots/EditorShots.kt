@@ -1,9 +1,7 @@
 package com.poseit.app.shots
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.SemanticsNodeInteraction
-import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -12,6 +10,7 @@ import androidx.compose.ui.test.performTouchInput
 import com.poseit.app.pose.PoseSource
 import com.poseit.app.pose.library.BuiltInPoses
 import com.poseit.app.ui.editor.PoseEditorScreen
+import com.poseit.app.ui.editor.dragLeftWristUp
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.robolectric.annotation.Config
@@ -32,17 +31,17 @@ class EditorShots : Shots() {
     @Test fun sitting() = shot("editor_sitting") { Editor("sit_ankle_on_knee") }
     @Test fun group() = shot("editor_group") { Editor("group_arms_around") }
 
-    @Test fun dragging() = shot("editor_dragging", before = { canvas.performTouchInput { raiseArm() } }) { Editor(null) }
+    @Test fun dragging() = shot("editor_dragging", before = { canvas.performTouchInput { dragLeftWristUp() } }) { Editor(null) }
 
     @Test fun twoPeople() = shot("editor_two_people", before = {
-        canvas.performTouchInput { raiseArm(); up() }
+        canvas.performTouchInput { dragLeftWristUp(); up() }
         compose.onNodeWithContentDescription("People").performClick()
         compose.onNodeWithText("Add a person").performClick()
     }) { Editor(null) }
 
     @Test fun menu() {
         shot("editor_menu_open", before = {
-            canvas.performTouchInput { raiseArm(); up() }
+            canvas.performTouchInput { dragLeftWristUp(); up() }
         }) { Editor("stand_hand_on_hip") }
         compose.onNodeWithContentDescription("More").performClick()
         compose.waitForIdle()
@@ -63,13 +62,6 @@ class EditorShots : Shots() {
         compose.onNodeWithText("Save").performClick()
         compose.waitForIdle()
         captureScreen(name)
-    }
-
-    /** Lifts the left forearm: down on the wrist, up and out, finger still on the glass. */
-    private fun TouchInjectionScope.raiseArm() {
-        val wrist = Offset(width * 0.673f, height * 0.545f)
-        down(wrist)
-        for (step in 1..8) moveTo(wrist + Offset(width * 0.02f * step, -height * 0.022f * step))
     }
 
     @Composable

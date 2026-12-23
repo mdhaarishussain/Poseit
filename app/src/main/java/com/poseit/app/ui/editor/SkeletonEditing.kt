@@ -297,8 +297,8 @@ object SkeletonEditing {
     }
 
     /**
-     * Where to put an extra person: the widest horizontal gap between existing figures (frame-normalised x), and
-     * their common floor line.
+     * Where to put an extra person: in the widest horizontal gap between the others and the edges of the frame
+     * (frame-normalised x), standing on their common floor line.
      */
     fun placementForNewFigure(figures: List<Skeleton>, aspect: Float): Skeleton {
         val reference = figures.firstOrNull()
@@ -311,7 +311,12 @@ object SkeletonEditing {
             val gap = edges[i + 1] - edges[i]
             if (gap > bestGap) {
                 bestGap = gap
-                bestX = (edges[i] + edges[i + 1]) / 2f
+                // Beside the others rather than half in front of them; in the middle between two.
+                bestX = when (i) {
+                    0 -> edges[0] + gap * 0.35f
+                    edges.size - 2 -> edges[i + 1] - gap * 0.35f
+                    else -> (edges[i] + edges[i + 1]) / 2f
+                }
             }
         }
         val floor = figures

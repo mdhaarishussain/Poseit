@@ -24,7 +24,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.poseit.app.pose.PoseCategory
-import com.poseit.app.pose.PoseSource
 import com.poseit.app.ui.create.MainButton
 import com.poseit.app.ui.create.PoseForm
 import com.poseit.app.ui.theme.Dimens
@@ -51,13 +50,16 @@ internal fun SaveSheet(viewModel: PoseEditorViewModel, onDismiss: () -> Unit) {
                     Modifier.padding(horizontal = Dimens.screen).semantics { heading() },
                     style = MaterialTheme.typography.headlineSmall,
                 )
-                Text(
-                    if (base?.source == PoseSource.BUILT_IN) "Goes to your own poses. ${base.name} stays as it is." else "You find it in Saved, with your own poses.",
-                    Modifier.padding(start = Dimens.screen, end = Dimens.screen, top = 4.dp, bottom = 16.dp),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (!own) {
+                    Text(
+                        if (base == null) "You'll find it in Saved, with your own poses." else "It goes to your own poses. The original stays as it is.",
+                        Modifier.padding(horizontal = Dimens.screen).padding(top = 4.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 PoseForm(
+                    modifier = Modifier.padding(top = 16.dp),
                     name = name,
                     suggestedName = viewModel.suggestedName,
                     onName = viewModel::updateDraftName,

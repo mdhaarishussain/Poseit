@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -191,13 +192,13 @@ private fun Choose() = BoxWithConstraints(Modifier.fillMaxSize()) {
         Text(
             "Copy a pose from a photo",
             Modifier.semantics { heading() },
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.headlineMedium.copy(lineBreak = LineBreak.Heading),
             textAlign = TextAlign.Center,
         )
         Text(
             "Best with the whole body in view, and one to four people. The photo stays on your phone.",
             Modifier.padding(bottom = 16.dp),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Heading),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
@@ -236,8 +237,9 @@ private enum class Phase { BUSY, PROBLEM, REVIEW }
 @Composable
 private fun ChosenPhoto(state: CreateUiState, onChangePhoto: () -> Unit, onTogglePerson: (Int) -> Unit, form: @Composable () -> Unit) =
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Leaves room for the name below it, also while the keyboard is open.
-        val stage = fit(state.imageAspect, DpSize(maxWidth - Dimens.screen * 2, (maxHeight * 0.62f).coerceAtLeast(120.dp)))
+        // As large as leaves room for the name and "Add details", or for the name alone while the keyboard is open.
+        val height = maxOf(minOf(maxHeight * 0.62f, maxHeight - 208.dp), minOf(maxHeight - 136.dp, 200.dp), 64.dp)
+        val stage = fit(state.imageAspect, DpSize(maxWidth - Dimens.screen * 2, height))
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             if (state.photo == null && state.step == CreateStep.PROBLEM) {
                 val text = state.problem.text()

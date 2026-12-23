@@ -125,6 +125,8 @@ private fun PersonToggle(index: Int, selected: Boolean, onToggle: () -> Unit, mo
         colors = IconButtonDefaults.filledIconToggleButtonColors(
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
+            checkedContainerColor = MaterialTheme.colorScheme.primary,
+            checkedContentColor = MaterialTheme.colorScheme.onPrimary,
         ),
     ) { Sym(if (selected) PoseitIcons.Check else PoseitIcons.Add, "Person ${index + 1} from the left", Modifier.size(20.dp)) }
 }

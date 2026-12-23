@@ -51,15 +51,16 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import com.poseit.app.pose.Joint
 import com.poseit.app.pose.Vec2
-import com.poseit.app.ui.components.FigureColors
-import com.poseit.app.ui.components.FigurePaint
+import com.poseit.app.ui.components.PersonLook
 import com.poseit.app.ui.components.PoseitIcons
 import com.poseit.app.ui.components.Sym
-import com.poseit.app.ui.components.drawPoseFigure
+import com.poseit.app.ui.components.drawPerson
 import com.poseit.app.ui.components.fitFrameRect
 import com.poseit.app.ui.theme.Dimens
 import kotlin.math.max
@@ -76,10 +77,16 @@ internal class EditorViewport(val frame: Rect) {
     fun toIso(o: Offset) = Vec2((o.x - frame.left) / frame.height, (o.y - frame.top) / frame.height)
 }
 
-/** The photo's frame inside a canvas of [size], [padding] px from its edges, then zoomed and moved by the view. */
-internal fun editorViewport(size: Size, aspect: Float, padding: Size, zoom: Float, pan: Offset): EditorViewport {
-    val inner = Size(max(1f, size.width - 2 * padding.width), max(1f, size.height - 2 * padding.height))
-    val base = fitFrameRect(inner, aspect).translate(padding.width, padding.height)
+/** Free space around the photo's frame at rest, in pixels. */
+internal class FramePadding(val side: Float, val top: Float, val bottom: Float)
+
+/** Leaves a line of text's height above the frame, for the hint. */
+internal fun Density.framePadding() = FramePadding(side = Dimens.screen.toPx(), top = 24.sp.toPx() + 20.dp.toPx(), bottom = 8.dp.toPx())
+
+/** The photo's frame inside a canvas of [size], centred within [padding], then zoomed and moved by the view. */
+internal fun editorViewport(size: Size, aspect: Float, padding: FramePadding, zoom: Float = 1f, pan: Offset = Offset.Zero): EditorViewport {
+    val inner = Size(max(1f, size.width - 2 * padding.side), max(1f, size.height - padding.top - padding.bottom))
+    val base = fitFrameRect(inner, aspect).translate(padding.side, padding.top)
     val center = Offset(size.width / 2f, size.height / 2f)
     return EditorViewport(Rect(center + (base.topLeft - center) * zoom + pan, base.size * zoom))
 }
@@ -96,7 +103,7 @@ internal fun DragTarget.label(): String = when (this) {
     }
 }
 
-/** The joints people reach for first get the bigger dots. */
+/** What people reach for first gets the bigger dots. */
 private val DragTarget.isMain: Boolean
     get() = this == DragTarget.Head || this is DragTarget.JointTarget && when (joint) {
         Joint.LEFT_ELBOW, Joint.RIGHT_ELBOW, Joint.LEFT_WRIST, Joint.RIGHT_WRIST,
@@ -110,13 +117,14 @@ private val DragTarget.isMain: Boolean
  * two fingers zoom and move the view for precise work.
  *
  * @param picture shown faintly behind the figures, filling the frame
+ * @param hint a line of text above the frame
  */
 @Composable
-internal fun EditorCanvas(viewModel: PoseEditorViewModel, picture: Painter?, modifier: Modifier = Modifier) {
+internal fun EditorCanvas(viewModel: PoseEditorViewModel, picture: Painter?, modifier: Modifier = Modifier, hint: @Composable () -> Unit) {
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     val haptics = LocalHapticFeedback.current
-    val padding = with(LocalDensity.current) { Size(Dimens.screen.toPx(), 8.dp.toPx()) }
+    val padding = with(LocalDensity.current) { framePadding() }
     val active = viewModel.activeTarget
     // Kept while the dot shrinks back.
     var lastActive by remember { mutableStateOf<DragTarget?>(null) }
@@ -125,13 +133,11 @@ internal fun EditorCanvas(viewModel: PoseEditorViewModel, picture: Painter?, mod
 
     val colors = MaterialTheme.colorScheme
     val corner = 28.dp
-    // Light dots with a dark edge in both themes: they have to show on skin, coral and navy.
-    val lightSurface = colors.surface.luminance() > 0.5f
+    // Light dots with a strong coral edge in both themes: they have to show on skin, shirt and trousers.
+    val light = colors.surface.luminance() > 0.5f
     val handles = HandlePaint(
-        dot = if (lightSurface) colors.surface else colors.onSurface,
-        edge = if (lightSurface) colors.onSurface else colors.surface,
-        active = colors.primary,
-        onActive = colors.onPrimary,
+        dot = if (light) colors.surface else colors.onSurface,
+        edge = if (light) colors.primary else colors.inversePrimary,
         lean = painterResource(PoseitIcons.SwapHoriz),
         move = painterResource(PoseitIcons.OpenWith),
     )
@@ -215,6 +221,7 @@ internal fun EditorCanvas(viewModel: PoseEditorViewModel, picture: Painter?, mod
             drawHandles(viewModel, viewport, handles, lastActive, grown)
         }
 
+        Box(Modifier.aboveFrame { size -> editorViewport(size, viewModel.aspect, padding).frame.top }) { hint() }
         if (active != null) {
             DragLabel(active, Modifier.above { size -> viewModel.handle(active)?.let { editorViewport(size, viewModel.aspect, padding, zoom, pan).toPx(it) } })
         }
@@ -236,6 +243,15 @@ private fun DragLabel(target: DragTarget, modifier: Modifier) {
     }
 }
 
+/** Puts this across the parent's width, its lower edge where the frame starts. */
+private fun Modifier.aboveFrame(frameTop: (Size) -> Float) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minHeight = 0))
+    layout(constraints.maxWidth, constraints.maxHeight) {
+        val top = frameTop(Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())) - placeable.height
+        placeable.place(0, top.roundToInt().coerceAtLeast(0))
+    }
+}
+
 /** Centres this above the point [anchor] gives for the parent's size, clear of the finger; below it near the top edge. */
 private fun Modifier.above(anchor: (Size) -> Offset?) = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
@@ -250,26 +266,18 @@ private fun Modifier.above(anchor: (Size) -> Offset?) = layout { measurable, con
 
 /** Everyone in the pose; with several people, the ones not being changed step back. */
 private fun DrawScope.drawPeople(viewModel: PoseEditorViewModel, viewport: EditorViewport, contour: Color) {
-    val people = viewModel.figures
-    people.forEachIndexed { i, person ->
-        val paint = FigurePaint(
-            outline = contour,
-            partColors = FigureColors.person(i),
-            alpha = if (i == viewModel.selected) 1f else 0.45f,
-            // The dot on the head shows where it points; a second mark beside it would look like another handle.
-            showFaceMarker = false,
-        )
-        drawPoseFigure(person, viewModel.aspect, viewport.frame, paint)
+    viewModel.figures.forEachIndexed { i, person ->
+        drawPerson(person, viewModel.aspect, viewport.frame, PersonLook.of(i), contour, alpha = if (i == viewModel.selected) 1f else 0.45f)
     }
 }
 
-private class HandlePaint(val dot: Color, val edge: Color, val active: Color, val onActive: Color, val lean: Painter, val move: Painter)
+private class HandlePaint(val dot: Color, val edge: Color, val lean: Painter, val move: Painter)
 
 /** The dots of the selected person; the one being dragged ([active]) swells and turns coral, by [grown] (0..1). */
 private fun DrawScope.drawHandles(viewModel: PoseEditorViewModel, viewport: EditorViewport, paint: HandlePaint, active: DragTarget?, grown: Float) {
     val person = viewModel.figures.getOrNull(viewModel.selected) ?: return
     val unit = person.estimatedUnit(viewModel.aspect) * viewport.frame.height
-    val main = (unit * 0.09f).coerceIn(5.dp.toPx(), 8.dp.toPx())
+    val main = (unit * 0.07f).coerceIn(4.dp.toPx(), 6.5.dp.toPx())
     val edge = 2.dp.toPx()
     val handles = SkeletonEditing.handles(person, viewModel.aspect).sortedBy { if (it.target == active) 2 else if (it.target.isMain) 1 else 0 }
     for (handle in handles) {
@@ -280,16 +288,16 @@ private fun DrawScope.drawHandles(viewModel: PoseEditorViewModel, viewport: Edit
             DragTarget.Move -> paint.move
             else -> null
         }
-        val rest = main * if (icon != null) 1.4f else if (handle.target.isMain) 1f else 0.7f
+        val rest = main * if (icon != null) 1.5f else if (handle.target.isMain) 1f else 0.7f
         val radius = rest + (14.dp.toPx() - rest).coerceAtLeast(0f) * swell
-        if (swell > 0f) drawCircle(paint.active.copy(alpha = 0.24f * swell.coerceAtMost(1f)), radius * 2f, center)
+        if (swell > 0f) drawCircle(paint.edge.copy(alpha = 0.24f * swell.coerceAtMost(1f)), radius * 2f, center)
         val hot = swell > 0.5f
-        drawCircle(if (hot) paint.onActive else paint.edge, radius + edge, center)
-        drawCircle(if (hot) paint.active else paint.dot, radius, center)
+        drawCircle(if (hot) paint.dot else paint.edge, radius + edge, center)
+        drawCircle(if (hot) paint.edge else paint.dot, radius, center)
         if (icon != null) {
             val side = radius * 1.5f
             translate(center.x - side / 2f, center.y - side / 2f) {
-                with(icon) { draw(Size(side, side), colorFilter = ColorFilter.tint(if (hot) paint.onActive else paint.edge)) }
+                with(icon) { draw(Size(side, side), colorFilter = ColorFilter.tint(if (hot) paint.dot else paint.edge)) }
             }
         }
     }

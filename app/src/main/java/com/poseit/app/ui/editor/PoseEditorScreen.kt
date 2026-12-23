@@ -3,10 +3,8 @@ package com.poseit.app.ui.editor
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -120,11 +118,8 @@ fun PoseEditorScreen(basePoseId: String?, onBack: () -> Unit, onSaved: (id: Stri
         if (viewModel.loading) {
             Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) { Loading() }
         } else {
-            Column(Modifier.fillMaxSize().padding(pad)) {
-                Hint(viewModel)
-                val picture = if (pictureSource != null && showPicture) rememberAsyncImagePainter(pictureSource) else null
-                EditorCanvas(viewModel, picture, Modifier.weight(1f).fillMaxWidth())
-            }
+            val picture = if (pictureSource != null && showPicture) rememberAsyncImagePainter(pictureSource) else null
+            EditorCanvas(viewModel, picture, Modifier.fillMaxSize().padding(pad)) { Hint(viewModel) }
         }
     }
 
@@ -145,8 +140,7 @@ private fun Hint(viewModel: PoseEditorViewModel) {
         touched -> ""
         else -> "Drag the dots to change the pose"
     }
-    // Keeps its height when empty: the picture below mustn't jump.
-    Crossfade(text, Modifier.fillMaxWidth().heightIn(min = 40.dp)) {
+    Crossfade(text, Modifier.fillMaxWidth()) {
         Text(
             it,
             Modifier.fillMaxWidth().padding(horizontal = Dimens.screen, vertical = 8.dp),
