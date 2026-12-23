@@ -25,6 +25,8 @@ data class SavedPhoto(
     val dateTakenMillis: Long,
     val width: Int,
     val height: Int,
+    /** Saved by this install, so it can be deleted without the system asking. False for one from before a reinstall. */
+    val ownedByApp: Boolean = true,
 )
 
 /** Outcome of [PhotoRepository.deleteOrRequestConsent]. */
@@ -72,17 +74,20 @@ class PhotoRepository(private val context: Context) {
         return ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED
     }
 
-    /** Newest first. Safe to call from any thread (does its own IO dispatching). */
-    suspend fun list(): List<SavedPhoto> = withContext(Dispatchers.IO) {
+    /** Newest first; empty when they can't be read. Safe to call from any thread (does its own IO dispatching). */
+    suspend fun list(): List<SavedPhoto> = load().getOrDefault(emptyList())
+
+    /** Like [list], but tells "no photos" from "the photos can't be read". */
+    suspend fun load(): Result<List<SavedPhoto>> = withContext(Dispatchers.IO) {
         try {
-            query()
+            Result.success(query())
         } catch (e: SecurityException) {
             Log.w(TAG, "No permission to read photos", e)
-            emptyList()
+            Result.failure(e)
         } catch (e: RuntimeException) {
             // Some OEM MediaStore implementations throw on unexpected columns / selections.
             Log.e(TAG, "Could not query photos", e)
-            emptyList()
+            Result.failure(e)
         }
     }
 
@@ -95,6 +100,7 @@ class PhotoRepository(private val context: Context) {
             add(MediaStore.Images.Media.WIDTH)
             add(MediaStore.Images.Media.HEIGHT)
             add(MediaStore.Images.Media.ORIENTATION)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(MediaStore.MediaColumns.OWNER_PACKAGE_NAME)
         }.toTypedArray()
 
         val selection: String
@@ -118,7 +124,7 @@ class PhotoRepository(private val context: Context) {
             selection,
             args,
             "${MediaStore.Images.Media.DATE_ADDED} DESC",
-        ) ?: return emptyList()
+        ) ?: throw IllegalStateException("MediaStore gave no answer")
         cursor.use { c ->
             val idCol = c.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
             val nameCol = c.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)
@@ -127,6 +133,7 @@ class PhotoRepository(private val context: Context) {
             val widthCol = c.getColumnIndexOrThrow(MediaStore.Images.Media.WIDTH)
             val heightCol = c.getColumnIndexOrThrow(MediaStore.Images.Media.HEIGHT)
             val orientationCol = c.getColumnIndexOrThrow(MediaStore.Images.Media.ORIENTATION)
+            val ownerCol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) c.getColumnIndex(MediaStore.MediaColumns.OWNER_PACKAGE_NAME) else -1
             while (c.moveToNext()) {
                 val id = c.getLong(idCol)
                 val taken = if (c.isNull(takenCol)) 0L else c.getLong(takenCol)
@@ -140,6 +147,7 @@ class PhotoRepository(private val context: Context) {
                     dateTakenMillis = if (taken > 0L) taken else addedMillis,
                     width = if (rotated) h else w,
                     height = if (rotated) w else h,
+                    ownedByApp = ownerCol < 0 || c.getString(ownerCol) == context.packageName,
                 )
             }
         }
@@ -185,6 +193,24 @@ class PhotoRepository(private val context: Context) {
         return PhotoDeleteResult.Failed
     }
 
+    /** True when the system asks the user itself, once for all of [photos], before they can be deleted. */
+    fun systemAsksToDelete(photos: List<SavedPhoto>): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && photos.any { !it.ownedByApp }
+
+    /** That question ([systemAsksToDelete]); null when none is needed or it can't be made ([deleteOrRequestConsent] each). */
+    fun deleteRequestFor(photos: List<SavedPhoto>): PhotoDeleteResult.NeedsConsent? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !systemAsksToDelete(photos)) return null
+        return try {
+            PhotoDeleteResult.NeedsConsent(
+                MediaStore.createDeleteRequest(resolver, photos.map { it.uri }).intentSender,
+                retryAfterConsent = false,
+            )
+        } catch (e: RuntimeException) {
+            Log.e(TAG, "Could not create a delete request", e)
+            null
+        }
+    }
+
     private fun exists(uri: Uri): Boolean = try {
         resolver.query(uri, arrayOf(MediaStore.Images.Media._ID), null, null, null)?.use { it.count > 0 } ?: false
     } catch (_: RuntimeException) {
@@ -202,6 +228,20 @@ class PhotoRepository(private val context: Context) {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         return Intent.createChooser(send, "Share photo").apply {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    /** A chooser intent to share several photos at once. */
+    fun shareIntent(uris: List<Uri>): Intent {
+        if (uris.size == 1) return shareIntent(uris.single())
+        val send = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = "image/jpeg"
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+            clipData = ClipData.newRawUri(null, uris.first()).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        return Intent.createChooser(send, "Share photos").apply {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
     }

@@ -24,7 +24,7 @@ with the pose's figure, which stays the larger picture and the only guide the ca
 - **Library**: Today's pose shows a 60dp print with its credit line beside it (for a long Commons credit, the print
   itself is the credit button); each library tile of a pose with a photo shows a 36x48dp print beside its caption,
   which is the photo's credit button.
-- **Settings, About, Photo credits**: every photo with its pose's figure, credit line and licence.
+- **Settings, Credits and licences**: every photo with its credit line and licence; a tap opens the full credit.
 
 How credits are shown: the credit line (`attribution`, e.g. "Photo: Mixkit") with an info glyph under or beside every
 photo, one button that opens the full credit sheet; a small print (a library tile; Today's pose with a long Commons
@@ -46,7 +46,7 @@ the review, 46 poses had a photo.
 | `app/src/main/assets/pose_photos/<poseId>.webp` | the photos: 675x900 (676x900 for two, 900x675 for the landscape group pose), WebP quality 68-78, no metadata; 34 files, 1,449,700 bytes (1.38 MiB, about 42 KB each) |
 | `app/src/main/assets/pose_photos/credits.json` | one credit per photo, keyed by pose id, only the fields the app reads (25 KB; it ships in the APK) |
 | `tools/pose-photos/credits-full.json` | the same credits with everything else: download links, app scores, review notes, source credits, restrictions |
-| `app/src/main/assets/licenses/` | full licence texts (CC0 1.0, CC BY 2.0 / 3.0 / 4.0, CC BY-SA 3.0, the Mixkit licence and the User Terms that limit it; also the app's font licence and the Astryx notice) and `index.json`, which lists every file in the folder |
+| `app/src/main/assets/licenses/` | full licence texts (CC0 1.0, CC BY 2.0 / 3.0 / 4.0, CC BY-SA 3.0, the Mixkit licence and the User Terms that limit it; also the font's and the Apache licence of the icons and libraries) and `index.json`, which lists every file in the folder |
 | `tools/pose-photos/` | the harvest, ranking, selection and credit tools (see its README) |
 | `tools/pose-photos/landmarks/<poseId>.json` | the app's pose model on each shipped photo |
 | `tools/pose-photos/app-match.json` | the app's PoseMatcher on each shipped photo (pose-core `PosePhotoMatch`) |
@@ -313,7 +313,7 @@ stay out of it (`PhotoAssetsTest` checks this).
 | optional | `frameTimeS`, `videoQuality` (Mixkit); `sourceCredit` (Commons `Credit`), `attributionRequest`, `shareAlike` (BY-SA: the adapted file is shared under the same licence), `restrictions` (Commons `personality`: an identifiable person, use must not imply endorsement), `note` (why a flagged photo was kept) |
 
 What the app shows: the `attribution` line beside or under the photo (for a small print, the print is the button
-that opens the full credit), and in the credit sheet and Settings, About, Photo credits every entry with its author,
+that opens the full credit), and in the credit sheet and Settings, Credits and licences every entry with its author,
 its original title where the licence asks for it (CC BY and BY-SA 2.x / 3.0; other titles are not shown, since a
 stock title can describe the people), the licence name with its page (`licenceUrl`) and its text (`licenceText`), the
 source page, and the changes. CC BY 2.0 asks for the licence's URI or a copy to go with the work: `licenceUrl` plus
@@ -327,8 +327,8 @@ address, "Used by: sample photos in Poseit's pose guide"), because "Read the lic
 The files: `CC0-1.0.txt`, `CC-BY-2.0.txt` (converted from
 the HTML legal code; CC publishes no plain-text file for 2.0), `CC-BY-3.0.txt`, `CC-BY-4.0.txt`, `CC-BY-SA-3.0.txt`
 (the CC legal code files, fetched 2026-11-21), `Mixkit-Stock-Video-Free-License.txt` (the licence and the clauses of the
-User Terms that limit it), and, for the app itself, `OFL-HankenGrotesk.txt` (the typeface) and `MIT-Astryx.txt` (the
-design system's notice). `index.json` lists exactly the files in the folder; the app unit test `PhotoAssetsTest` fails
+User Terms that limit it), and, for the app itself, `OFL-GoogleSansFlex.txt` (the typeface) and `Apache-2.0.txt`
+(the icons and the libraries). `index.json` lists exactly the files in the folder; the app unit test `PhotoAssetsTest` fails
 when a file is not indexed, an indexed file is missing, a credit has no photo or no licence text, a photo has no
 credit, or a credit's `attribution` is empty. CC BY 3.0, CC BY 4.0 and CC BY-SA 3.0 are not used by
 any shipped photo (CC BY-SA 3.0 was, until the review); they stay for replacements. A photo under any other licence (e.g. CC BY-SA 4.0) needs its text added first;
