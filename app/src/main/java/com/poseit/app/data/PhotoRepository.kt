@@ -156,20 +156,28 @@ class PhotoRepository(private val context: Context) {
     }
 
     /** Deletes a photo Poseit created. Returns true on success. */
-    suspend fun delete(photo: SavedPhoto): Boolean = deleteOrRequestConsent(photo) == PhotoDeleteResult.Deleted
+    suspend fun delete(photo: SavedPhoto): Boolean = delete(photo.uri)
+
+    /**
+     * Deletes the photo at [uri], the address it was saved under. Don't look a new photo up in [list] for this: Android names
+     * the same photo differently there ("external_primary" when it is saved, "external" when it is found).
+     */
+    suspend fun delete(uri: Uri): Boolean = deleteOrRequestConsent(uri) == PhotoDeleteResult.Deleted
 
     /**
      * Like [delete], but when the system needs the user's consent (a file this install does not own) returns an
      * [IntentSender] the UI can launch instead of silently failing.
      */
-    suspend fun deleteOrRequestConsent(photo: SavedPhoto): PhotoDeleteResult = withContext(Dispatchers.IO) {
+    suspend fun deleteOrRequestConsent(photo: SavedPhoto): PhotoDeleteResult = deleteOrRequestConsent(photo.uri)
+
+    private suspend fun deleteOrRequestConsent(uri: Uri): PhotoDeleteResult = withContext(Dispatchers.IO) {
         try {
-            val rows = resolver.delete(photo.uri, null, null)
-            if (rows > 0 || !exists(photo.uri)) PhotoDeleteResult.Deleted else PhotoDeleteResult.Failed
+            val rows = resolver.delete(uri, null, null)
+            if (rows > 0 || !exists(uri)) PhotoDeleteResult.Deleted else PhotoDeleteResult.Failed
         } catch (e: SecurityException) {
-            consentFor(photo.uri, e)
+            consentFor(uri, e)
         } catch (e: RuntimeException) {
-            Log.e(TAG, "Could not delete ${photo.uri}", e)
+            Log.e(TAG, "Could not delete $uri", e)
             PhotoDeleteResult.Failed
         }
     }

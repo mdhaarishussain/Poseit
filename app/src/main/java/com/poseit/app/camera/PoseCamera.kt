@@ -60,6 +60,11 @@ enum class SceneAspect(val ratio: Float, val label: String) {
     RATIO_1_1(1f, "1:1"),
 }
 
+/** Takes one photo, saves it and gives its address; see [PoseCamera.takePhoto]. */
+fun interface Photographer {
+    suspend fun takePhoto(mirror: Boolean, onStarted: () -> Unit): Uri
+}
+
 /** Thrown by [PoseCamera] when the camera can't be started or a photo can't be taken. */
 class PoseCameraException(message: String, cause: Throwable? = null) : Exception(message, cause)
 

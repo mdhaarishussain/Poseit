@@ -5,8 +5,10 @@ import android.graphics.Bitmap
 import android.os.SystemClock
 import android.util.Log
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -15,6 +17,7 @@ import com.poseit.app.camera.DeviceTilt
 import com.poseit.app.camera.FlashMode
 import com.poseit.app.camera.Lens
 import com.poseit.app.camera.LevelSensor
+import com.poseit.app.camera.Photographer
 import com.poseit.app.camera.PoseCamera
 import com.poseit.app.camera.SceneAspect
 import com.poseit.app.data.AppSettings
@@ -96,6 +99,10 @@ class CameraViewModel(
     private val initialPoseId: String?,
     /** Show [initialPoseId] mirrored (the detail screen's Mirror toggle was on). */
     private val initialMirrored: Boolean = false,
+    /** Takes a photo and saves it, in place of [camera] in tests. */
+    private val photographer: Photographer? = null,
+    /** Pose, lens and shape, for the day Android stops the app behind another one. */
+    private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
     /** CameraX wrapper. Bound and unbound by the screen, which owns the PreviewView and the lifecycle. */
@@ -138,7 +145,9 @@ class CameraViewModel(
         .catch { emit(emptySet()) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
 
-    private val _ui = MutableStateFlow(CameraUiState())
+    private val _ui = MutableStateFlow(
+        CameraUiState(lens = kept(KEPT_LENS, Lens.BACK), aspect = kept(KEPT_ASPECT, SceneAspect.RATIO_3_4)),
+    )
     val ui: StateFlow<CameraUiState> = _ui.asStateFlow()
 
     private val _transform = MutableStateFlow(OverlayTransform.IDENTITY)
@@ -241,6 +250,7 @@ class CameraViewModel(
     init {
         scope.launch { resolveInitialPose() }
         scope.launch { loadLastPhoto() }
+        keepChoices()
         observeDetectorConfig()
         observeActive()
         observeLevel()
@@ -445,7 +455,9 @@ class CameraViewModel(
         closeReview()
         scope.launch(pipeline) { if (!captureInFlight) safely { coach.reset() } }
         scope.launch {
-            safely { photoRepository.list().firstOrNull { it.uri == uri }?.let { photoRepository.delete(it) } }
+            // Also when the screen is left right after the tap.
+            val gone = withContext(NonCancellable) { safely { photoRepository.delete(uri) } } == true
+            if (!gone) _events.trySend(CameraEvent.Message("That photo couldn't be deleted. It's still in Photos."))
             loadLastPhoto()
         }
     }
@@ -510,17 +522,37 @@ class CameraViewModel(
     // ================================================================== implementation
 
     private suspend fun resolveInitialPose() {
-        val requested = initialPoseId?.let { findPose(it, waitMillis = 1500L) }
+        val kept: String? = savedState[KEPT_POSE]
+        if (kept == NO_POSE) {
+            if (!userChosePose) _ui.update { it.copy(poseLoaded = true) }
+            return
+        }
+        val wanted = kept ?: initialPoseId
+        val requested = wanted?.let { findPose(it, waitMillis = 1500L) }
         val pose = requested
             ?: recentPose()
             ?: safely { poseRepository.builtIn.firstOrNull() }
         if (userChosePose) return // the user picked something while we were still looking
-        if (initialPoseId != null && requested == null) {
+        if (wanted != null && requested == null) {
             _events.trySend(CameraEvent.Message("That pose isn't available. Showing another one."))
         }
         applyPose(pose, markUsed = pose != null)
-        val mirrored = initialMirrored && requested != null
+        val mirrored = requested != null && (savedState[KEPT_MIRRORED] ?: initialMirrored)
         _ui.update { it.copy(poseLoaded = true, poseMirrored = it.poseMirrored || mirrored) }
+    }
+
+    private inline fun <reified T : Enum<T>> kept(key: String, default: T): T =
+        savedState.get<String>(key)?.let { name -> enumValues<T>().firstOrNull { it.name == name } } ?: default
+
+    private fun keepChoices() {
+        scope.launch {
+            _ui.filter { it.poseLoaded }.collect {
+                savedState[KEPT_POSE] = it.pose?.id ?: NO_POSE
+                savedState[KEPT_MIRRORED] = it.poseMirrored
+                savedState[KEPT_LENS] = it.lens.name
+                savedState[KEPT_ASPECT] = it.aspect.name
+            }
+        }
     }
 
     /** Built-ins resolve at once; custom poses are loaded from disk asynchronously, so wait a little for them. */
@@ -976,7 +1008,8 @@ class CameraViewModel(
             // The lens actually bound (PoseCamera may have fallen back to the other one), not the requested one.
             // Click, buzz and flash when the exposure starts, not before focus/exposure converge: in hands-free
             // modes the click tells the subject the photo is done.
-            val uri = camera.takePhoto(mirror = camera.lens.value == Lens.FRONT && s.mirrorFrontPhotos) {
+            val mirror = camera.lens.value == Lens.FRONT && s.mirrorFrontPhotos
+            val uri = (photographer ?: Photographer(camera::takePhoto)).takePhoto(mirror) {
                 _events.trySend(CameraEvent.Flash)
                 if (s.shutterSound) safely { voice.shutter() }
                 if (s.haptics) safely { voice.haptic() }
@@ -1079,6 +1112,13 @@ class CameraViewModel(
 
     companion object {
         private const val TAG = "CameraViewModel"
+        private const val KEPT_POSE = "pose"
+        private const val KEPT_MIRRORED = "mirrored"
+        private const val KEPT_LENS = "lens"
+        private const val KEPT_ASPECT = "aspect"
+
+        /** In place of a pose's id: the plain camera. */
+        private const val NO_POSE = ""
         private const val MAX_POSES = 4
         private const val TICK_MS = 33L
         private const val STALE_DETECTION_MS = 600L
@@ -1113,6 +1153,7 @@ class CameraViewModel(
                     photoRepository = container.photoRepository,
                     initialPoseId = initialPoseId,
                     initialMirrored = initialMirrored,
+                    savedState = createSavedStateHandle(),
                 )
             }
         }
