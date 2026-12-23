@@ -15,6 +15,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -135,8 +136,7 @@ private fun LiveCamera(vm: CameraViewModel, onBack: () -> Unit, onOpenGallery: (
     LaunchedEffect(Unit) { if (context.needsLegacyStoragePermission() && !storage.askedBefore) askStorage(thenShoot = false) }
 
     // ---- the shutter: on screen, or a volume key (also a selfie stick or remote)
-    var takenByHand by remember { mutableStateOf(false) }
-    LaunchedEffect(countdown) { if (countdown != null) takenByHand = false }
+    var takenByHand by rememberTakenByHand(ui)
     fun shoot(byHand: Boolean) {
         if (session == null && context.needsLegacyStoragePermission()) {
             askStorage(thenShoot = true)
@@ -145,8 +145,6 @@ private fun LiveCamera(vm: CameraViewModel, onBack: () -> Unit, onOpenGallery: (
             vm.onShutterPressed()
         }
     }
-    val volumeKey by rememberUpdatedState { if (ui.review == null) shoot(byHand = false) else vm.closeReview() }
-    LaunchedEffect(Unit) { HardwareKeys.shutter.collect { volumeKey() } }
 
     ActiveWhileResumed(vm, lifecycleOwner)
 
@@ -180,6 +178,16 @@ private fun LiveCamera(vm: CameraViewModel, onBack: () -> Unit, onOpenGallery: (
     // Null until the settings are read, so the card doesn't flash up for someone who has seen it.
     val tipSeen by produceState<Boolean?>(null) { context.appContainer.settingsRepository.settings.collect { value = it.cameraTipSeen } }
 
+    val showTip = tipSeen == false
+    val volumeKey by rememberUpdatedState {
+        when {
+            ui.review != null -> vm.closeReview()
+            // The card lies over the shutter.
+            !(showTip && ui.hasPose) -> shoot(byHand = false)
+        }
+    }
+    LaunchedEffect(Unit) { HardwareKeys.shutter.collect { volumeKey() } }
+
     val currentBack by rememberUpdatedState(onBack)
     val currentGallery by rememberUpdatedState(onOpenGallery)
     val currentShoot by rememberUpdatedState(::shoot)
@@ -208,6 +216,7 @@ private fun LiveCamera(vm: CameraViewModel, onBack: () -> Unit, onOpenGallery: (
             dismissTip = { vm.updateSettings { it.copy(cameraTipSeen = true) } },
             allowStorage = { currentAskStorage(false) },
             retryCamera = { attempt++ },
+            setPaused = { vm.setPaused(it) },
             keepPhoto = vm::closeReview,
             retakePhoto = vm::deleteReviewed,
             sharePhoto = { uri -> safely { context.startActivity(context.appContainer.photoRepository.shareIntent(uri)) } },
@@ -228,7 +237,7 @@ private fun LiveCamera(vm: CameraViewModel, onBack: () -> Unit, onOpenGallery: (
             hasFlash = hasFlash,
             zoomRange = 1f..maxZoom.coerceAtLeast(1f),
             exposureRange = exposureRange,
-            showTip = tipSeen == false,
+            showTip = showTip,
             storageBlocked = Build.VERSION.SDK_INT <= Build.VERSION_CODES.P && !storage.granted,
             handsFree = !takenByHand,
         ),
@@ -238,6 +247,22 @@ private fun LiveCamera(vm: CameraViewModel, onBack: () -> Unit, onOpenGallery: (
         flash = { flash.value },
     ) { AndroidView({ previewView }, Modifier.fillMaxSize()) }
 }
+
+/**
+ * Whether the photo being taken or shown was taken with a finger on this phone, which then stays near it. Every photo
+ * starts without: over as soon as nothing is taken or shown any more, whether it was kept, taken again or failed.
+ */
+@Composable
+internal fun rememberTakenByHand(ui: CameraUiState): MutableState<Boolean> {
+    val byHand = remember { mutableStateOf(false) }
+    val over = !ui.capturing && ui.review == null
+    LaunchedEffect(over) { if (over) byHand.value = false }
+    return byHand
+}
+
+/** Stands in until the view model has a member of this name, which then wins. */
+@Suppress("UNUSED_PARAMETER", "EXTENSION_SHADOWED_BY_MEMBER")
+internal fun CameraViewModel.setPaused(paused: Boolean) = Unit
 
 /** The pose matches and the photo comes by itself; a timer counts down whatever the pose is. */
 private val CaptureState.isAutomatic: Boolean

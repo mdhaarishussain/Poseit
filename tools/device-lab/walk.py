@@ -334,7 +334,8 @@ def main(w):
     w.step("Keep the second one", lambda p: p.tap_if("Keep", 3) and None, see=SHUTTER, wait=10)
     if SLOW_CODE:  # one photo is deleted further down, and one is needed after that
         w.step("One more", note_count, SHUTTER, pause(5), photo_count(+1), lambda p: p.tap_if("Keep", 3) and None, see=SHUTTER, wait=10, limit=60)
-    w.step("Another pose from the strip", "All poses", pause(1.5))
+    # While somebody is being coached their hints have the place of the strip; the name of the pose brings it back.
+    w.step("Another pose from the strip", lambda p: p.find("All poses", 2) or p.tap("Choose another pose"), "All poses", pause(1.5))
     w.step("Strip closed", back_to(SHUTTER))
     w.step("Front camera", "Switch camera", pause(3), live_camera)
     w.step("Rear camera again", "Switch camera", pause(3), live_camera)

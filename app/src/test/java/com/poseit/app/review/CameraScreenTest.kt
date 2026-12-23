@@ -4,10 +4,12 @@ import android.Manifest
 import android.net.Uri
 import android.provider.Settings
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,6 +19,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -35,11 +38,15 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
 import com.poseit.app.PoseitApp
 import com.poseit.app.camera.DeviceTilt
+import com.poseit.app.camera.SceneAspect
 import com.poseit.app.data.AppSettings
 import com.poseit.app.data.GuideStyle
 import com.poseit.app.data.Strictness
 import com.poseit.app.pose.BodyPart
+import com.poseit.app.pose.Joint
 import com.poseit.app.pose.PoseTemplate
+import com.poseit.app.pose.Skeleton
+import com.poseit.app.pose.Vec2
 import com.poseit.app.pose.coach.CaptureState
 import com.poseit.app.pose.library.BuiltInPoses
 import com.poseit.app.pose.match.CoachHint
@@ -56,16 +63,21 @@ import com.poseit.app.ui.camera.CameraScreenState
 import com.poseit.app.ui.camera.CameraUiState
 import com.poseit.app.ui.camera.CoachingState
 import com.poseit.app.ui.camera.CueTone
+import com.poseit.app.ui.camera.LimbMove
 import com.poseit.app.ui.camera.LiveFrame
+import com.poseit.app.ui.camera.POSES_MILLIS
 import com.poseit.app.ui.camera.PhotoReview
-import com.poseit.app.ui.camera.REVIEW_MILLIS
+import com.poseit.app.ui.camera.QUIET_MILLIS
+import com.poseit.app.ui.camera.REVIEW_SECONDS
 import com.poseit.app.ui.camera.ShutterRowHeight
 import com.poseit.app.ui.camera.TimerOption
 import com.poseit.app.ui.camera.TopRowHeight
 import com.poseit.app.ui.camera.WrongLimb
 import com.poseit.app.ui.camera.cameraLayout
 import com.poseit.app.ui.camera.cueFor
+import com.poseit.app.ui.camera.limbMove
 import com.poseit.app.ui.camera.nextZoom
+import com.poseit.app.ui.camera.rememberTakenByHand
 import com.poseit.app.ui.camera.wrongLimb
 import com.poseit.app.ui.camera.zoomLabel
 import com.poseit.app.ui.theme.PoseitDarkTheme
@@ -152,8 +164,11 @@ class CameraScreenTest {
         assertEquals("without a pose there is nothing to correct", light.text, cue(hint) { copy(ui = ui.copy(pose = null)) }?.text)
         val nobody = CoachHint("Point the camera at the person", HintKind.NO_PERSON, 1f)
         assertEquals("Step into the picture", cue(nobody)?.text)
+        assertEquals("nobody whose feet it could cover", CueTone.NOBODY, cue(nobody)?.tone)
         assertEquals(nobody.text, cue(nobody) { copy(ui = ui.copy(audienceMode = AudienceMode.PHOTOGRAPHER)) }?.text)
         assertNull(cueFor(state))
+        assertEquals(CueTone.TIMER, cue(null) { copy(ui = ui.copy(detectorError = "x")) }?.tone)
+        assertEquals("the timer is set", light.text, cue(null) { copy(ui = ui.copy(detectorError = "x", timer = TimerOption.Delay(5))) }?.text)
     }
 
     @Test
@@ -161,25 +176,50 @@ class CameraScreenTest {
         fun match(vararg scores: Pair<BodyPart, Float>) = MatchResult(0.5f, listOf(FigureMatch(0.5f, emptyList(), mapOf(*scores), 1f, detectedIndex = 1)), emptyList(), 2)
         val bad = match(BodyPart.LEFT_LEG to 0.1f, BodyPart.RIGHT_ARM to 0.5f)
         fun hint(kind: HintKind, part: BodyPart?) = CoachHint("", kind, 0.5f, part)
-        assertEquals(WrongLimb(1, BodyPart.RIGHT_ARM), wrongLimb(bad, hint(HintKind.POSE, BodyPart.RIGHT_ARM)))
+        assertEquals(WrongLimb(0, 1, BodyPart.RIGHT_ARM), wrongLimb(bad, hint(HintKind.POSE, BodyPart.RIGHT_ARM)))
         assertNull(wrongLimb(bad, hint(HintKind.POSE, BodyPart.HEAD)))
         assertNull(wrongLimb(bad, hint(HintKind.FRAMING, null)))
-        assertEquals(WrongLimb(1, BodyPart.LEFT_LEG), wrongLimb(bad, null))
-        assertNull(wrongLimb(match(BodyPart.LEFT_LEG to 0.6f), null))
+        assertNull("without words to it", wrongLimb(bad, null))
         assertNull(wrongLimb(MatchResult.EMPTY, hint(HintKind.POSE, BodyPart.LEFT_ARM)))
     }
 
     @Test
+    fun `the arrow goes from the hand to its place on the guide`() {
+        val figure = Skeleton(mapOf(Joint.LEFT_ELBOW to Vec2(0.7f, 0.4f), Joint.LEFT_WRIST to Vec2(0.6f, 0.2f)))
+        fun move(elbow: Vec2, wrist: Vec2?, transform: OverlayTransform = OverlayTransform.IDENTITY) = limbMove(
+            Skeleton(listOfNotNull(Joint.LEFT_ELBOW to elbow, wrist?.let { Joint.LEFT_WRIST to it }).toMap()),
+            figure, BodyPart.LEFT_ARM, 0.75f, 0.75f, transform,
+        )
+        val elbow = Vec2(0.7f, 0.4f)
+        val low = Vec2(0.75f, 0.6f)
+        fun assertMove(from: Vec2, to: Vec2, move: LimbMove?) {
+            assertEquals(from, move?.from)
+            assertEquals(to.x, move!!.to.x, 1e-4f)
+            assertEquals(to.y, move.to.y, 1e-4f)
+        }
+        assertMove(low, Vec2(0.6f, 0.2f), move(elbow, low))
+        // Where the guide is now.
+        assertMove(low, Vec2(0.6f, 0.3f), move(elbow, low, OverlayTransform(offsetY = 0.1f)))
+        // The hand is right, the elbow isn't.
+        assertMove(low, elbow, move(low, Vec2(0.61f, 0.21f)))
+        assertNull("close enough", move(elbow, Vec2(0.61f, 0.21f)))
+        assertNull("a hand nobody sees", move(elbow, null))
+        assertNull("outside the picture", move(elbow, low, OverlayTransform(offsetY = -0.5f)))
+    }
+
+    @Test
     fun `the preview shrinks before the shutter does`() {
-        val phone = cameraLayout(360.dp, 724.dp, 3f / 4f, 100.dp)
+        val phone = cameraLayout(360.dp, 724.dp, 3f / 4f, 24.dp, withPose = true)
         assertEquals(360.dp, phone.preview.width)
-        assertTrue(phone.showStrip)
-        val small = cameraLayout(360.dp, 568.dp, 3f / 4f, 100.dp)
-        assertFalse(small.showStrip)
-        assertTrue(small.preview.width > 300.dp)
-        for (height in listOf(400.dp, 568.dp, 640.dp, 724.dp, 900.dp)) for (ratio in listOf(0.5625f, 0.75f, 1f)) {
-            val l = cameraLayout(360.dp, height, ratio, 100.dp)
-            val used = TopRowHeight + l.preview.height + ShutterRowHeight + (if (l.showStrip) 100.dp else 0.dp)
+        assertTrue(phone.stripHasName)
+        val small = cameraLayout(360.dp, 568.dp, 3f / 4f, 24.dp, withPose = true)
+        assertFalse(small.stripHasName)
+        assertTrue("the words to the person need a place", small.band >= 60.dp)
+        assertTrue(small.preview.width > 250.dp)
+        assertTrue("without a pose nobody is told anything", cameraLayout(360.dp, 568.dp, 3f / 4f, 24.dp, withPose = false).preview.width > 300.dp)
+        for (height in listOf(400.dp, 568.dp, 640.dp, 724.dp, 900.dp)) for (ratio in listOf(0.5625f, 0.75f, 1f)) for (pose in listOf(true, false)) {
+            val l = cameraLayout(360.dp, height, ratio, 24.dp, pose)
+            val used = TopRowHeight + l.preview.height + ShutterRowHeight + l.band
             assertTrue("$height $ratio uses $used", used <= height + 0.5.dp)
         }
     }
@@ -195,7 +235,110 @@ class CameraScreenTest {
         assertEquals("0.5x", zoomLabel(0.5f))
     }
 
+    // ------------------------------------------------------------------ words and poses share a place
+
+    private fun say(hint: CoachHint?) {
+        state = state.copy(coaching = CoachingState(hint))
+        compose.waitForIdle()
+    }
+
+    private fun assertStrip(there: Boolean) = compose.onAllNodes(hasContentDescription("All poses")).assertCountEquals(if (there) 1 else 0)
+
+    @Test
+    fun `words to somebody in view stand below the picture, not on their feet`() {
+        show(CameraActions())
+        assertStrip(true)
+        val preview = compose.onNodeWithContentDescription("Camera picture with the outline", substring = true)
+        val before = preview.getBoundsInRoot()
+        val shutter = compose.onNode(hasContentDescription("Take a photo")).getBoundsInRoot()
+
+        say(CoachHint("Raise your left hand", HintKind.POSE, 0.5f, BodyPart.LEFT_ARM))
+        assertStrip(false)
+        val words = compose.onNodeWithText("Raise your left hand").getBoundsInRoot()
+        assertTrue("$words over $before", words.top >= before.bottom)
+        assertEquals("nothing else moves", before, preview.getBoundsInRoot())
+        assertEquals(shutter, compose.onNode(hasContentDescription("Take a photo")).getBoundsInRoot())
+
+        // Between two corrections the poses don't flash up; after a while without any they are back.
+        say(null)
+        assertStrip(false)
+        compose.mainClock.advanceTimeBy(QUIET_MILLIS + 500)
+        compose.waitForIdle()
+        assertStrip(true)
+
+        say(CoachHint("Step back", HintKind.FRAMING, 0.5f))
+        assertStrip(false)
+        say(CoachHint("Step into the frame", HintKind.NO_PERSON, 1f))
+        assertStrip(true)
+        assertTrue("nobody to cover", compose.onNodeWithText("Step into the picture").getBoundsInRoot().bottom <= before.bottom)
+    }
+
+    @Test
+    fun `a tap on the name brings the poses back for a while`() {
+        show(CameraActions())
+        say(CoachHint("Raise your left hand", HintKind.POSE, 0.5f, BodyPart.LEFT_ARM))
+        compose.onNode(hasText(state.ui.pose!!.name) and hasClickAction()).performClick()
+        compose.waitForIdle()
+        assertStrip(true)
+        compose.onAllNodesWithText("Raise your left hand").assertCountEquals(0)
+        compose.mainClock.advanceTimeBy(POSES_MILLIS + 500)
+        compose.waitForIdle()
+        assertStrip(false)
+        compose.onNodeWithText("Raise your left hand").assertIsDisplayed()
+    }
+
+    @Test
+    fun `nobody is told anything while somebody reads at the phone`() {
+        val paused = mutableListOf<Boolean>()
+        state = state.copy(showTip = true)
+        show(CameraActions(setPaused = { paused += it }, dismissTip = { state = state.copy(showTip = false) }))
+        say(CoachHint("Raise your left hand", HintKind.POSE, 0.5f, BodyPart.LEFT_ARM))
+        compose.onAllNodesWithText("Raise your left hand").assertCountEquals(0)
+        compose.onAllNodes(hasContentDescription("Take a photo")).assertCountEquals(0)
+        tapText("Got it")
+        compose.waitForIdle()
+        compose.onNodeWithText("Raise your left hand").assertIsDisplayed()
+        tap("Picture of ${state.ui.pose!!.name}. Show it large with the steps")
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Raise your left hand").assertCountEquals(0)
+        tap("Make the picture small again")
+        compose.waitForIdle()
+        assertEquals(listOf(true, false, true, false), paused)
+    }
+
+    @Test
+    fun `without tracking a button sets the timer`() {
+        ui { it.copy(detectorError = "x") }
+        show(CameraActions(setTimer = { t -> ui { it.copy(timer = t) } }))
+        tapText("Set timer")
+        compose.waitForIdle()
+        assertEquals(TimerOption.Delay(10), state.ui.timer)
+        compose.onAllNodesWithText("Set timer").assertCountEquals(0)
+    }
+
     // ------------------------------------------------------------------ controls
+
+    @Test
+    fun `nothing that would lose the photo works while it is being saved`() {
+        val done = mutableListOf<String>()
+        val leave = object : OnBackPressedCallback(true) { override fun handleOnBackPressed() { done += "leave" } }
+        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.addCallback(leave) }
+        ui { it.copy(capturing = true) }
+        show(CameraActions(back = { done += "close" }, openPhotos = { done += "photos" }, flipLens = { done += "lens" }, setAspect = { done += "shape" }))
+        for (button in listOf("Close camera", "Your photos", "Switch camera")) compose.onNode(hasContentDescription(button)).assertIsNotEnabled()
+        Espresso.pressBack()
+        tap("More")
+        compose.waitForIdle()
+        compose.onNode(hasText(SceneAspect.RATIO_1_1.label) and hasClickAction()).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), done)
+        ui { it.copy(capturing = false) }
+        compose.onNode(hasText(SceneAspect.RATIO_1_1.label) and hasClickAction()).performClick()
+        Espresso.pressBack()
+        compose.waitForIdle()
+        Espresso.pressBack()
+        assertEquals(listOf("shape", "leave"), done)
+    }
 
     @Test
     fun `shutter, lens, photos, flash and close`() {
@@ -333,13 +476,14 @@ class CameraScreenTest {
         show(CameraActions(changeSettings = { state = state.copy(settings = it(state.settings)) }, flipPose = { ui { it.copy(poseMirrored = !it.poseMirrored) } }))
         tap("More")
         compose.waitForIdle()
-        listOf("Take the photo for me", "Strict", "Spoken help", "Picture", "Flip the pose").forEach {
+        listOf("Take the photo for me", "Strict", "10 s", "Spoken help", "Picture", "Flip the pose").forEach {
             compose.onAllNodes(hasText(it) and hasClickAction())[0].performScrollTo().performClick()
             compose.waitForIdle()
         }
         val s = state.settings
         assertFalse(s.autoCapture)
         assertEquals(Strictness.STRICT, s.strictness)
+        assertEquals(10, s.countdownSeconds)
         assertFalse(s.voiceGuidance)
         assertEquals(GuideStyle.PICTURE, s.guide)
         assertTrue(state.ui.poseMirrored)
@@ -373,10 +517,46 @@ class CameraScreenTest {
     fun `an untouched photo is kept after a while`() {
         val done = mutableListOf<String>()
         showReview(handsFree = true, done)
-        compose.mainClock.advanceTimeBy(REVIEW_MILLIS - 1000L)
+        compose.onNodeWithText("Keeping in 4").assertIsDisplayed()
+        compose.mainClock.advanceTimeBy(REVIEW_MILLIS - 1500)
+        compose.onNodeWithText("Keeping in 1").assertIsDisplayed()
         assertEquals(emptyList<String>(), done)
         compose.mainClock.advanceTimeBy(1500)
         assertEquals(listOf("keep"), done)
+    }
+
+    @Test
+    fun `a screen reader gets all the time it needs`() {
+        shadowOf(app.getSystemService(AccessibilityManager::class.java)).run { setEnabled(true); setTouchExplorationEnabled(true) }
+        val done = mutableListOf<String>()
+        showReview(handsFree = true, done)
+        compose.mainClock.advanceTimeBy(REVIEW_MILLIS * 3)
+        assertEquals(emptyList<String>(), done)
+        compose.onNodeWithText("Keep this one?").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a photo taken with a finger says nothing about the next one`() {
+        var ui by mutableStateOf(CameraUiState())
+        lateinit var byHand: MutableState<Boolean>
+        compose.setContent { byHand = rememberTakenByHand(ui) }
+        fun next(change: CameraUiState.() -> CameraUiState) {
+            ui = ui.change()
+            compose.waitForIdle()
+        }
+        compose.waitForIdle()
+        byHand.value = true
+        next { copy(capturing = true) }
+        next { copy(review = PhotoReview(Uri.parse("content://photo/1"), 90)) }
+        next { copy(capturing = false) }
+        assertTrue(byHand.value)
+        next { copy(review = null) }
+        assertFalse(byHand.value)
+        // One that failed is over too.
+        byHand.value = true
+        next { copy(capturing = true) }
+        next { copy(capturing = false) }
+        assertFalse(byHand.value)
     }
 
     @Test
@@ -384,7 +564,7 @@ class CameraScreenTest {
         val done = mutableListOf<String>()
         showReview(handsFree = true, done)
         compose.onNodeWithContentDescription("The photo you just took").performTouchInput { down(center); up() }
-        compose.mainClock.advanceTimeBy(REVIEW_MILLIS * 3L)
+        compose.mainClock.advanceTimeBy(REVIEW_MILLIS * 3)
         assertEquals(emptyList<String>(), done)
         tap("Share")
         tapText("Retake")
@@ -395,10 +575,14 @@ class CameraScreenTest {
     fun `a photo taken by hand waits`() {
         val done = mutableListOf<String>()
         showReview(handsFree = false, done)
-        compose.mainClock.advanceTimeBy(REVIEW_MILLIS * 3L)
+        compose.mainClock.advanceTimeBy(REVIEW_MILLIS * 3)
         assertEquals(emptyList<String>(), done)
         tapText("Keep")
         assertEquals(listOf("keep"), done)
+    }
+
+    private companion object {
+        const val REVIEW_MILLIS = REVIEW_SECONDS * 1000L
     }
 
     // ------------------------------------------------------------------ the real screen, on a phone without a camera

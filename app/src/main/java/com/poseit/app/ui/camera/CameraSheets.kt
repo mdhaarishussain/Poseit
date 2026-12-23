@@ -63,9 +63,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.poseit.app.camera.SceneAspect
+import com.poseit.app.data.COUNTDOWN_CHOICES
 import com.poseit.app.data.GridType
 import com.poseit.app.data.GuideStyle
 import com.poseit.app.data.Strictness
+import com.poseit.app.data.countdownChoiceFor
 import com.poseit.app.pose.PoseCategory
 import com.poseit.app.pose.PoseSource
 import com.poseit.app.pose.PoseTemplate
@@ -99,35 +101,45 @@ internal fun MoreOptions(state: CameraScreenState, actions: CameraActions) {
     val ui = state.ui
     val settings = state.settings
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 16.dp)) {
-        SheetSection("Taking the photo", first = true)
-        SwitchRow(PoseitIcons.MotionPhotosAuto, "Take the photo for me", "As soon as you match the picture", settings.autoCapture) { on ->
+        // The same words and order as in the settings (ui/settings/SettingsScreen.kt).
+        SheetSection("Taking photos", first = true)
+        SwitchRow(PoseitIcons.MotionPhotosAuto, "Take the photo for me", "As soon as you match the pose", settings.autoCapture) { on ->
             actions.changeSettings { it.copy(autoCapture = on) }
         }
         ChoiceRow(PoseitIcons.CenterFocusStrong, "How closely to match", Strictness.entries, settings.strictness, { it.label }) { choice ->
             actions.changeSettings { it.copy(strictness = choice) }
         }
+        ChoiceRow(
+            PoseitIcons.Counter3,
+            "Countdown before the photo",
+            COUNTDOWN_CHOICES,
+            countdownChoiceFor(settings.countdownSeconds),
+            { if (it == 0) "None" else "$it s" },
+            spoken = { if (it == 0) "No countdown" else "$it seconds" },
+        ) { seconds -> actions.changeSettings { it.copy(countdownSeconds = seconds) } }
         SwitchRow(
             PoseitIcons.FrontHand,
             "Raise a hand to start",
-            if (ui.templateRaisesHand) "Paused, because this pose has a raised hand" else "Hold a hand above your head to start the timer",
+            if (ui.templateRaisesHand) "Paused, because this pose has a raised hand" else "Starts the countdown from afar",
             ui.handRaiseEnabled,
             onChange = actions.setHandRaise,
         )
 
-        SheetSection("Help with the pose")
-        SwitchRow(PoseitIcons.VolumeUp, "Spoken help", "Hear what to change", settings.voiceGuidance) { on ->
+        SheetSection("Help while posing")
+        SwitchRow(PoseitIcons.VolumeUp, "Spoken help", "Hints and countdown, out loud", settings.voiceGuidance) { on ->
             actions.changeSettings { it.copy(voiceGuidance = on) }
         }
         MenuRow(PoseitIcons.Hearing, "Who hears the hints", AudienceMode.entries, ui.audienceMode, { it.choice }, actions.setAudience)
-        ChoiceRow(PoseitIcons.AccessibilityNew, "Guide on the picture", GuideStyle.entries, settings.guide, { it.short }) { choice ->
+        ChoiceRow(PoseitIcons.AccessibilityNew, "Guide", GuideStyle.entries, settings.guide, { if (it == GuideStyle.PICTURE) "Picture" else it.label }) { choice ->
             actions.changeSettings { it.copy(guide = choice) }
         }
         SwitchRow(PoseitIcons.Flip, "Flip the pose", "Left and right change sides", ui.poseMirrored, enabled = ui.hasPose) { actions.flipPose() }
 
-        SheetSection("Picture")
-        ChoiceRow(PoseitIcons.AspectRatio, "Photo shape", SceneAspect.entries, ui.aspect, { it.label }, actions.setAspect)
+        SheetSection("Photos")
+        // Another shape starts the camera again, which would lose the photo that is being saved.
+        ChoiceRow(PoseitIcons.AspectRatio, "Photo shape", SceneAspect.entries, ui.aspect, { it.label }) { if (!ui.capturing) actions.setAspect(it) }
         if (state.exposureRange.first < state.exposureRange.last) BrightnessRow(ui.exposureIndex, state.exposureRange, actions.setExposure)
-        MenuRow(PoseitIcons.GridOn, "Grid", GridType.entries, settings.grid, { it.label }) { choice ->
+        MenuRow(PoseitIcons.GridOn, "Grid lines", GridType.entries, settings.grid, { it.label }) { choice ->
             actions.changeSettings { it.copy(grid = choice) }
         }
         SwitchRow(PoseitIcons.Wallpaper, "Match the background", "Keeps a faded copy of this view to line up the next photo", ui.sceneLock != null) {
@@ -135,13 +147,6 @@ internal fun MoreOptions(state: CameraScreenState, actions: CameraActions) {
         }
     }
 }
-
-private val GuideStyle.short: String
-    get() = when (this) {
-        GuideStyle.OUTLINE -> "Outline"
-        GuideStyle.PICTURE -> "Picture"
-        GuideStyle.OFF -> "Off"
-    }
 
 private val AudienceMode.choice: String
     get() = when (this) {
@@ -180,11 +185,19 @@ private fun SwitchRow(
 
 /** A few short choices, all in view. */
 @Composable
-private fun <T> ChoiceRow(@DrawableRes icon: Int, title: String, choices: List<T>, chosen: T, label: (T) -> String, onChoose: (T) -> Unit) {
+private fun <T> ChoiceRow(
+    @DrawableRes icon: Int,
+    title: String,
+    choices: List<T>,
+    chosen: T,
+    label: (T) -> String,
+    spoken: ((T) -> String)? = null,
+    onChoose: (T) -> Unit,
+) {
     Column(Modifier.padding(bottom = 8.dp)) {
         ListItem(headlineContent = { Text(title) }, leadingContent = { Sym(icon, null) }, colors = rowColors())
         // Under the title, past the icon.
-        ChoiceButtons(choices, chosen, label, onChoose, Modifier.padding(start = Dimens.screen + 40.dp, end = Dimens.screen))
+        ChoiceButtons(choices, chosen, label, onChoose, Modifier.padding(start = Dimens.screen + 40.dp, end = Dimens.screen), spoken = spoken)
     }
 }
 

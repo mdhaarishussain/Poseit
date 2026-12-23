@@ -29,6 +29,7 @@ object PoseitIcons {
     val ChevronRight = R.drawable.sym_chevron_right
     val Circle = R.drawable.sym_circle
     val Close = R.drawable.sym_close
+    val Counter3 = R.drawable.sym_counter_3
     val Delete = R.drawable.sym_delete
     val DirectionsWalk = R.drawable.sym_directions_walk
     val Draw = R.drawable.sym_draw

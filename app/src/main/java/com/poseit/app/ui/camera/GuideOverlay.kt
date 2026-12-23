@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -30,8 +31,11 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -43,23 +47,29 @@ import com.poseit.app.pose.Joint
 import com.poseit.app.pose.PoseSource
 import com.poseit.app.pose.PoseTemplate
 import com.poseit.app.pose.Skeleton
+import com.poseit.app.pose.Vec2
 import com.poseit.app.pose.match.CoachHint
 import com.poseit.app.pose.match.HintKind
 import com.poseit.app.pose.match.MatchResult
 import com.poseit.app.pose.scene.OverlayTransform
+import com.poseit.app.pose.scene.SceneMapping
 import com.poseit.app.ui.components.FigurePaint
 import com.poseit.app.ui.components.FigureStyle
 import com.poseit.app.ui.components.drawPoseFigure
 import com.poseit.app.ui.components.fitFrameRect
 import com.poseit.app.ui.theme.PoseitTheme
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 private const val PICTURE_ALPHA = 0.45f
 private const val BACKGROUND_ALPHA = 0.4f
 
-/** Below this a limb is plainly wrong, whatever the hint is about. */
-private const val CLEARLY_WRONG = 0.3f
+/** The guide while nobody can be followed: a picture to copy, not a line to stand in. */
+private const val UNTRACKED_ALPHA = 0.45f
+
+/** A hand, foot, elbow or knee this close to its place is there, in heights of the picture. */
+private const val MIN_MOVE = 0.06f
 
 private val ARMS_AND_LEGS = mapOf(
     BodyPart.LEFT_ARM to listOf(Joint.LEFT_SHOULDER, Joint.LEFT_ELBOW, Joint.LEFT_WRIST),
@@ -68,29 +78,37 @@ private val ARMS_AND_LEGS = mapOf(
     BodyPart.RIGHT_LEG to listOf(Joint.RIGHT_HIP, Joint.RIGHT_KNEE, Joint.RIGHT_ANKLE),
 )
 
-/** An arm or leg of one of the people in view. */
-internal data class WrongLimb(val person: Int, val part: BodyPart)
+/** An arm or leg of one of the people in view, who does [figure] of the pose. */
+internal data class WrongLimb(val figure: Int, val person: Int, val part: BodyPart)
 
-/** The one limb to point at: what the hint is about, else one that is plainly wrong. Null while the hint is about something else. */
+/** The arm or leg the hint is about. Null for any other hint: a coloured limb without words to it only puzzles. */
 internal fun wrongLimb(match: MatchResult, hint: CoachHint?): WrongLimb? {
-    if (hint != null && hint.kind != HintKind.POSE) return null
-    val part = hint?.part
-    if (hint != null && part != null) {
-        val person = match.figures.getOrNull(hint.figureIndex ?: 0)?.detectedIndex ?: return null
-        return if (part in ARMS_AND_LEGS) WrongLimb(person, part) else null
+    if (hint == null || hint.kind != HintKind.POSE) return null
+    val part = hint.part?.takeIf { it in ARMS_AND_LEGS } ?: return null
+    val figure = hint.figureIndex ?: 0
+    val person = match.figures.getOrNull(figure)?.detectedIndex ?: return null
+    return WrongLimb(figure, person, part)
+}
+
+/** Where a hand, foot, elbow or knee is and where it should be, in scene space. */
+internal data class LimbMove(val from: Vec2, val to: Vec2)
+
+/**
+ * The way to go for an arm or leg: from the hand (or foot) to its place on the guide or, when it is there already, from
+ * the elbow (or knee). Null when both are right, not seen, or belong outside the picture.
+ *
+ * @param figure the figure of the pose [person] does, in the pose's own frame, flipped if the pose is
+ */
+internal fun limbMove(person: Skeleton, figure: Skeleton, part: BodyPart, frameAspect: Float, sceneAspect: Float, transform: OverlayTransform): LimbMove? {
+    val (_, middle, end) = ARMS_AND_LEGS[part] ?: return null
+    for (joint in arrayOf(end, middle)) {
+        val from = person[joint] ?: continue
+        val place = figure[joint] ?: continue
+        val (x, y) = SceneMapping.frameToScene(place.x, place.y, frameAspect, sceneAspect, transform)
+        if (x !in 0f..1f || y !in 0f..1f) continue
+        if (hypot((x - from.x) * sceneAspect, y - from.y) >= MIN_MOVE) return LimbMove(from, Vec2(x, y))
     }
-    var worst: WrongLimb? = null
-    var worstScore = CLEARLY_WRONG
-    for (figure in match.figures) {
-        val person = figure.detectedIndex ?: continue
-        for ((limb, score) in figure.partScores) {
-            if (limb in ARMS_AND_LEGS && score < worstScore) {
-                worst = WrongLimb(person, limb)
-                worstScore = score
-            }
-        }
-    }
-    return worst
+    return null
 }
 
 /**
@@ -110,9 +128,13 @@ internal fun GuideOverlay(state: CameraScreenState, frames: CameraFrames, action
     val currentActions by rememberUpdatedState(actions)
     val success = PoseitTheme.extra.success
     val wrong = MaterialTheme.colorScheme.primary
-    val edge = MaterialTheme.colorScheme.onSurface
     val green = animateFloatAsState(if (state.matched) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "guide colour")
-    val limb = remember { Path() }
+    // The colour of the outline's own halo.
+    val edge = MaterialTheme.colorScheme.scrim
+    val figures = remember(ui.pose, ui.poseMirrored) { ui.pose?.figures.orEmpty().map { if (ui.poseMirrored) it.mirrored() else it } }
+    val density = LocalDensity.current
+    val pen = remember(density) { LimbPen(density) }
+    val tracked = ui.detectorError == null
 
     var focusedAt by remember { mutableStateOf<Offset?>(null) }
     val focusRing = remember { Animatable(0f) }
@@ -154,13 +176,24 @@ internal fun GuideOverlay(state: CameraScreenState, frames: CameraFrames, action
         val pose = ui.pose
         if (pose != null && movable) {
             val image = if (guide == GuideStyle.PICTURE) ui.guidePicture else ui.guideOutline
-            drawGuide(pose, image, guide, frames.transform.value, lerp(Color.White, success, green.value), ui.poseMirrored, mirrored)
+            drawGuide(
+                pose, image, guide,
+                // Where the last person was means nothing once nobody can be followed.
+                transform = if (tracked || !ui.autoFit) frames.transform.value else OverlayTransform.IDENTITY,
+                line = lerp(Color.White, success, green.value),
+                alpha = if (tracked) 1f else UNTRACKED_ALPHA,
+                poseMirrored = ui.poseMirrored,
+                mirrored = mirrored,
+            )
         }
         if (pose != null && !state.matched) {
             val frame = frames.live.value
             if (frame.aspect == ui.aspect) {
                 wrongLimb(frame.match, hint)?.let { w ->
-                    frame.displayPeople.getOrNull(w.person)?.let { drawLimb(limb, it, w.part, wrong, edge, mirrored) }
+                    val person = frame.displayPeople.getOrNull(w.person) ?: return@let
+                    val move = figures.getOrNull(w.figure)?.let { limbMove(person, it, w.part, pose.frameAspect, frame.aspect.ratio, frames.transform.value) }
+                    drawLimb(pen, person, w.part, wrong, edge, mirrored)
+                    if (move != null) drawMove(pen, move, wrong, edge, mirrored)
                 }
             }
         }
@@ -183,6 +216,7 @@ private fun DrawScope.drawGuide(
     guide: GuideStyle,
     transform: OverlayTransform,
     line: Color,
+    alpha: Float,
     poseMirrored: Boolean,
     mirrored: Boolean,
 ) {
@@ -202,34 +236,86 @@ private fun DrawScope.drawGuide(
                 image,
                 dstOffset = IntOffset(frame.left.roundToInt(), frame.top.roundToInt()),
                 dstSize = IntSize(frame.width.roundToInt(), frame.height.roundToInt()),
-                alpha = if (outline) 1f else PICTURE_ALPHA,
+                alpha = if (outline) alpha else alpha * PICTURE_ALPHA,
                 // Colours the white line and leaves its dark halo dark.
                 colorFilter = if (outline && line != Color.White) ColorFilter.tint(line, BlendMode.Modulate) else null,
                 filterQuality = FilterQuality.Low,
             )
         } else {
-            val halo = FigurePaint(FigureStyle.OUTLINE, Color.Black, partColors = emptyMap(), alpha = 0.4f, strokeWidthPx = 5.dp.toPx(), showFaceMarker = false)
+            val halo = FigurePaint(FigureStyle.OUTLINE, Color.Black, partColors = emptyMap(), alpha = 0.4f * alpha, strokeWidthPx = 5.dp.toPx(), showFaceMarker = false)
             pose.figures.forEach { drawPoseFigure(it, pose.frameAspect, frame, halo) }
-            val white = halo.copy(fill = line, alpha = 1f, strokeWidthPx = 3.dp.toPx())
+            val white = halo.copy(fill = line, alpha = alpha, strokeWidthPx = 3.dp.toPx())
             pose.figures.forEach { drawPoseFigure(it, pose.frameAspect, frame, white) }
         }
     }
 }
 
-private fun DrawScope.drawLimb(path: Path, person: Skeleton, part: BodyPart, color: Color, edge: Color, mirrored: Boolean) {
+/** What the correction is drawn with, made once instead of with every camera frame. */
+private class LimbPen(density: Density) {
+    val path = Path()
+    val limb: Stroke
+    val limbEdge: Stroke
+    val dashes: Stroke
+    val dashesEdge: Stroke
+    val tip: Stroke
+    val tipEdge: Stroke
+    val tipLength: Float
+
+    init {
+        with(density) {
+            val dash = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 10.dp.toPx()))
+            fun stroke(width: Dp, effect: PathEffect? = null) = Stroke(width.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = effect)
+            limb = stroke(12.dp)
+            limbEdge = stroke(15.dp)
+            dashes = stroke(5.dp, dash)
+            dashesEdge = stroke(8.dp, dash)
+            tip = stroke(5.dp)
+            tipEdge = stroke(8.dp)
+            tipLength = 14.dp.toPx()
+        }
+    }
+}
+
+private fun DrawScope.toView(p: Vec2, mirrored: Boolean) = Offset((if (mirrored) 1f - p.x else p.x) * size.width, p.y * size.height)
+
+private fun DrawScope.drawLimb(pen: LimbPen, person: Skeleton, part: BodyPart, color: Color, edge: Color, mirrored: Boolean) {
+    val path = pen.path
     path.rewind()
     var joints = 0
     for (joint in ARMS_AND_LEGS.getValue(part)) {
-        val p = person[joint] ?: continue
-        val x = (if (mirrored) 1f - p.x else p.x) * size.width
-        val y = p.y * size.height
-        if (joints++ == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        val at = toView(person[joint] ?: continue, mirrored)
+        if (joints++ == 0) path.moveTo(at.x, at.y) else path.lineTo(at.x, at.y)
     }
     if (joints < 2) return
-    val width = (size.width * 0.05f).coerceAtLeast(14.dp.toPx())
-    drawPath(path, edge, alpha = 0.55f, style = Stroke(width + 5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-    drawPath(path, color, alpha = 0.85f, style = Stroke(width, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(path, edge, alpha = EDGE_ALPHA, style = pen.limbEdge)
+    drawPath(path, color, style = pen.limb)
 }
+
+/** A dashed arrow from where the hand is to where it belongs. */
+private fun DrawScope.drawMove(pen: LimbPen, move: LimbMove, color: Color, edge: Color, mirrored: Boolean) {
+    val from = toView(move.from, mirrored)
+    val to = toView(move.to, mirrored)
+    val length = (to - from).getDistance()
+    if (length < pen.tipLength * 2) return
+    val back = (from - to) * (pen.tipLength / length)
+    val across = Offset(-back.y, back.x) * 0.8f
+    val neck = to + back * 1.4f
+    val path = pen.path
+    fun arrow(ink: Color, alpha: Float, dashes: Stroke, tip: Stroke) {
+        drawLine(ink, from, neck, dashes.width, StrokeCap.Round, dashes.pathEffect, alpha)
+        path.rewind()
+        path.moveTo(to.x + back.x + across.x, to.y + back.y + across.y)
+        path.lineTo(to.x, to.y)
+        path.lineTo(to.x + back.x - across.x, to.y + back.y - across.y)
+        path.moveTo(to.x + back.x, to.y + back.y)
+        path.lineTo(to.x, to.y)
+        drawPath(path, ink, alpha, tip)
+    }
+    arrow(edge, EDGE_ALPHA, pen.dashesEdge, pen.tipEdge)
+    arrow(color, 1f, pen.dashes, pen.tip)
+}
+
+private const val EDGE_ALPHA = 0.6f
 
 /** The picture to line the background up with, cropped to the preview like the camera picture itself. */
 private fun DrawScope.drawBackground(image: ImageBitmap, mirrored: Boolean) {

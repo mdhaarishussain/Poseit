@@ -7,7 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
@@ -121,7 +120,7 @@ internal fun CameraPermissionGate(pose: PoseTemplate, onBack: () -> Unit, conten
     }
 }
 
-/** Why Poseit needs the camera, shown with what it will do: the pose, and the word you are waiting for. */
+/** Why Poseit needs the camera, with the pose that waits behind it. */
 @Composable
 internal fun CameraPermissionScreen(
     pose: PoseTemplate,
@@ -139,16 +138,7 @@ internal fun CameraPermissionScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Box(contentAlignment = Alignment.BottomCenter) {
-                    // The pill hangs over the picture's edge, clear of the legs; a small picture has no room for it.
-                    val withCue = pictureHeight >= 280.dp
-                    PoseImage(
-                        pose,
-                        Modifier.padding(bottom = if (withCue) 28.dp else 0.dp).height(pictureHeight - if (withCue) 28.dp else 0.dp).aspectRatio(3f / 4f),
-                        shape = MaterialTheme.shapes.extraLarge,
-                    )
-                    if (withCue) CuePill(Cue("Hold still", CueTone.MATCHED, PoseitIcons.Check), {}, Modifier.widthIn(max = 260.dp))
-                }
+                PoseImage(pose, Modifier.height(pictureHeight).aspectRatio(3f / 4f), shape = MaterialTheme.shapes.extraLarge)
                 Text(
                     "Let Poseit see you",
                     Modifier.padding(top = 20.dp, bottom = 8.dp).semantics { heading() },
