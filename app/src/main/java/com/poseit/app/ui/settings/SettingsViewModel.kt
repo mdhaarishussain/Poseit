@@ -71,13 +71,18 @@ class SettingsViewModel(
         if (_busy.value) return
         viewModelScope.launch {
             _busy.value = true
-            val poses = poseRepository.customPoses.value
             val message = try {
-                withContext(Dispatchers.IO) {
-                    val bytes = PoseJson.encode(poses).toByteArray(Charsets.UTF_8)
-                    openForWriting(uri).use { it.write(bytes) }
+                val poses = poseRepository.loadedCustomPoses()
+                // Nothing to write must not empty an older backup that the user picked.
+                if (poses.isEmpty()) {
+                    "You haven't made any poses yet"
+                } else {
+                    withContext(Dispatchers.IO) {
+                        val bytes = PoseJson.encode(poses).toByteArray(Charsets.UTF_8)
+                        openForWriting(uri).use { it.write(bytes) }
+                    }
+                    "Exported ${PoseBackup.poses(poses.size)}"
                 }
-                "Exported ${PoseBackup.poses(poses.size)}"
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -101,7 +106,7 @@ class SettingsViewModel(
                     val incoming = PoseJson.decode(text)
                     PoseBackup.planImport(
                         incoming = incoming,
-                        existingCustom = poseRepository.customPoses.value,
+                        existingCustom = poseRepository.loadedCustomPoses(),
                         reservedIds = poseRepository.builtIn.mapTo(HashSet()) { it.id },
                         fileExists = { path -> runCatching { File(path).isFile }.getOrDefault(false) },
                         now = System.currentTimeMillis(),

@@ -14,8 +14,9 @@ on:
         description: "[lab] for every scenario, or for example [lab main small]"
         default: "[lab]"
 
+# Only the two small jobs that put results on a branch may write; what is built and tested can't.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: lab-${{ github.ref }}
@@ -28,8 +29,12 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      pictures: ${{ steps.pictures.outputs.found }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -43,16 +48,42 @@ jobs:
           key: mediapipe-models-v1
       - name: Compile
         run: ./gradlew :app:compileDebugKotlin --console=plain -q
+      - name: The release build can't go online
+        run: |
+          ./gradlew :app:processReleaseMainManifest --console=plain -q
+          python3 tools/device-lab/manifest.py app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml
       - name: Tests and screen pictures
         run: ./gradlew :pose-core:test :app:testDebugUnitTest --continue --console=plain -q
       - name: Failed tests
         if: always()
         run: python3 tools/device-lab/failures.py
       - name: Keep the pictures
+        id: pictures
         if: always()
         run: |
           mkdir -p lab-out; cp app/build/screenshots/*.png lab-out/ 2>/dev/null || true
-          ls lab-out | head -1 | grep -q . && bash tools/device-lab/publish.sh "shots-${RESULTS#claude/}" || echo "no pictures"
+          ls lab-out | head -1 | grep -q . && echo "found=yes" >> "$GITHUB_OUTPUT" || echo "no pictures"
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.pictures.outputs.found == 'yes'
+        with:
+          name: screens
+          path: lab-out
+          retention-days: 3
+
+  pictures:
+    needs: check
+    if: always() && needs.check.outputs.pictures == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: screens
+          path: lab-out
+      - run: bash tools/device-lab/publish.sh "shots-${RESULTS#claude/}"
 
   apk:
     if: contains(github.event.head_commit.message, '[lab]') || contains(github.event.head_commit.message, '[lab ') || github.event_name == 'workflow_dispatch'
@@ -62,6 +93,8 @@ jobs:
       phones: ${{ steps.phones.outputs.phones }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - id: phones
         env:
           MESSAGE: ${{ github.event.head_commit.message || inputs.scenarios }}
@@ -136,6 +169,8 @@ jobs:
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: emulator-apks
@@ -160,6 +195,8 @@ jobs:
     if: always() && needs.phone.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

@@ -11,6 +11,7 @@ import com.poseit.app.pose.io.PoseJson
 import com.poseit.app.pose.library.BuiltInPoses
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +23,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 
 private val Context.libraryStore by preferencesDataStore(name = "library")
 
@@ -33,6 +36,7 @@ class PoseRepository(private val context: Context) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val file = File(context.filesDir, "custom_poses.json")
+    private val refs = File(context.filesDir, REFS_DIR)
     private val fileMutex = Mutex()
 
     private object Keys {
@@ -55,8 +59,15 @@ class PoseRepository(private val context: Context) {
         prefs[Keys.recent]?.split(',')?.filter { it.isNotBlank() } ?: emptyList()
     }
 
-    init {
-        scope.launch { _custom.value = loadCustom() }
+    private val loading = scope.launch { _custom.value = loadCustom() }
+
+    /**
+     * The user's own poses, once they are read from the phone. [customPoses] is empty until then, which is no answer for
+     * whoever writes them somewhere: the app may just have been started again behind a file picker.
+     */
+    suspend fun loadedCustomPoses(): List<PoseTemplate> {
+        loading.join()
+        return _custom.value
     }
 
     /** Synchronous lookup among built-ins and already-loaded custom poses. */
@@ -78,29 +89,20 @@ class PoseRepository(private val context: Context) {
         }
     }
 
-    suspend fun saveCustom(template: PoseTemplate) = fileMutex.withLock {
+    suspend fun saveCustom(template: PoseTemplate) = change {
+        val before = _custom.value.firstOrNull { it.id == template.id }
         val updated = _custom.value.filter { it.id != template.id } + template
         writeCustom(updated)
         _custom.value = updated
+        before?.let { deleteUnusedImages(it, updated) }
     }
 
-    suspend fun deleteCustom(id: String) = fileMutex.withLock {
-        val victim = _custom.value.firstOrNull { it.id == id } ?: return@withLock
+    suspend fun deleteCustom(id: String) = change {
+        val victim = _custom.value.firstOrNull { it.id == id } ?: return@change
         val updated = _custom.value - victim
         writeCustom(updated)
         _custom.value = updated
-        // Remove the reference photo and outline we copied into app storage (files/refs), unless another pose still
-        // uses them (an imported backup copy of an edited pose keeps the same image paths).
-        val stillUsed = updated.flatMap { listOfNotNull(it.referenceImage, it.outlineImage) }.toSet()
-        withContext(Dispatchers.IO) {
-            val refsDir = runCatching { File(context.filesDir, REFS_DIR).canonicalPath + File.separator }.getOrNull()
-            if (refsDir != null) {
-                listOfNotNull(victim.referenceImage, victim.outlineImage)
-                    .distinct()
-                    .filter { it !in stillUsed && runCatching { File(it).canonicalPath.startsWith(refsDir) }.getOrDefault(false) }
-                    .forEach { runCatching { File(it).delete() } }
-            }
-        }
+        deleteUnusedImages(victim, updated)
         context.libraryStore.edit { prefs ->
             prefs[Keys.favorites]?.let { prefs[Keys.favorites] = it - id }
             prefs[Keys.recent]?.let { recent ->
@@ -109,26 +111,83 @@ class PoseRepository(private val context: Context) {
         }
     }
 
+    /** One change at a time, never before the poses are read, and never half: leaving the screen doesn't stop it. */
+    private suspend fun change(block: suspend () -> Unit) {
+        loading.join()
+        fileMutex.withLock { withContext(NonCancellable) { block() } }
+    }
+
+    /**
+     * Removes the photo and outline of [former] that were copied into the app's folder, unless one of [poses] still uses
+     * them: an imported copy of a pose has the same image paths.
+     */
+    private suspend fun deleteUnusedImages(former: PoseTemplate, poses: List<PoseTemplate>) = withContext(Dispatchers.IO) {
+        val used = poses.flatMap { it.images }.toSet()
+        val folder = runCatching { refs.canonicalPath + File.separator }.getOrNull() ?: return@withContext
+        former.images.distinct()
+            .filter { it !in used && runCatching { File(it).canonicalPath.startsWith(folder) }.getOrDefault(false) }
+            .forEach { runCatching { File(it).delete() } }
+    }
+
+    private val PoseTemplate.images: List<String> get() = listOfNotNull(referenceImage, outlineImage)
+
     private suspend fun loadCustom(): List<PoseTemplate> = withContext(Dispatchers.IO) {
         fileMutex.withLock {
             if (!file.exists()) return@withLock emptyList()
-            runCatching { PoseJson.decode(file.readText()) }
-                .onFailure { Log.e(TAG, "Could not read custom poses", it) }
-                .getOrDefault(emptyList())
+            val content = try {
+                PoseJson.read(file.readText())
+            } catch (e: IOException) {
+                Log.e(TAG, "Could not read custom poses", e)
+                PoseJson.Content(emptyList(), complete = false)
+            }
+            // The next save replaces the file; what it holds must not be lost with it.
+            if (!content.complete) keepDamagedFile()
+            content.poses.map { it.copy(referenceImage = imageHere(it.referenceImage), outlineImage = imageHere(it.outlineImage)) }
         }
     }
 
+    private fun keepDamagedFile() {
+        Log.e(TAG, "Some custom poses can't be read; keeping the file as $DAMAGED")
+        val copy = File(file.parentFile, DAMAGED)
+        try {
+            file.copyTo(copy, overwrite = true)
+        } catch (e: IOException) {
+            Log.e(TAG, "Could not copy it", e)
+            file.renameTo(copy)
+        }
+    }
+
+    /**
+     * Where an image of a pose is on this phone: in another folder after a move from an older phone, and nowhere (null)
+     * after a restore from the cloud, whose backup leaves the photos out.
+     */
+    private fun imageHere(path: String?): String? {
+        val saved = File(path ?: return null)
+        return listOf(saved, File(refs, saved.name)).firstOrNull { it.isFile }?.absolutePath
+    }
+
+    /** Writes a new file, waits until it is really on the storage, and only then puts it in place of the old one. */
     private suspend fun writeCustom(list: List<PoseTemplate>) = withContext(Dispatchers.IO) {
         val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(PoseJson.encode(list))
-        if (!tmp.renameTo(file)) {
-            file.writeText(tmp.readText())
+        val bytes = PoseJson.encode(list).toByteArray()
+        try {
+            tmp.writeSynced(bytes)
+            if (!tmp.renameTo(file)) file.writeSynced(bytes)
+        } finally {
             tmp.delete()
         }
     }
 
+    private fun File.writeSynced(bytes: ByteArray) = FileOutputStream(this).use {
+        it.write(bytes)
+        it.fd.sync()
+    }
+
     private companion object {
         const val TAG = "PoseRepository"
+
+        /** The last pose file that could not be read completely. */
+        const val DAMAGED = "custom_poses.bad.json"
 
         /** Folder under filesDir holding the reference photos and outlines of photo-based poses. */
         const val REFS_DIR = "refs"

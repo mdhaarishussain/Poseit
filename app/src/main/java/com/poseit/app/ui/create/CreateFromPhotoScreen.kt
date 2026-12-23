@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.poseit.app.R
 import com.poseit.app.appContainer
@@ -78,7 +79,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun CreateFromPhotoScreen(onBack: () -> Unit, onSaved: (String) -> Unit) {
     val context = LocalContext.current
-    val viewModel: CreateFromPhotoViewModel = viewModel { CreateFromPhotoViewModel(context.applicationContext, context.appContainer.poseRepository) }
+    val viewModel: CreateFromPhotoViewModel = viewModel { CreateFromPhotoViewModel(context.applicationContext, context.appContainer.poseRepository, createSavedStateHandle()) }
     val state = viewModel.state
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()

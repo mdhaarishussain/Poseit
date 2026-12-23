@@ -181,6 +181,10 @@ class Phone:
     def type(self, words):
         self.d.send_keys(words, clear=True) if self.api < 33 else self.shell("input text " + words.replace(" ", "%s"))
         time.sleep(0.8)
+        field = self.d(className="android.widget.EditText")
+        if field.exists and plain(field.get_text() or "") != plain(words):  # letters get lost on a busy emulator
+            field.set_text(words)
+            time.sleep(0.8)
 
     def back(self):
         self.shell("input keyevent 4")

@@ -1,12 +1,15 @@
 package com.poseit.app.ui.gallery
 
+import android.Manifest
 import android.app.PendingIntent
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import org.robolectric.Robolectric
@@ -26,6 +29,7 @@ class FakeGallery : ContentProvider() {
 
     override fun query(uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, order: String?): Cursor {
         if (broken) throw IllegalStateException("broken")
+        requireOnOldAndroid(Manifest.permission.READ_EXTERNAL_STORAGE)
         val columns = projection ?: arrayOf(MediaStore.MediaColumns._ID)
         val wanted = uri.lastPathSegment?.toLongOrNull()
         return MatrixCursor(columns).apply {
@@ -48,9 +52,16 @@ class FakeGallery : ContentProvider() {
 
     override fun delete(uri: Uri, selection: String?, args: Array<String>?): Int {
         val row = rows.firstOrNull { it.id == uri.lastPathSegment?.toLongOrNull() } ?: return 0
+        requireOnOldAndroid(Manifest.permission.WRITE_EXTERNAL_STORAGE)
         if (!row.mine) throw SecurityException("not yours")
         rows -= row
         return 1
+    }
+
+    /** Up to Android 9 the phone's gallery is closed to an app without the permission, even for the app's own photos. */
+    private fun requireOnOldAndroid(permission: String) {
+        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.P) return
+        if (context!!.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) throw SecurityException("needs $permission")
     }
 
     /** MediaStore.createDeleteRequest. */

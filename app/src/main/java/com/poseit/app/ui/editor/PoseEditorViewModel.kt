@@ -21,11 +21,8 @@ import com.poseit.app.pose.Skeleton
 import com.poseit.app.pose.Vec2
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -147,9 +144,8 @@ class PoseEditorViewModel(
 
     private suspend fun load() {
         val template = basePoseId?.let { id ->
-            poseRepository.pose(id)
-                // Custom poses load asynchronously at app start: give them a moment.
-                ?: withTimeoutOrNull(LOAD_TIMEOUT_MS) { poseRepository.poseFlow(id).filterNotNull().first() }
+            // Right after the app starts, its own poses are not read yet.
+            poseRepository.pose(id) ?: poseRepository.loadedCustomPoses().firstOrNull { it.id == id }
         }
         if (basePoseId != null && template == null) {
             _events.send(EditorEvent.Message("Couldn't find that pose, so this is a new one"))
@@ -349,7 +345,10 @@ class PoseEditorViewModel(
             try {
                 val overwrite = !asNew && baseTemplate != null && baseTemplate.source != PoseSource.BUILT_IN
                 val template = if (overwrite && baseTemplate != null) {
-                    baseTemplate.copy(name = cleanName, category = category, tags = tags, figures = current, frameAspect = aspect)
+                    val same = baseTemplate.copy(name = cleanName, category = category, tags = tags)
+                    // The photo stays the picture of a changed pose but can't guide to it any more, and its outline even less.
+                    if (current == baseTemplate.figures) same
+                    else same.copy(figures = current, frameAspect = aspect, source = PoseSource.DRAWN, outlineImage = null)
                 } else {
                     PoseTemplate(
                         id = "custom_" + UUID.randomUUID(),
@@ -389,7 +388,6 @@ class PoseEditorViewModel(
         const val MAX_NAME_LENGTH = 40
         private const val MAX_HISTORY = 100
         private const val DEFAULT_ASPECT = 3f / 4f
-        private const val LOAD_TIMEOUT_MS = 2_000L
         private const val TAG = "PoseEditor"
         private const val KEY_FIGURES = "editor.figures"
         private const val KEY_SELECTED = "editor.selected"

@@ -28,6 +28,10 @@ class UpdateFrom120Test {
     fun ownPosesFavouritesAndSettingsAreStillThere() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<PoseitApp>()
         put("custom_poses.json", app.filesDir)
+        // The photo is where 1.2.0 copied it. The file names the folder of that phone, this one has another.
+        val photo = File(app.filesDir, "refs/custom_971db039-161a-4a0e-ae80-8389ae7f4868.jpg")
+        photo.parentFile!!.mkdirs()
+        photo.writeText("photo")
         put("settings.preferences_pb", File(app.filesDir, "datastore"))
         put("library.preferences_pb", File(app.filesDir, "datastore"))
 
@@ -37,7 +41,7 @@ class UpdateFrom120Test {
         assertEquals(PoseSource.DRAWN, own.getValue("Hello there").source)
         assertEquals(2, own.getValue("My hip").personCount)
         assertEquals(PoseSource.FROM_PHOTO, own.getValue("From my photo").source)
-        assertTrue(own.getValue("From my photo").referenceImage.orEmpty().endsWith(".jpg"))
+        assertEquals(photo.absolutePath, own.getValue("From my photo").referenceImage)
         assertTrue(own.values.all { pose -> pose.figures.all { it.points.size >= 12 } })
 
         assertEquals(setOf("stand_hand_on_hip", "fun_star_jump"), poses.favorites.first())

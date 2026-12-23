@@ -1,6 +1,6 @@
 """walk.py <scenario> <out folder>: walks through the app like a person and notes for every step whether it worked.
 
-Scenarios: main, denied, long, small, shipped (the app on this branch), released (version 1.2.0, for comparison), and
+Scenarios: main, screens, denied, long, small, shipped (the app on this branch), released (version 1.2.0, for comparison), and
 upgrade and upgrade-photo (upgrade.py: this branch installed over version 1.2.0).
 Every step has a time limit and a picture; a failed step doesn't stop the walk. The result is summary.md.
 """
@@ -223,6 +223,16 @@ def photo_count(change):
     return do
 
 
+def offline(p):
+    """What Android knows of the installed app: Poseit promises that nothing leaves the phone."""
+    said = p.shell(f"dumpsys package {PACKAGE}", 30)
+    asks = sorted(set(re.findall(r"android\.permission\.(\w+)", said)))
+    online = [x for x in asks if x in ("INTERNET", "ACCESS_NETWORK_STATE")] + re.findall(r"\S*datatransport\S*", said)
+    if online or "CAMERA" not in asks:
+        raise AssertionError(f"asks for {', '.join(asks) or 'nothing at all'}; {', '.join(online)}")
+    return "asks for " + ", ".join(asks)
+
+
 def note_count(p):
     p.count = len(p.photos())
     return f"photos on the phone: {p.count}"
@@ -298,6 +308,7 @@ def intro(w):
 def main(w):
     p = w.p
     intro(w)
+    w.step("It has no way to go online", offline)
     w.step("Scroll the poses", lambda p: [p.swipe(.5, .75, .5, .3) for _ in range(3)] and None)
     w.step("Back to the top", top_of_list)
     w.step("A category", "Sitting", pause(1))
@@ -381,7 +392,7 @@ def confirm_delete(p):
     p.d.click(*n.centre)
 
 
-def own_pose(w):
+def own_pose(w, photo=True):
     w.step("A pose page for editing", poses_home, see="Settings")
     open_pose(w)
     w.step("Editor", "=More", "Edit a copy", see="Drag the dots|Save")
@@ -391,7 +402,8 @@ def own_pose(w):
     w.step("Save sheet", "=Save", see="Save as a new pose|Save pose")
     w.step("Saved as my pose", save_new_pose, pause(2), see="Saved as a new pose|Pose saved|My pose|Try this pose")
     w.step("It is under My poses", back_to("=Saved", 5), "=Saved", "My poses", pause(1.5))
-    w.step("Create from a photo", create_from_photo(200 if SLOW_CODE else 40), limit=230 if SLOW_CODE else 90, photo=True)
+    if photo:
+        w.step("Create from a photo", create_from_photo(200 if SLOW_CODE else 40), limit=230 if SLOW_CODE else 90, photo=True)
     w.step("Back again", leave_to_tabs)
 
 
@@ -586,6 +598,22 @@ def in_and_out(p):
     return f"{before} MB before, {p.memory()['total']} MB after"
 
 
+def screens(w):
+    """Everything but the camera, for an Android whose emulated camera takes the whole phone down."""
+    intro(w)
+    w.step("It has no way to go online", offline)
+    open_pose(w)
+    w.step("Save it as a favourite", "Save pose|Add Hand on hip to favourites", see="Remove from saved|Remove Hand on hip from favourites")
+    w.step("Back to the tabs", poses_home, "=Saved", see="Hand on hip")
+    own_pose(w, photo=False)
+    w.step("Photos tab asks for access", "=Photos", see="Allow access")
+    w.step("Allowed", "Allow access", lambda p: p.tap_if("=Allow", 5) and None, see="No photos yet")
+    settings(w)
+    w.step("The app survives being closed", restart, see="Search|Saved", wait=20)
+    open_pose(w)
+    w.step("Killed in the background on a pose page", killed_in_background, see="Try this pose", wait=15)
+
+
 def small(w):
     """A small screen, large text, dark: does everything still fit?"""
     p = w.p
@@ -644,7 +672,7 @@ def tracking_state(p):
     return hit.words[0] if hit else "nothing said: " + p.text()[:120]
 
 
-SCENARIOS = dict(main=main, denied=denied, long=long, small=small, shipped=shipped, released=released)
+SCENARIOS = dict(main=main, screens=screens, denied=denied, long=long, small=small, shipped=shipped, released=released)
 
 if __name__ == "__main__":
     from upgrade import upgrade, upgrade_photo

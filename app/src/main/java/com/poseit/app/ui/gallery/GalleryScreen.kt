@@ -1,5 +1,6 @@
 package com.poseit.app.ui.gallery
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -72,6 +73,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.poseit.app.appContainer
 import com.poseit.app.data.PhotoRepository
 import com.poseit.app.data.SavedPhoto
+import com.poseit.app.ui.camera.needsLegacyStoragePermission
 import com.poseit.app.ui.components.BackButton
 import com.poseit.app.ui.components.CameraButton
 import com.poseit.app.ui.components.ConfirmDialog
@@ -137,9 +139,21 @@ fun GalleryScreen(onOpenCamera: () -> Unit, onBack: (() -> Unit)? = null, bottom
 
     fun share(photos: List<SavedPhoto>) = open(repository.shareIntent(photos.map { it.uri }), "No app on this phone can share photos")
 
+    // Android 9 and older let an app delete photos from an earlier installation only with this permission. Whoever sees
+    // them has allowed reading already, so Android usually grants it without a question; without it, deleting says so.
+    var toDelete by remember { mutableStateOf<List<SavedPhoto>>(emptyList()) }
+    val writing = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { confirmDelete = toDelete }
+
     // One question in every case: the system's own, or ours.
     fun askToDelete(photos: List<SavedPhoto>) {
-        if (viewModel.systemAsksFor(photos)) viewModel.delete(photos) else confirmDelete = photos
+        if (context.needsLegacyStoragePermission()) {
+            toDelete = photos
+            writing.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else if (viewModel.systemAsksFor(photos)) {
+            viewModel.delete(photos)
+        } else {
+            confirmDelete = photos
+        }
     }
 
     // ---- seeing the photos (a permission only on Android 12 and older) ----------------------------------------------

@@ -11,6 +11,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/** The user's photo as a see-through guide: only while the pose is what the photo shows, not once its figures were changed. */
+val PoseTemplate.guidePhoto: String? get() = referenceImage.takeIf { source == PoseSource.FROM_PHOTO }
+
 /**
  * The sample picture of a pose: a person doing it. Every built-in pose has one, rendered from the pose itself
  * (tools/pose-renders; CC0 people, clothes and props), so it shows exactly what the camera checks. A pose made from the
