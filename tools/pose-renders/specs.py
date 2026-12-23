@@ -20,6 +20,15 @@ def hip(s, i=0, fist=False):
     return [("touch", p + "palm" + s, p + "hipf" + s, .026), ("face", p + "palm" + s, p + "hipf" + s, .6), ("bdir", p + "handdir" + s, (-m_(s) * .75, .45, -.35), .8)]
 
 
+def on_knee(s, i=0):
+    """hand resting on top of the thigh near the knee, away from the lap"""
+    p = f"{i}:"
+    return [("touch", p + "palm" + s, p + "kneetop" + s, .024), ("face", p + "palm" + s, p + "kneetop" + s, .8), ("ydir", p + "handdir" + s, p + "wrist" + s, (0, 1, 0), .07, .3)]
+
+
+LAP_L, LAP_R = dict(LEFT_WRIST=.12, LEFT_HAND=.03), dict(RIGHT_WRIST=.12, RIGHT_HAND=.03)      # the template's wrist would put the hand in the lap
+
+
 def pocket(s, i=0):
     """fingers slipped into the front pocket: the hand goes under the trouser surface"""
     p = f"{i}:"
@@ -36,6 +45,7 @@ def crossed(over="R", i=0):
 def pk(*s): return [x for q in s for x in ((f"hand{q}", f"thigh{q}"), (f"hand{q}", "torso"), (f"farm{q}", "torso"))]
 
 
+HAT_HAND = ([(6, 14, 14), (6, 12, 8), (6, 14, 8), (8, 15, 9), (10, 16, 9)], (12, 5, 0, -4, -8))      # laid over a hat crown
 ONE = lambda who, **k: [dict(who=who, **k)]
 S = {}
 
@@ -68,7 +78,7 @@ pose("sit_steps_sideways", ONE("asha", feet=dict(L="heel", R="flat"), hands=dict
 pose("sit_hug_knees", ONE("mei", hands=dict(L="soft", R="soft")), contacts=[("touch", "forearminR", "shinR", .040), ("touch", "palmR", "shinL", .030), ("touch", "palmL", "handbackR", .016), ("bdir", "handdirR", (.9, .3, .1), .6), ("at", "buttockL", 2, .014), ("at", "buttockR", 2, .014)], nocollide=[("farmL", "handR"), ("handL", "farmR"), ("handL", "handR")], pitch=9)
 pose("sit_armchair_lounge", ONE("rohan", dsl=dict(facing=50), w=dict(RIGHT_ELBOW=.08, RIGHT_WRIST=.2, RIGHT_HAND=.05, LEFT_SHOULDER=.5, RIGHT_SHOULDER=.5), feet=AIR, hands=dict(L="flat", R="soft"), lean_root=.9), contacts=[("touch", "palmR", "hairbackR", .022, 1.3), ("face", "palmR", "hairbackR", .5), ("ge", "templeR", "elbowR", (1, 0, 0), .06, "w"), ("ge", "elbowR", "shoulderR", (0, 0, 1), .08, "w"), ("touch", "palmL", "belly", .022), ("face", "palmL", "belly", .5)],
      camh=.75, tries=4, props=lambda c: dict(front=armchair(c)), pitch=9)
-pose("sit_chair_backwards", ONE("tunde", hands=dict(L="relaxed", R="relaxed"), depth=dict(uarmL=-.65, uarmR=-.65, farmL=(-.1, .6), farmR=(-.1, .6))), contacts=[("sameaxis", "forearmL", "forearmR", 2, .055), ("sameaxis", "forearmL", "forearmR", 1, 0.0), ("ge", "forearmL", "chest", (0, 1, 0), .15), ("ge", "forearmR", "chest", (0, 1, 0), .15)],
+pose("sit_chair_backwards", ONE("tunde", cloth=dict(bottom=dict(ease=.97, smooth=.30, fold=.0)), hands=dict(L="relaxed", R="relaxed"), depth=dict(uarmL=-.65, uarmR=-.65, farmL=(-.1, .6), farmR=(-.1, .6))), contacts=[("sameaxis", "forearmL", "forearmR", 2, .055), ("sameaxis", "forearmL", "forearmR", 1, 0.0), ("ge", "forearmL", "chest", (0, 1, 0), .15), ("ge", "forearmR", "chest", (0, 1, 0), .15)],
      nocollide=[("farmL", "farmR"), ("handL", "farmR"), ("handR", "farmL"), ("handR", "handL")], props=lambda c: dict(front=back_chair(c)), **SIT)
 pose("sit_ankle_on_knee", ONE("rohan", feet=dict(L="air", R="flat"), hands=dict(L="soft", R="relaxed"), limit=dict(hpL_y=(-28, 85), hpL_t=(-85, 45))), contacts=[("touch", "ankleL", "kneetopR", .055), ("touch", "palmL", "shinL", .025, .8)], nocollide=[("shinL", "thighR"), ("footL", "thighR"), ("shinL", "shinR")],
      props=lambda c: dict(front=K.bench(c, 1.5, yaw=6, back=True)), **SIT)
@@ -100,11 +110,11 @@ def armchair(c):
 def back_chair(c):
     z = K.seat_z(c); y = c.yaw(); rot = K.Rz(y); f = c.fwd(); hipc = (c.joint("thighL") + c.joint("thighR")) / 2; fa = (c.joint("farmL") + c.joint("farmR") + c.joint("handL") + c.joint("handR")) / 4
     top = min(c.joint("farmL")[2], c.joint("handL")[2], c.joint("farmR")[2], c.joint("handR")[2]) - .045; d = (fa - hipc) @ f; ctr = hipc + f * (d / 2 + .0); ctr[2] = 0; depth = d + .10
-    o = [K.box(c, ctr + f * .02 + [0, 0, z - .018], (.36, depth - .04, .036), rot, K.WOOD, .014)] + K.legs(c, ctr, .16, depth * .42, z - .03, rot)
+    o = [K.box(c, ctr + f * .02 + [0, 0, z - .018], (.32, depth - .04, .036), rot, K.WOOD, .014)] + K.legs(c, ctr, .14, depth * .42, z - .03, rot)
     p = hipc + f * d; L = c.left()
-    for x in (-.17, .17): o.append(K.tube(c, [[*(p + L * x)[:2], z - .02], [*(p + L * x)[:2], top]], .013))
-    o.append(K.box(c, [*p[:2], top - .055], (.40, .024, .12), rot, K.WOOD, .010))
-    for x in (-.085, 0, .085): o.append(K.tube(c, [[*(p + L * x)[:2], z - .01], [*(p + L * x)[:2], top - .08]], .007))
+    for x in (-.128, .128): o.append(K.tube(c, [[*(p + L * x)[:2], z - .02], [*(p + L * x)[:2], top]], .013))
+    o.append(K.box(c, [*p[:2], top - .055], (.32, .024, .12), rot, K.WOOD, .010))
+    for x in (-.064, 0, .064): o.append(K.tube(c, [[*(p + L * x)[:2], z - .01], [*(p + L * x)[:2], top - .08]], .007))
     return o
 
 
@@ -143,15 +153,15 @@ def table_behind(c):
 
 
 # ---------------------------------------------------------------- walking
-pose("walk_toward_camera", ONE("asha", feet=dict(L="flat", R="toes"), depth=dict(thighL=(-.30, .6), thighR=(.18, .4), shinR=(.6, .5))))
+pose("walk_toward_camera", ONE("asha", feet=dict(L="flat", R="toes"), w=dict(RIGHT_WRIST=.12, RIGHT_HAND=.03), depth=dict(thighL=(-.30, .6), thighR=(.18, .4), shinR=(.6, .5), farmR=(-.90, 2)), hands=dict(R="loosefist")), contacts=[("ydir", "palmR", "hipR", (1, 0, 0), .0), ("ydir", "palmR", "hipR", (0, 1, 0), .22), ("bdir", "handdirR", (.15, .95, .05), .8), ("bdir", "palmR", (.9, -.1, -.3), .4)])
 pose("walk_across", ONE("rohan", feet=dict(L="toes", R="heel")))
 pose("walk_look_back", ONE("mei", feet=dict(L="flat", R="toes"), depth=dict(shinR=(-.6, .5), thighR=(-.1, .4), thighL=(.25, .4))))
 pose("walk_kerb_step", ONE("tunde", feet=dict(L="flat", R="ball"), ground=dict(L=.13), depth=dict(thighR=(-.25, .5), shinR=(.0, .4))), contacts=[("front", "heelR", "toeL", .02)], props=lambda c: dict(front=[], back=[K.box(c, (0, max(c.m("toeL")[1] - .015, c.m("heelR")[1] + .035) + 1.5, .065), (7, 3.0, .13), np.eye(3), K.PALE, .014, .85)]))
 pose("walk_skip", ONE("asha_bun", feet=dict(L="air", R="toes"), hands=dict(R="open")))
-pose("walk_hat_hold", ONE("mei", feet=dict(L="toes", R="heel"), hands=dict(L="cup")), contacts=[("touch", "fingersL", "top", .116), ("dir", "palmL", (0, 0, -1), .4)], nocollide=[("handL", "head")], props=lambda c: dict(front=K.hat(c)))
+pose("walk_hat_hold", ONE("mei", hat=True, feet=dict(L="toes", R="heel"), hands=dict(L=HAT_HAND)), contacts=[("touch", "fingersL", "top", .150), ("dir", "palmL", (.15, -.1, -1), .8)], nocollide=[("handL", "head")], props=lambda c: dict(front=K.hat(c)))
 pose("walk_pockets", ONE("tunde", feet=dict(L="flat", R="toes"), hands=dict(L="flat", R="flat"), depth=dict(thighL=(-.25, .5), shinR=(.35, .5))), contacts=pocket("L") + pocket("R"), nocollide=pk("L", "R"))
 pose("walk_twirl", ONE("mei", feet=dict(L="air", R="flat"), hands=dict(L="open", R="open")))
-pose("walk_coffee_run", ONE("asha", feet=dict(L="toes", R="heel"), hands=dict(R="grip")), contacts=[("bdir", "palmR", (.9, .2, .1), .7), ("bdir", "handdirR", (.55, .8, .15), .5)], props=lambda c: dict(front=held_cup(c, "R")))
+pose("walk_coffee_run", ONE("asha", w=dict(LEFT_WRIST=.12, LEFT_HAND=.03), depth=dict(farmL=(-.70, 2)), feet=dict(L="toes", R="heel"), hands=dict(L="loosefist", R="grip")), contacts=[("ydir", "palmL", "hipL", (1, 0, 0), .02), ("ydir", "palmL", "hipL", (0, 1, 0), .16), ("bdir", "handdirL", (-.15, .85, -.45), .8), ("bdir", "palmL", (-.9, -.1, -.3), .4), ("bdir", "palmR", (.9, .2, .1), .7), ("bdir", "handdirR", (.55, .8, .15), .5)], props=lambda c: dict(front=held_cup(c, "R")))
 pose("walk_jacket_shoulder", ONE("rohan", feet=dict(L="flat", R="toes"), hands=dict(R="loosefist", L="flat"), depth=dict(thighL=(-.25, .5), shinR=(.4, .5))), contacts=pocket("L") + [("touch", "fingersR", "shoulderR", .055)], nocollide=pk("L"), props=lambda c: dict(front=K.jacket_drape(c, "R")))
 
 
@@ -176,15 +186,22 @@ pose("floor_overhead_lie", ONE("asha", feet=AIR, hands=dict(L="soft", R="open"))
 pose("floor_sit_on_heels", ONE("mei", feet=dict(L="free", R="free"), hands=dict(L="soft", R="soft"), limit=dict(anL=(-28, 75), anR=(-28, 75), knL=(1, 162), knR=(1, 162))), contacts=[("at", "shintopL", 2, .012), ("at", "shintopR", 2, .012), ("at", "ballL", 2, .06), ("at", "ballR", 2, .06), ("bdir", "ballL", (0, -.35, .95), .7), ("bdir", "ballR", (0, -.35, .95), .7), ("touch", "palmL", "thighL", .022), ("touch", "palmR", "thighR", .022)], pitch=9)
 
 def blanket(c):
-    y = c.floor_y; H, W = c.S.H, c.S.H * c.S.aspect; z = c.camh; h = c.joint("head"); o = [K.box(c, (0, y - .002, z), (W * .90, .016, H * .93), np.eye(3), (.42, .50, .44), .008, .95)]
-    for k in (-1, 1): o.append(K.box(c, (0, y - .0035, z + k * H * .43), (W * .90 + .002, .016, .022), np.eye(3), (.80, .76, .66), .004, .95))
-    return o
+    """a fringed rug on floorboards, seen from straight above, with a mug beside it"""
+    y = c.floor_y; H, W = c.S.H, c.S.H * c.S.aspect; z = c.camh; rw, rh = W * .80, H * .90; rng = np.random.default_rng(4); o = [K.box(c, (0, y - .002, z), (rw, .016, rh), np.eye(3), (.42, .50, .44), .008, .95)]
+    for k in (-1, 1):
+        for d, w, col in ((.435, .030, (.80, .76, .66)), (.405, .010, (.80, .76, .66)), (.385, .010, (.62, .30, .18))): o.append(K.box(c, (0, y - .0035, z + k * H * d), (rw + .002, .016, w), np.eye(3), col, .004, .95))
+        for x in np.arange(-rw / 2 + .012, rw / 2, .022): o.append(K.tube(c, [[x, y - .001, z + k * (rh / 2 - .004)], [x + rng.normal(0, .004), y + .001, z + k * (rh / 2 + .042 + rng.normal(0, .004))]], [.0045, .0030], (.80, .76, .66), .95, 0, 8))
+    b = .150
+    for i in range(-6, 7):      # boards run up the picture, each with its own tone and joints
+        t = .92 + .16 * rng.random(); cut = z + (rng.random() - .5) * H
+        for lo, hi in ((z - H, cut - .001), (cut + .001, z + H)): u = t * (.97 + .06 * rng.random()); o.append(K.box(c, (i * b, y + .0095, (lo + hi) / 2), (b - .003, .007, hi - lo), np.eye(3), (.42 * u, .26 * u, .14 * u), .0012, .6))
+    p = np.array([-W * .455, y + .006, z + H * .10]); o += K.mug(c, p + [0, -.046, 0], (0, -1, 0)); o.append(K.lathe(c, p + np.array([0, -.079, 0]), (0, -1, 0), [(0, 0), (.036, 0), (.036, .001), (0, .001)], (.09, .04, .02), .2)); return o
 
 
 # ---------------------------------------------------------------- portraits (legs are out of frame)
 P_ = dict(pitch=3)
 pose("port_chin_rest", ONE("tunde_shirt", w=dict(LEFT_WRIST=.45, LEFT_HAND=.1), hands=dict(L="loosefist", R="soft")), contacts=[("touch", "knucklesL", "underchin", .006, 1.8), ("touch", "elbowtipL", "handbackR", .012), ("bdir", "palmL", (-.5, -.75, 0), .4), ("touch", "forearmR", "belly", .085, .5)], nocollide=[("handR", "uarmL"), ("handR", "farmL")], **P_)
-pose("port_face_frame", ONE("asha_bun", hair="back", w=dict(LEFT_WRIST=.5, LEFT_HAND=.15, RIGHT_WRIST=.5, RIGHT_HAND=.15), hands=dict(L="soft", R="soft")), contacts=[("touch", "palmL", "jawL", .015, 1.3), ("touch", "palmR", "jawR", .015, 1.3), ("face", "palmL", "jawsideL", .8), ("face", "palmR", "jawsideR", .8), ("bdir", "handdirL", (.12, -.15, 1), .9), ("bdir", "handdirR", (-.12, -.15, 1), .9)], **P_)
+pose("port_face_frame", ONE("asha_bun", hair="back", w=dict(LEFT_WRIST=.5, LEFT_HAND=.15, RIGHT_WRIST=.5, RIGHT_HAND=.15), hands=dict(L="soft", R="soft")), contacts=[("touch", "palmL", "jawL", .015, 1.3), ("touch", "palmR", "jawR", .015, 1.3), ("face", "palmL", "jawsideL", .8), ("face", "palmR", "jawsideR", .8), ("bdir", "handdirL", (.42, -.15, 1), 1.1), ("bdir", "handdirR", (-.15, -.15, 1), .9)], **P_)
 pose("port_hand_in_hair", ONE("rohan", hands=dict(L="soft")), contacts=[("touch", "fingersL", "crownL", .022), ("face", "palmL", "crownL", .5)], **P_)
 pose("port_over_shoulder", ONE("mei", head_yaw_add=-16, look="cam"), **P_)
 pose("port_arms_crossed_smile", ONE("tunde", hands=dict(R="soft", L="flat")), contacts=crossed("R"), tries=2, **P_)
@@ -225,7 +242,7 @@ def high_phone(c):
 pose("pro_headshot", ONE("tunde_shirt"), **P_)
 pose("pro_arms_crossed", ONE("rohan", hands=dict(L="soft", R="flat")), contacts=crossed("L"), tries=3)
 pose("pro_blazer_pocket", ONE("tunde_shirt", hands=dict(L="soft", R="flat")), contacts=pocket("R") + [("touch", "palmL", "belly", .026), ("face", "palmL", "belly", .7), ("bdir", "handdirL", (-1, .1, -.12), .8)], nocollide=pk("R"), tries=4)
-pose("pro_desk_edge", ONE("mei", feet=dict(L="air", R="flat"), hands=dict(L="soft", R="flat")), contacts=[("touch", "palmL", "thighL", .022), ("sameaxis", "palmR", "buttockR", 2, .0), ("ydir", "palmR", "buttockR", (0, 1, 0), .02, .8), ("dir", "palmR", (0, 0, -1), .8)], props=lambda c: dict(front=desk(c)), pitch=7)
+pose("pro_desk_edge", ONE("mei", w=dict(LEFT_WRIST=.6, LEFT_HAND=.15), feet=dict(L="air", R="flat"), hands=dict(L="soft", R="flat")), contacts=[("touch", "palmL", "thighR", .024), ("face", "palmL", "thighR", .8), ("sameaxis", "palmR", "buttockR", 2, .0), ("ydir", "palmR", "buttockR", (0, 1, 0), .02, .8), ("dir", "palmR", (0, 0, -1), .8)], props=lambda c: dict(front=desk(c)), pitch=7)
 pose("pro_open_palm", ONE("rohan", hands=dict(R="open"), depth=dict(farmR=(-.6, .6))), contacts=[("dir", "palmR", (.1, -.25, 1), .9)], pitch=4)
 pose("pro_table_lean", ONE("asha_shirt", hands=dict(L="open", R="open"), depth=dict(uarmL=(-.35, .5), uarmR=(-.35, .5), farmL=(-.25, .4), farmR=(-.25, .4))), contacts=[("sameaxis", "palmL", "palmR", 2, 0.0), ("dir", "palmL", (0, 0, -1), 1.2), ("dir", "palmR", (0, 0, -1), 1.2)],
      props=lambda c: dict(front=K.table(c, min(c.m("palmL")[2], c.m("palmR")[2]) - .006, (0, min(c.m("palmL")[1], c.m("palmR")[1]) - .16, 0), (1.9, .80), 0, leg=False) + [K.box(c, (0, min(c.m("palmL")[1], c.m("palmR")[1]) - .05, min(c.m("palmL")[2], c.m("palmR")[2]) - .55), (1.8, .40, 1.0), np.eye(3), (.62, .55, .47), .01)]), pitch=8)
@@ -247,7 +264,7 @@ pose("fun_tuck_jump", ONE("tunde", feet=AIR, hands=dict(L="open", R="open"), lim
 pose("fun_twirl", ONE("mei", feet=dict(L="air", R="flat"), hands=dict(L="soft", R="open")))
 pose("fun_superhero", ONE("rohan", hands=dict(L="fist", R="fist")), contacts=hip("L", fist=True) + hip("R", fist=True))
 pose("fun_disco_point", ONE("tunde", hands=dict(L="point", R="hip"), feet=dict(L="flat", R="ball")), contacts=hip("R"))
-pose("fun_laugh_bend", ONE("mei", hands=dict(R="soft", L="soft"), lean_root=.75), contacts=[("touch", "palmR", "kneetopR", .022), ("touch", "fingersL", "mouth", .02), ("face", "palmL", "mouth", .4)])
+pose("fun_laugh_bend", ONE("mei", head_pitch_add=5, wind=np.array([-1.8, 0, .35]), hands=dict(R="soft", L="soft"), lean_root=.75), contacts=[("touch", "palmR", "kneetopR", .022), ("touch", "fingersL", "mouth", .02), ("face", "palmL", "mouth", .4)])
 pose("fun_high_kick", ONE("asha_bun", feet=dict(L="flat", R="air"), hands=dict(L="open", R="open"), limit=dict(anR=(-28, 60))))
 pose("fun_peace_lean", ONE("mei", hands=dict(L="peace", R="peace"), depth=dict(farmL=(-.1, .5))), contacts=[("dir", "palmL", (0, -1, 0), .9), ("dir", "palmR", (0, -1, 0), .9)])
 pose("fun_victory", ONE("rohan", feet=dict(L="air", R="flat"), hands=dict(L="fist", R="fist")))
@@ -256,18 +273,18 @@ pose("fun_victory", ONE("rohan", feet=dict(L="air", R="flat"), hands=dict(L="fis
 A2 = lambda a, b, ka=None, kb=None: [dict(who=a, **(ka or {})), dict(who=b, **(kb or {}))]
 pose("couple_side_hug", A2("rohan", "asha", dict(hands=dict(R="flat", L="soft")), dict(hands=dict(L="hip", R="soft"))), dep=[.05, -.05],
      contacts=[("touch", "0:palmL", "1:shoulderL", .024), ("touch", "1:palmR", "0:lowbackR", .035, .6), ("front", "0:hipR", "1:palmR", .06), ("front", "0:hipR", "1:forearmR", .05)] + hip("L", 1) + pocket("R", 0), nocollide=pk("R") + [("0uarmL", "1head"), ("0farmL", "1head"), ("0uarmL", "1torso"), ("1farmR", "0torso"), ("1uarmR", "0torso")], press=.03)
-pose("couple_forehead_touch", A2("tunde_shut", "mei_shut", dict(hands=dict(L="soft", R="soft")), dict(hands=dict(L="flat", R="flat"))), contacts=[("touch", "0:forehead", "1:forehead", .004), ("touch", "0:palmR", "1:waistR", .028), ("touch", "0:palmL", "1:lowbackL", .028, .6), ("touch", "1:palmR", "0:chestsideR", .024), ("touch", "1:palmL", "0:chestsideL", .024)], press=.03, close=.7, pitch=4)
+pose("couple_forehead_touch", A2("tunde_shut", "mei_shut", dict(hands=dict(L="soft", R="soft")), dict(hands=dict(L="flat", R="flat"))), contacts=[("touch", "0:forehead", "1:forehead", .004), ("touch", "0:palmR", "1:waistR", .028), ("touch", "0:palmL", "1:lowbackL", .028, .6), ("touch", "1:palmL", "0:upperarmR", .026), ("face", "1:palmL", "0:upperarmR", .6), ("bdir", "1:handdirL", (.2, .75, .6), .4), ("touch", "1:palmR", "0:chestsideL", .024, .6)], press=.03, close=.7, pitch=4)
 pose("couple_back_hug", A2("rohan", "mei", dict(hands=dict(L="soft", R="soft")), dict(hands=dict(L="soft", R="soft"))), dep=[.14, -.14], tries=4,
      contacts=[("ge", "1:templeR", "0:templeL", (1, 0, 0), .02, "w"), ("front", "1:palmL", "1:hipL", .08), ("front", "1:palmR", "1:hipR", .08), ("front", "0:palmL", "1:hipR", .06), ("front", "0:palmR", "1:hipL", .06), ("touch", "0:palmR", "1:bellysideL", .024), ("touch", "0:palmL", "1:bellysideR", .05), ("touch", "1:palmL", "0:forearmtopL", .022), ("touch", "1:palmR", "0:forearmtopR", .022)], nocollide=[(a, b) for a in ("0handL", "0handR", "0farmL", "0farmR") for b in ("1handL", "1handR", "1farmL", "1farmR")] + [("handL", "handR"), ("farmL", "handR"), ("farmR", "handL"), ("farmL", "farmR")], press=.04)
 pose("couple_walk_hands", A2("tunde", "mei", dict(feet=dict(L="toes", R="heel"), hands=dict(L="soft")), dict(feet=dict(L="toes", R="heel"), hands=dict(R="soft"))), contacts=[("touch", "0:palmL", "1:palmR", .025)], nocollide=[("0handL", "1handR")])
-pose("couple_piggyback", A2("asha", "rohan", dict(feet=AIR, hands=dict(L="soft", R="soft"), limit=dict(hpL_y=(-28, 80), hpR_y=(-28, 80))), dict(hands=dict(L="grip", R="grip"), prior=dict(sx=(14, 8), rx=(8, 6)))), dep=[.12, -.12],
-     contacts=[("touch", "0:chest", "1:backL", .03, .5), ("touch", "0:palmR", "1:collarL", .03), ("touch", "0:palmL", "1:collarR", .05), ("touch", "1:palmL", "0:kneebackL", .035), ("touch", "1:palmR", "0:kneebackR", .035)], nocollide=[("handL", "handR"), ("farmL", "farmR"), ("handL", "farmR"), ("handR", "farmL"), ("0farmL", "1torso"), ("0farmR", "1torso")], press=.035)
+pose("couple_piggyback", A2("asha_bun", "rohan", dict(hair="tidy", feet=AIR, hands=dict(L="soft", R="soft"), limit=dict(hpL_y=(-28, 80), hpR_y=(-28, 80))), dict(hands=dict(L="grip", R="grip"), prior=dict(sx=(14, 8), rx=(8, 6)))), dep=[.12, -.12],
+     contacts=[("touch", "0:chest", "1:backL", .03, .5), ("touch", "0:palmR", "1:collarL", .03), ("touch", "0:palmL", "1:collarR", .05), ("touch", "0:forearminR", "1:shoulderR", .045, .8), ("touch", "1:palmL", "0:kneebackL", .035), ("touch", "1:palmR", "0:kneebackR", .035)], nocollide=[("handL", "handR"), ("farmL", "farmR"), ("handL", "farmR"), ("handR", "farmL")], press=.03, tries=2)
 pose("couple_dip", A2("rohan", "mei", dict(feet=dict(L="ball", R="flat"), hands=dict(L="soft", R="soft"), lean_root=.5), dict(feet=dict(L="toes", R="flat"), hands=dict(L="relaxed", R="soft"), lean_root=.6, prior=dict(sx=(-15, 12)), limit=dict(sx=(-50, 75)))), contacts=[("touch", "0:palmR", "1:backR", .03), ("touch", "0:palmL", "1:lowbackL", .03, .7), ("touch", "1:palmR", "0:shoulderR", .028, .7)], press=.03, close=.5)
 pose("couple_hold_hands_facing", A2("tunde", "asha", dict(hands=dict(L="soft", R="soft")), dict(hands=dict(L="soft", R="soft"))), contacts=[("touch", "0:palmL", "1:palmR", .028), ("touch", "0:palmR", "1:palmL", .028)], nocollide=[("0handL", "1handR"), ("0handR", "1handL")])
-pose("couple_sit_lean", A2("rohan", "mei", dict(hands=dict(L="soft", R="soft")), dict(hands=dict(L="soft", R="soft"))), contacts=[("touch", "0:palmL", "1:shoulderL", .026), ("touch", "0:palmR", "0:thighR", .024), ("touch", "1:palmL", "1:thighL", .024), ("touch", "1:palmR", "1:thighR", .024, .7), ("sameaxis", "0:buttockL", "1:buttockR", 2, 0.0)], nocollide=[("0uarmL", "1head"), ("0uarmL", "1torso"), ("0farmL", "1torso")], press=.03,
-     props=lambda c: dict(front=K.bench(c, 1.35, z=min(K.seat_z(c, 0), K.seat_z(c, 1)), yaw=0, ctr=(c.joint("thighL", 0) + c.joint("thighR", 1)) / 2)), pitch=8)
+pose("couple_sit_lean", A2("rohan", "mei", dict(w=LAP_R, hands=dict(L="soft", R="soft")), dict(w=dict(LAP_R, LEFT_WRIST=.6, LEFT_HAND=.15), hands=dict(L="soft", R="soft"))), contacts=[("touch", "0:palmL", "1:shoulderL", .026)] + on_knee("R", 0) + on_knee("R", 1) + [("touch", "1:palmL", "1:thighR", .024), ("face", "1:palmL", "1:thighR", .8), ("sameaxis", "0:buttockL", "1:buttockR", 2, 0.0)], nocollide=[("0uarmL", "1head"), ("0uarmL", "1torso"), ("0farmL", "1torso"), ("1handL", "1handR")], press=.03,
+     props=lambda c: dict(front=K.bench(c, 1.35, z=min(K.seat_z(c, 0), K.seat_z(c, 1)), yaw=0, ctr=(c.joint("thighL", 0) + c.joint("thighR", 1)) / 2)), pitch=8, tries=3)
 pose("couple_walk_toward", A2("tunde", "mei", dict(feet=dict(L="toes", R="flat"), hands=dict(L="soft"), depth=dict(thighR=(-.25, .5), shinL=(.5, .5))), dict(feet=dict(R="toes", L="flat"), hands=dict(R="soft"), depth=dict(thighL=(-.25, .5), shinR=(.5, .5)))), contacts=[("touch", "0:palmL", "1:palmR", .025)], nocollide=[("0handL", "1handR")])
-pose("couple_cheek_kiss", A2("rohan_shut", "asha", dict(hands=dict(L="soft", R="soft")), dict(hands=dict(L="soft", R="soft"))), contacts=[("touch", "0:mouth", "1:cheekR", .006), ("touch", "0:palmR", "1:waistR", .028), ("touch", "0:palmL", "1:lowbackL", .028, .5), ("touch", "1:palmL", "0:handbackR", .02, .5)], nocollide=[("1handL", "0handR"), ("0head", "1head")], press=.03, pitch=4)
+pose("couple_cheek_kiss", A2("rohan_shut", "asha_bun", dict(hands=dict(L="soft", R="soft"), head_yaw_add=18, w=dict(NOSE=.3, LEFT_EYE=.2, RIGHT_EYE=.2, LEFT_EAR=.2, RIGHT_EAR=.2)), dict(hair="tidy", hands=dict(L="soft", R="soft"))), contacts=[("touch", "0:mouth", "1:cheeksideR", .014, 1.4), ("touch", "0:palmR", "1:waistR", .028), ("touch", "0:palmL", "1:lowbackL", .028, .5), ("touch", "1:palmL", "0:handbackR", .02, .5)], nocollide=[("1handL", "0handR")], press=.03, pitch=4, tries=2)
 
 # ---------------------------------------------------------------- groups
 G_ = lambda *f: [dict(who=w, **k) for w, k in f]
@@ -277,8 +294,8 @@ pose("group_v_formation", G_(("mei", dict(hands=dict(L="flat", R="flat"))), ("ro
 pose("group_jump", G_(("asha", dict(feet=AIR, hands=dict(L="open", R="open"))), ("tunde", dict(feet=AIR, hands=dict(L="open", R="open"), limit=dict(anL=(-28, 65), anR=(-28, 65)))), ("mei", dict(feet=AIR, hands=dict(L="open", R="open"), limit=dict(anL=(-28, 65), anR=(-28, 65))))), lift=.32)
 pose("group_walk_line", G_(("rohan", dict(feet=dict(L="toes", R="flat"), hands=dict(L="flat", R="flat"))), ("asha", dict(feet=dict(L="flat", R="toes"), hands=dict(R="grip"))), ("tunde", dict(feet=dict(L="toes", R="flat"))), ("mei", dict(feet=dict(L="flat", R="toes"), hands=dict(L="flat", R="loosefist")))),
      contacts=pocket("L", 0) + pocket("R", 0) + pocket("L", 3) + [("bdir", "1:palmR", (.9, .2, .1), .7), ("touch", "3:fingersR", "3:shoulderR", .055)], nocollide=pk("L", "R"), props=lambda c: dict(front=held_cup(c, "R", 1) + K.jacket_drape(c, "R", 3, (.10, .13, .20), .72)))
-pose("group_sitting_row", G_(("asha", dict(hands=dict(L="soft", R="soft"))), ("rohan", dict(feet=dict(L="air", R="flat"), hands=dict(L="soft", R="flat"), limit=dict(hpL_y=(-28, 85), hpL_t=(-85, 45)))), ("mei", dict(hands=dict(L="soft", R="soft")))),
-     contacts=[("touch", "0:palmL", "0:thighL", .024, .7), ("touch", "0:palmR", "0:thighR", .024, .7), ("touch", "1:ankleL", "1:kneetopR", .055), ("touch", "1:palmL", "1:shinL", .03, .5), ("sameaxis", "1:palmR", "1:buttockR", 2, 0.0), ("touch", "2:palmL", "2:thighL", .024, .7), ("touch", "2:palmR", "2:thighR", .024, .7), ("sameaxis", "0:buttockL", "1:buttockR", 2, 0.0), ("sameaxis", "1:buttockL", "2:buttockR", 2, 0.0)], nocollide=[("shinL", "thighR"), ("footL", "thighR"), ("shinL", "shinR")],
+pose("group_sitting_row", G_(("asha", dict(w=dict(LAP_L, **LAP_R), hands=dict(L="soft", R="soft"))), ("rohan", dict(feet=dict(L="air", R="flat"), hands=dict(L="soft", R="flat"), limit=dict(hpL_y=(-28, 85), hpL_t=(-85, 45)))), ("mei", dict(w=dict(LAP_L, **LAP_R), hands=dict(L="soft", R="soft")))),
+     contacts=on_knee("L", 0) + on_knee("R", 0) + on_knee("L", 2) + on_knee("R", 2) + [("touch", "1:ankleL", "1:kneetopR", .055), ("touch", "1:palmL", "1:shinL", .03, .5), ("sameaxis", "1:palmR", "1:buttockR", 2, 0.0), ("sameaxis", "0:buttockL", "1:buttockR", 2, 0.0), ("sameaxis", "1:buttockL", "2:buttockR", 2, 0.0)], nocollide=[("shinL", "thighR"), ("footL", "thighR"), ("shinL", "shinR")],
      props=lambda c: dict(front=K.bench(c, 2.3, z=min(K.seat_z(c, k) for k in range(3)), yaw=0, ctr=(c.joint("thighL", 1) + c.joint("thighR", 1)) / 2)), pitch=8)
 pose("group_levels", G_(("asha", dict(hands=dict(L="soft", R="soft"))), ("tunde", dict(hands=dict(L="relaxed", R="relaxed"), limit=dict(hpL_y=(-28, 75), hpR_y=(-28, 75)))), ("mei", dict(hands=dict(L="flat", R="flat")))), dep=[.05, -.25, .15],
      contacts=[("touch", "0:palmL", "0:thighL", .024), ("touch", "0:palmR", "0:thighR", .024), ("touch", "1:forearminL", "1:kneeL", .035), ("touch", "1:forearminR", "1:kneeR", .035)] + pocket("L", 2) + pocket("R", 2), nocollide=pk("L", "R"), props=lambda c: dict(front=K.cube_seat(c, 0, (.46, .46), fwd=.02)), pitch=8)

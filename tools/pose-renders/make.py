@@ -28,7 +28,7 @@ def render_one(pid, T, D, out, res, samples, threads=None, draft=False):
     import bpy, render as R, person3d as P3, props as K
     t0 = time.time(); sc = solved(pid, T, D); sp = specs.S[pid]; tpl = T[pid]; Q, ch = sc.unpack(sc.X[None]); ch = ch[0]; R.reset()
     if threads: s = bpy.context.scene; s.render.threads_mode = "FIXED"; s.render.threads = threads
-    cam = R.camera(sc.cam, ch, res); cp = np.array(cam.location); posed = [P3.Posed(f, Q[0, i]) for i, f in enumerate(sc.figs)]
+    cam = R.camera(sc.cam, ch, res); cp = np.array(cam.location); posed = P3.fit_fingers([P3.Posed(f, Q[0, i]) for i, f in enumerate(sc.figs)])
     objs = []; over = sp.get("overhead", False); yb = max(p.skin[:, 1].max() for p in posed) + .012; fl = sp.get("floor", 0.0); plane = (np.array([0, yb - .010, 0]), np.array([0, -1.0, 0])) if over else (np.array([0, 0, fl]), np.array([0, 0, 1.0]))
     for i, (f, p) in enumerate(zip(sc.figs, posed)):
         hy = f.d.get("headYaw", f.yaw); hp = f.d.get("headPitch", 0); look = f.spec.get("look")

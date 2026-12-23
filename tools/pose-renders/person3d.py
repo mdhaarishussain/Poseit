@@ -27,14 +27,14 @@ HANDS = {
 }
 
 
-def full_pose(fig, q):
-    """solver params -> rotations/positions for every bone including fingers."""
+def full_pose(fig, q, hands=None):
+    """solver params -> rotations/positions for every bone including fingers. hands: {side: (flexion, spread)} overrides the spec."""
     G, P, sc = fig.fk(q[None]); G, P, sc = G[0], P[0], sc[0]
     b = fig.b; GG = np.empty((len(BONES), 3, 3)); PP = np.empty((len(BONES), 3)); n = len(P); GG[:n] = G; PP[:n] = P
     J = b.J
     for s in SIDES:
         spec = fig.spec.get("hands", {}).get(s, "relaxed")
-        fl, sp = HANDS[spec] if isinstance(spec, str) else spec
+        fl, sp = (hands or {}).get(s) or (HANDS[spec] if isinstance(spec, str) else spec)
         h = BI[f"hand{s}"]; k2, k5 = J[BI[f"f21{s}"]], J[BI[f"f51{s}"]]; mid = (k2 + k5) / 2; wr = J[h]
         pn = np.cross(mid - wr, k2 - k5); pn /= np.linalg.norm(pn); m = 1 if s == "L" else -1
         if pn @ np.array([-m, 0, 0]) < 0: pn = -pn
@@ -116,17 +116,63 @@ def pocket(v, F, hands, sign, sc, zrest, zmax):
         if hold.any():
             m_ = np.clip(need / (.004 * sc), 0, 1)[:, None]
             for _ in range(5): s = np.zeros_like(v); np.add.at(s, e[:, 0], v[e[:, 1]]); np.add.at(s, e[:, 1], v[e[:, 0]]); v = v + (s / dn - v) * .5 * m_
+            if sign > 0:      # smoothing pulls the cloth back onto the fingers: lift it off them once more
+                al = v @ dr; v = v + dr * (np.where(ok, np.clip(top_ + .006 * sc - al, 0, .012 * sc), 0))[:, None]
     return v
+
+
+def tuck(v, over, F, sel, sc):
+    """keeps the selected trouser vertices behind the shirt, also where a pocketed hand has pushed the shirt in"""
+    n = normals(over, F); d, i = cKDTree(over).query(v, k=4); w = 1 / np.maximum(d, 1e-4); w /= w.sum(1, keepdims=True)
+    p = np.einsum("vk,vkc->vc", w, over[i]); q = np.einsum("vk,vkc->vc", w, n[i]); q /= np.maximum(np.linalg.norm(q, axis=1, keepdims=True), 1e-9)
+    h = ((v - p) * q).sum(1) + .006 * sc; near = sel & (d[:, 0] < .06 * sc) & (h > 0)
+    return v - q * (h * near)[:, None]
+
+
+def fit_fingers(people, steps=(1, .85, .7, .55, .4, .25, .1, -.05, -.2)):
+    """Opens curled fingers until they lie on what the hand touches (clothes, a face, another person) instead of in it."""
+    for i, p in enumerate(people):
+        b = p.b; W = b.W[:13380]; hands = {}
+        for s in SIDES:
+            if s in getattr(p.fig, "pockets", ()): continue
+            V, FF, n = [], [], 0
+            for j, q in enumerate(people):
+                own = [BI[f"{x}{s}"] for x in ("uarmT", "farm", "farmT", "hand") + tuple(FINGERS)] if i == j else []
+                for v, F, w in ((q.cloth["top"], q.d["top"]["F"], q.d["top"]["W"]), (q.cloth["bottom"], q.d["bottom"]["F"], None), (q.skin, q.d["skinF"], q.b.W[:13380])):
+                    arm = w[:, own].sum(1) > .3 if own and w is not None else np.zeros(len(v), bool)
+                    V.append(v); FF += [[int(k) + n for k in f] for f in F if not any(arm[k] for k in f)]; n += len(v)
+            tree = BVHTree.FromPolygons([Vector(x) for x in np.concatenate(V)], FF)
+            spec = p.fig.spec.get("hands", {}).get(s, "relaxed"); fl, sp = HANDS[spec] if isinstance(spec, str) else spec
+            idx = [np.where(W[:, [BI[f"f{k}{j}{s}"] for j in (1, 2, 3)]].sum(1) > .7)[0][::3] for k in range(1, 6)]
+            bend = lambda k: [tuple(x * k for x in f) for f in fl]; best = [None] * 5
+            for k in steps:
+                pose = full_pose(p.fig, p.q, {s: (bend(k), sp)})
+                for f in range(5):
+                    if best[f] and best[f][0] < .0025: continue
+                    deep = 0
+                    for x in lbs(b.rest[idx[f]], W[idx[f]], pose, b.J):
+                        co, nn, _, dist = tree.find_nearest(Vector(x), .05)
+                        if co is not None: h = (Vector(x) - co).dot(nn); deep = max(deep, -h if h < -.3 * dist else 0)
+                    if best[f] is None or deep < best[f][0] - .0005: best[f] = (deep, k)
+            lost = [f for f in range(1, 5) if best[f][0] > .012]; k_ = [x[1] for x in best]      # fingers with nowhere to go, around a leg, say
+            if len(lost) > 1: k_[1:] = [1.0] * 4      # leave the hand hidden there
+            elif lost: k_[lost[0]] = k_[lost[0] - 1 if lost[0] > 1 else 2]
+            if best[0][0] > .012: k_[0] = 1.0
+            for f in (2, 3, 4, 3, 2, 1): k_[f] = min([k_[f]] + [k_[n] + .4 for n in (f - 1, f + 1) if 1 <= n <= 4])      # neighbours follow: no single finger sticks out
+            if any(k < 1 for k in k_): hands[s] = ([bend(k)[f] for f, k in enumerate(k_)], sp)
+        if hands:
+            p.pose = full_pose(p.fig, p.q, hands); A_, T_ = affine(p.pose, b); p.skin = b.mush.pose(A_, T_, b.k0 * p.sc); p.skin_n = normals(p.skin, b.F)
+    return people
 
 
 class Posed:
     def __init__(self, fig, q, relax_cloth=True):
-        b = self.b = fig.b; self.fig = fig; d = self.d = dress.build(b); self.pose = pose = full_pose(fig, q); self.sc = pose[2]
+        b = self.b = fig.b; self.fig = fig; self.q = q; d = self.d = dress.build(b); self.pose = pose = full_pose(fig, q); self.sc = pose[2]
         A_, T_ = affine(pose, b)
         if not hasattr(b, "mush"): b.mush = Mush(b.v0[:13380], b.F, b.W[:13380], 8)
         self.skin = b.mush.pose(A_, T_, b.k0 * self.sc)
         self.skin_n = normals(self.skin, b.F)
-        self.cloth = {}
+        self.cloth = {}; self.hidden = np.zeros(13380, bool)
         for k in ("bottom", "top"):
             g = d[k]
             if "mush" not in g: g["mush"] = Mush(g["v0"], g["F"], g["W"], 14)
@@ -147,11 +193,13 @@ class Posed:
                 gap = .006
                 if k == "top":
                     lo = self.cloth["bottom"]; nb = normals(lo, d["bottom"]["F"]); bv = np.concatenate([bv, lo]); bn = np.concatenate([bn, nb]); gap = .0055
-                self.cloth[k] = relax(st, g["rest"], g["F"], pose, b, bv, bn, gap=gap, ease=1.03 if k == "bottom" else 1.05, seed=len(self.fig.who) + (k == "top"))
+                self.cloth[k] = relax(st, g["rest"], g["F"], pose, b, bv, bn, gap=gap, seed=len(self.fig.who) + (k == "top"), **{**dict(ease=1.03 if k == "bottom" else 1.05), **fig.spec.get("cloth", {}).get(k, {})})
             else: self.cloth[k] = st
         if getattr(fig, "pockets", ()):       # after the shirt has settled on the plain trousers
             self.cloth["bottom"] = pocket(self.cloth["bottom"], d["bottom"]["F"], over_, 1, self.sc, d["bottom"]["v0"][:, 2], d["top"]["hem"] + .004)
             self.cloth["top"] = pocket(self.cloth["top"], d["top"]["F"], under, -1, self.sc, d["top"]["v0"][:, 2], 9)
+            self.hidden = b.W[:13380, [BI[f"f{i}{j}{q}"] for q in fig.pockets for i in range(2, 6) for j in (2, 3)]].sum(1) > .6      # inside the pocket
+            self.cloth["bottom"] = tuck(self.cloth["bottom"], self.cloth["top"], d["top"]["F"], d["bottom"]["v0"][:, 2] > d["top"]["hem"] + .002, self.sc)
         self.shoes = [(p["kind"], lbs(p["rest"], p["W"], pose, b.J), p["F"]) for s in SIDES for p in d["shoes"][s]]
         h = BI["head"]; G, P, sc = pose
         self.head = lambda x: (np.asarray(x) - b.J[h]) @ G[h].T * sc + P[h]

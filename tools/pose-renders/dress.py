@@ -381,15 +381,15 @@ def shoe(b, s):
         e = 2 / n1
         x = np.sign(cs) * abs(cs) ** e * hwk; y = np.sign(sn) * abs(sn) ** e
         return x, z0 + (y + 1) / 2 * (z1 - z0)
-    def loft(rows):
+    def loft(rows, toe=0.0):
         V, FF = [], []
-        for i, (x, zz) in enumerate(rows): V.append(o + np.outer(np.full(M, us[i]), d) + np.outer(c[i] + x, lat) + np.outer(zz, [0, 0, 1.0]))
+        for i, (x, zz) in enumerate(rows): V.append(o + np.outer(np.full(M, us[i] - toe * q[i] ** 8), d) + np.outer(c[i] + x, lat) + np.outer(zz, [0, 0, 1.0]))
         n = len(rows)
         for i in range(n - 1):
             for j in range(M): FF.append([i * M + j, i * M + (j + 1) % M, (i + 1) * M + (j + 1) % M, (i + 1) * M + j])
         FF.append(list(range(M))[::-1]); FF.append([(n - 1) * M + j for j in range(M)])
         return np.concatenate(V), FF
-    upper = loft([ring(i, hw[i] - .001, 0.001, ht[i], 2.3) for i in range(K)])
+    upper = loft([ring(i, hw[i] - .001, 0.001, ht[i], 2.3) for i in range(K)], toe=.005)      # the toe cap ends just behind the front edge of the sole
     spring = 0.010 * np.clip((q - .75) / .25, 0, 1) ** 2
     sole = loft([ring(i, hw[i] + 0.0055, -0.022 + spring[i], 0.006 + spring[i] * .8, 6.0) for i in range(K)])
     out = []; lace = []
