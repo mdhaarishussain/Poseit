@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Usage: python3 scripts/render_readme.py [OUT_DIR] renders README.md as GitHub shows it and screenshots it.
+"""Renders README.md, or another page such as docs/ARCHITECTURE.md, about as GitHub shows it, and screenshots it.
+
+    python3 scripts/render_readme.py [PAGE] [OUT_DIR]
 
 Needs pip install markdown pymdown-extensions, and Node with Playwright's Chromium. Writes readme.html and
 readme-light.png, readme-dark.png (1280 px wide) and readme-mobile.png (390 px) into OUT_DIR, by default
@@ -20,7 +22,8 @@ from pathlib import Path
 import markdown
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "build" / "readme"
+PAGE_FILE = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "README.md"
+OUT = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else ROOT / "build" / "readme"
 CACHE = OUT / "cache"
 
 VENDOR = {
@@ -60,6 +63,8 @@ def to_html(text: str) -> str:
     )
     # GFM starts an HTML block at any tag alone on its line, so <picture> isn't wrapped in a paragraph.
     md.block_level_elements.extend(["picture", "source"])
+    # GitHub's alert boxes, which Python's Markdown doesn't know: a quote with a bold first line.
+    text = re.sub(r"^> \[!(\w+)\]$", lambda m: f"> **{m.group(1).capitalize()}**  ", text, flags=re.MULTILINE)
     body = md.convert(text)
     # Remote images (shields.io badges) come from the cache, so the page renders the same offline.
     body = re.sub(
@@ -124,11 +129,11 @@ const { chromium } = require('playwright');
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     vendor = {k: fetch(url, k).as_uri() for k, url in VENDOR.items()}
-    body = to_html((ROOT / "README.md").read_text(encoding="utf-8"))
+    body = to_html(PAGE_FILE.read_text(encoding="utf-8"))
     page = OUT / "readme.html"
     page.write_text(
         PAGE.format(
-            base=ROOT.as_uri() + "/",
+            base=PAGE_FILE.parent.as_uri() + "/",
             light=vendor["light.css"],
             dark=vendor["dark.css"],
             mermaid=vendor["mermaid.min.js"],

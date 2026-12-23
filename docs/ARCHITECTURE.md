@@ -133,8 +133,9 @@ own backup, if the user has it on, includes the app's private folder (`allowBack
 
 `tools/device-lab` runs the real release build on Android emulators whose camera sees a person: a short video of
 someone who stands there and then takes up "Hand on hip". `walk.py` goes through the app like a user, from the first
-launch to deleting a photo, notes for each step whether it worked, and takes a picture. Its other walks refuse the camera
-permission, stay in the camera for three minutes on a slowed-down phone, and use a small dark screen with large text.
+launch to deleting a photo, notes for each step whether it worked, and takes a picture. Other walks refuse the camera
+permission, stay in the camera for three minutes on a slowed-down phone, or use a small dark screen with large text;
+`phones.py` lists them all.
 
 It runs on GitHub for branches named `claude/**`: every push compiles, tests and draws the screens; `[lab]` in the
 commit message starts the emulators too. Pictures and a summary land on the branches `lab-results/shots-*` and

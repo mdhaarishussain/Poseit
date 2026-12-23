@@ -84,20 +84,22 @@ release is signed with the same key.
 ## Privacy
 
 What the camera sees, your photos and your poses stay on your phone. There is no account and no server, and Poseit works
-in flight mode. It asks for the camera when you first use it, and on Android 9 and older for storage, to save photos.
+in flight mode. It asks for the camera when you first use it. Android 9 and older also ask before it may save photos,
+and Android 12 and older before it may show photos from an earlier installation.
 
 Two things to know:
 
 - Poseit itself doesn't ask for internet access, but MediaPipe, the Google library that finds your body in the picture,
   adds that permission to the app and may send anonymous usage statistics to Google while you're online.
 - If you let Android back up your apps to your Google account, Poseit's settings and your own poses are part of that
-  backup.
+  backup, with the photos you made them from.
 
 ## Status
 
-The new version passes its tests and a walk through its screens on emulated phones with Android 8, 11 and 14. On Android 14
-the emulated camera sees a rendered person who takes up a pose, and Poseit takes the photo by itself. It has not been
-tried on a real phone yet. If you try it, please
+The new version passes its tests. On an emulated phone with Android 14, whose camera sees a rendered person taking up a
+pose, it also passes a walk through every screen: it gives hints, follows the person and takes the photo by itself. On
+emulated Android 8 and 11 only the screens could be tested, because cameras and body tracking don't work properly there.
+It has not been tried on a real phone yet. If you try it, please
 [report what you see](https://github.com/mdhaarishussain/Poseit/issues/new/choose), with the phone model and Android
 version.
 
@@ -105,7 +107,8 @@ version.
 
 - Version 1.2.0 and older: body tracking doesn't start, so there are no hints and no automatic photos. The next version
   fixes this.
-- The camera is for upright phones. Poses that are wider than tall, such as groups, are shown smaller.
+- The camera screen doesn't turn with the phone. Poses that are wider than tall, such as most groups, are drawn
+  smaller when you hold it upright.
 - When two people hug, body tracking often sees only one of them, and hints get less exact.
 - A backup holds your own poses, but not the photos they were made from.
 - Builds are signed with a public key, for easy updates. Install Poseit only from this repository, and use your own key

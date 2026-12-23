@@ -3,6 +3,7 @@
 
     python3 scripts/repo_assets.py                            banner, icon and social preview
     python3 scripts/repo_assets.py poses=A.png camera-hint=B.jpg    these screenshots, framed, as screens/<name>.webp
+    python3 scripts/repo_assets.py from-a-photo=C.png:40            the same, cut 40dp from the top instead of 28
 
 Banner and icon are made of the app's own parts: its sample pictures, typeface, colours and launcher icon.
 
@@ -166,11 +167,11 @@ def poster(size: tuple[int, int], colours: dict[str, str], left: int, headline: 
     return im
 
 
-def framed(path: Path) -> Image.Image:
-    """A screenshot without the phone's own bars at the top and bottom, with round corners and a thin edge."""
+def framed(path: Path, top: int) -> Image.Image:
+    """A screenshot with round corners and a thin edge. 52dp are cut off, the phone's own bars: [top] of them at the top."""
     im = Image.open(path).convert("RGB")
     dp = im.width / 360
-    im = im.crop((0, round(28 * dp), im.width, im.height - round(20 * dp)))
+    im = im.crop((0, round(top * dp), im.width, im.height - round((52 - top) * dp)))
     im = im.resize((SCREEN_WIDTH, round(im.height * SCREEN_WIDTH / im.width)), Image.Resampling.LANCZOS)
     radius, edge = 48, 2
     inside = Image.new("L", im.size, 0)
@@ -190,7 +191,8 @@ def save(im: Image.Image, name: str) -> None:
 def main(screens: list[str]) -> None:
     for screen in screens:
         name, _, path = screen.partition("=")
-        save(framed(Path(path)), f"screens/{name}.webp")
+        path, _, top = path.partition(":")
+        save(framed(Path(path), int(top or 28)), f"screens/{name}.webp")
     if screens:
         return
     for name, colours in (("banner-light", LIGHT), ("banner-dark", DARK)):
