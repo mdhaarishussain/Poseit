@@ -46,7 +46,7 @@ class PosePageShots : Shots() {
     }
 
     private fun toEnd() {
-        repeat(3) { compose.onRoot().performTouchInput { swipeUp() } }
+        repeat(3) { compose.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.1f) } }
         compose.waitForIdle()
     }
 
