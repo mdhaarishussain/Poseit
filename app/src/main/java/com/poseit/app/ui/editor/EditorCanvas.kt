@@ -1,0 +1,296 @@
+package com.poseit.app.ui.editor
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
+import com.poseit.app.pose.Joint
+import com.poseit.app.pose.Vec2
+import com.poseit.app.ui.components.FigureColors
+import com.poseit.app.ui.components.FigurePaint
+import com.poseit.app.ui.components.PoseitIcons
+import com.poseit.app.ui.components.Sym
+import com.poseit.app.ui.components.drawPoseFigure
+import com.poseit.app.ui.components.fitFrameRect
+import com.poseit.app.ui.theme.Dimens
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+private const val MAX_VIEW_ZOOM = 4f
+
+/** How strongly the pose's picture shows behind the figure: enough to compare with, not enough to compete. */
+private const val PICTURE_ALPHA = 0.4f
+
+/** Maps isotropic frame units (x * aspect, y; see [SkeletonEditing]) to canvas pixels and back. */
+internal class EditorViewport(val frame: Rect) {
+    fun toPx(p: Vec2) = Offset(frame.left + p.x * frame.height, frame.top + p.y * frame.height)
+    fun toIso(o: Offset) = Vec2((o.x - frame.left) / frame.height, (o.y - frame.top) / frame.height)
+}
+
+/** The photo's frame inside a canvas of [size], [padding] px from its edges, then zoomed and moved by the view. */
+internal fun editorViewport(size: Size, aspect: Float, padding: Size, zoom: Float, pan: Offset): EditorViewport {
+    val inner = Size(max(1f, size.width - 2 * padding.width), max(1f, size.height - 2 * padding.height))
+    val base = fitFrameRect(inner, aspect).translate(padding.width, padding.height)
+    val center = Offset(size.width / 2f, size.height / 2f)
+    return EditorViewport(Rect(center + (base.topLeft - center) * zoom + pan, base.size * zoom))
+}
+
+/** What a drag changes, in the person's own left and right. */
+internal fun DragTarget.label(): String = when (this) {
+    DragTarget.Head -> "Head"
+    DragTarget.Lean -> "Upper body"
+    DragTarget.Move -> "Whole body"
+    is DragTarget.JointTarget -> when (joint) {
+        Joint.LEFT_SHOULDER, Joint.RIGHT_SHOULDER -> "Shoulders"
+        Joint.LEFT_HIP, Joint.RIGHT_HIP -> "Hips"
+        else -> joint.label.replaceFirstChar { it.uppercase() }
+    }
+}
+
+/** The joints people reach for first get the bigger dots. */
+private val DragTarget.isMain: Boolean
+    get() = this == DragTarget.Head || this is DragTarget.JointTarget && when (joint) {
+        Joint.LEFT_ELBOW, Joint.RIGHT_ELBOW, Joint.LEFT_WRIST, Joint.RIGHT_WRIST,
+        Joint.LEFT_KNEE, Joint.RIGHT_KNEE, Joint.LEFT_ANKLE, Joint.RIGHT_ANKLE,
+        -> true
+        else -> false
+    }
+
+/**
+ * The photo's frame with the people in it. Dots on the selected person bend and move them; a tap selects someone else;
+ * two fingers zoom and move the view for precise work.
+ *
+ * @param picture shown faintly behind the figures, filling the frame
+ */
+@Composable
+internal fun EditorCanvas(viewModel: PoseEditorViewModel, picture: Painter?, modifier: Modifier = Modifier) {
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var pan by remember { mutableStateOf(Offset.Zero) }
+    val haptics = LocalHapticFeedback.current
+    val padding = with(LocalDensity.current) { Size(Dimens.screen.toPx(), 8.dp.toPx()) }
+    val active = viewModel.activeTarget
+    // Kept while the dot shrinks back.
+    var lastActive by remember { mutableStateOf<DragTarget?>(null) }
+    if (active != null) lastActive = active
+    val grown by animateFloatAsState(if (active != null) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec())
+
+    val colors = MaterialTheme.colorScheme
+    val corner = 28.dp
+    // Light dots with a dark edge in both themes: they have to show on skin, coral and navy.
+    val lightSurface = colors.surface.luminance() > 0.5f
+    val handles = HandlePaint(
+        dot = if (lightSurface) colors.surface else colors.onSurface,
+        edge = if (lightSurface) colors.onSurface else colors.surface,
+        active = colors.primary,
+        onActive = colors.onPrimary,
+        lean = painterResource(PoseitIcons.SwapHoriz),
+        move = painterResource(PoseitIcons.OpenWith),
+    )
+
+    Box(modifier.clipToBounds()) {
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .semantics { contentDescription = "The person in your pose. Drag a dot to bend an arm or a leg." }
+                .pointerInput(viewModel) {
+                    val reach = 24.dp.toPx()
+                    fun viewport() = editorViewport(size.toSize(), viewModel.aspect, padding, zoom, pan)
+                    fun clampPan(p: Offset, z: Float) = Offset(
+                        p.x.coerceIn(-size.width * z / 2f, size.width * z / 2f),
+                        p.y.coerceIn(-size.height * z / 2f, size.height * z / 2f),
+                    )
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val start = viewport()
+                        var editing = viewModel.onGestureStart(start.toIso(down.position), reach / start.frame.height)
+                        if (editing) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            down.consume()
+                        }
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val pressed = event.changes.filter { it.pressed }
+                            if (pressed.isEmpty()) break
+                            when {
+                                pressed.size >= 2 -> {
+                                    // Two fingers move the view; an edit in progress is taken back.
+                                    if (editing) {
+                                        viewModel.onGestureCancel()
+                                        editing = false
+                                    }
+                                    val centroid = event.calculateCentroid(useCurrent = true)
+                                    if (centroid.isSpecified) {
+                                        val newZoom = (zoom * event.calculateZoom()).coerceIn(1f, MAX_VIEW_ZOOM)
+                                        val c = centroid - Offset(size.width / 2f, size.height / 2f)
+                                        pan = clampPan(c - (c - pan) * (newZoom / zoom) + event.calculatePan(), newZoom)
+                                        zoom = newZoom
+                                    }
+                                    event.changes.forEach { it.consume() }
+                                }
+                                editing -> {
+                                    val change = pressed.firstOrNull { it.id == down.id } ?: pressed.first()
+                                    viewModel.onGestureMove(viewport().toIso(change.position))
+                                    change.consume()
+                                }
+                                zoom > 1f -> {
+                                    val change = pressed.first()
+                                    pan = clampPan(pan + change.positionChange(), zoom)
+                                    change.consume()
+                                }
+                            }
+                        }
+                        if (editing) viewModel.onGestureEnd()
+                        if (zoom < 1.03f) {
+                            zoom = 1f
+                            pan = Offset.Zero
+                        }
+                    }
+                },
+        ) {
+            val viewport = editorViewport(size, viewModel.aspect, padding, zoom, pan)
+            val frame = Path().apply { addRoundRect(RoundRect(viewport.frame, CornerRadius(corner.toPx() * zoom))) }
+            drawPath(frame, colors.surfaceContainerHigh)
+            if (picture != null) {
+                clipPath(frame) {
+                    translate(viewport.frame.left, viewport.frame.top) { with(picture) { draw(viewport.frame.size, alpha = PICTURE_ALPHA) } }
+                }
+            }
+            drawPeople(viewModel, viewport, colors.surfaceContainerLowest)
+            // What lies outside the photo stays reachable, but fades.
+            val outside = Path().apply {
+                fillType = PathFillType.EvenOdd
+                addRect(Rect(Offset.Zero, size))
+                addPath(frame)
+            }
+            drawPath(outside, colors.surface, alpha = 0.8f)
+            drawHandles(viewModel, viewport, handles, lastActive, grown)
+        }
+
+        if (active != null) {
+            DragLabel(active, Modifier.above { size -> viewModel.handle(active)?.let { editorViewport(size, viewModel.aspect, padding, zoom, pan).toPx(it) } })
+        }
+        AnimatedVisibility(zoom > 1f, Modifier.align(Alignment.BottomEnd).padding(12.dp), enter = fadeIn(), exit = fadeOut()) {
+            FilledTonalIconButton({ zoom = 1f; pan = Offset.Zero }, shapes = IconButtonDefaults.shapes()) {
+                Sym(PoseitIcons.ZoomOutMap, "Show the whole photo")
+            }
+        }
+    }
+}
+
+private fun PoseEditorViewModel.handle(target: DragTarget): Vec2? =
+    figures.getOrNull(selected)?.let { figure -> SkeletonEditing.handles(figure, aspect).firstOrNull { it.target == target }?.position }
+
+@Composable
+private fun DragLabel(target: DragTarget, modifier: Modifier) {
+    Surface(modifier, shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.inverseSurface) {
+        Text(target.label(), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+    }
+}
+
+/** Centres this above the point [anchor] gives for the parent's size, clear of the finger; below it near the top edge. */
+private fun Modifier.above(anchor: (Size) -> Offset?) = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+    layout(constraints.maxWidth, constraints.maxHeight) {
+        val point = anchor(Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())) ?: return@layout
+        val gap = 40.dp.toPx()
+        val x = (point.x - placeable.width / 2f).coerceIn(0f, max(0f, constraints.maxWidth - placeable.width.toFloat()))
+        val y = (point.y - gap - placeable.height).takeIf { it >= 0f } ?: (point.y + gap)
+        placeable.place(x.roundToInt(), y.roundToInt())
+    }
+}
+
+/** Everyone in the pose; with several people, the ones not being changed step back. */
+private fun DrawScope.drawPeople(viewModel: PoseEditorViewModel, viewport: EditorViewport, contour: Color) {
+    val people = viewModel.figures
+    people.forEachIndexed { i, person ->
+        val paint = FigurePaint(
+            outline = contour,
+            partColors = FigureColors.person(i),
+            alpha = if (i == viewModel.selected) 1f else 0.45f,
+            // The dot on the head shows where it points; a second mark beside it would look like another handle.
+            showFaceMarker = false,
+        )
+        drawPoseFigure(person, viewModel.aspect, viewport.frame, paint)
+    }
+}
+
+private class HandlePaint(val dot: Color, val edge: Color, val active: Color, val onActive: Color, val lean: Painter, val move: Painter)
+
+/** The dots of the selected person; the one being dragged ([active]) swells and turns coral, by [grown] (0..1). */
+private fun DrawScope.drawHandles(viewModel: PoseEditorViewModel, viewport: EditorViewport, paint: HandlePaint, active: DragTarget?, grown: Float) {
+    val person = viewModel.figures.getOrNull(viewModel.selected) ?: return
+    val unit = person.estimatedUnit(viewModel.aspect) * viewport.frame.height
+    val main = (unit * 0.09f).coerceIn(5.dp.toPx(), 8.dp.toPx())
+    val edge = 2.dp.toPx()
+    val handles = SkeletonEditing.handles(person, viewModel.aspect).sortedBy { if (it.target == active) 2 else if (it.target.isMain) 1 else 0 }
+    for (handle in handles) {
+        val center = viewport.toPx(handle.position)
+        val swell = if (handle.target == active) grown else 0f
+        val icon = when (handle.target) {
+            DragTarget.Lean -> paint.lean
+            DragTarget.Move -> paint.move
+            else -> null
+        }
+        val rest = main * if (icon != null) 1.4f else if (handle.target.isMain) 1f else 0.7f
+        val radius = rest + (14.dp.toPx() - rest).coerceAtLeast(0f) * swell
+        if (swell > 0f) drawCircle(paint.active.copy(alpha = 0.24f * swell.coerceAtMost(1f)), radius * 2f, center)
+        val hot = swell > 0.5f
+        drawCircle(if (hot) paint.onActive else paint.edge, radius + edge, center)
+        drawCircle(if (hot) paint.active else paint.dot, radius, center)
+        if (icon != null) {
+            val side = radius * 1.5f
+            translate(center.x - side / 2f, center.y - side / 2f) {
+                with(icon) { draw(Size(side, side), colorFilter = ColorFilter.tint(if (hot) paint.onActive else paint.edge)) }
+            }
+        }
+    }
+}

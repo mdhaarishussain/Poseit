@@ -1,15 +1,11 @@
 package com.poseit.app.ui.editor
 
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -23,21 +19,17 @@ import com.poseit.app.pose.PoseTemplate
 import com.poseit.app.pose.ShotType
 import com.poseit.app.pose.Skeleton
 import com.poseit.app.pose.Vec2
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
-import java.io.File
 import java.util.UUID
-import kotlin.math.max
 
 /** One-off events for the editor screen. */
 sealed interface EditorEvent {
@@ -71,7 +63,7 @@ class PoseEditorViewModel(
     var loading by mutableStateOf(true)
         private set
 
-    /** The pose we started from (null = neutral mannequin). */
+    /** The pose we started from (null = someone standing). */
     var base by mutableStateOf<PoseTemplate?>(null)
         private set
 
@@ -82,14 +74,6 @@ class PoseEditorViewModel(
         private set
 
     var selected by mutableIntStateOf(0)
-        private set
-
-    var showGrid by mutableStateOf(true)
-
-    /** Show the base pose's reference photo behind the figures (photo poses only). */
-    var showReference by mutableStateOf(true)
-
-    var referenceBitmap by mutableStateOf<ImageBitmap?>(null)
         private set
 
     /** What the current drag manipulates (for highlighting), null when idle. */
@@ -151,6 +135,9 @@ class PoseEditorViewModel(
     /** Whether the base is one of the user's own poses ("Save changes" possible). */
     val canOverwriteBase: Boolean get() = base?.let { it.source != PoseSource.BUILT_IN } == true
 
+    /** Whether there is anything for [reset] to take back. */
+    val canReset: Boolean get() = !loading && figures != initialFigures
+
     val canAddPerson: Boolean get() = figures.size < MAX_PEOPLE
     val canRemovePerson: Boolean get() = figures.size > 1
 
@@ -165,7 +152,7 @@ class PoseEditorViewModel(
                 ?: withTimeoutOrNull(LOAD_TIMEOUT_MS) { poseRepository.poseFlow(id).filterNotNull().first() }
         }
         if (basePoseId != null && template == null) {
-            _events.send(EditorEvent.Message("Couldn't find that pose, so the editor starts from a neutral mannequin"))
+            _events.send(EditorEvent.Message("Couldn't find that pose, so this is a new one"))
         }
         val frameAspect = template?.frameAspect?.takeIf { it.isFinite() && it > 0.2f && it < 5f } ?: DEFAULT_ASPECT
         val start = template?.figures?.filter { it.points.isNotEmpty() }?.take(MAX_PEOPLE)?.takeIf { it.isNotEmpty() }
@@ -183,7 +170,6 @@ class PoseEditorViewModel(
             else -> template.name
         }
         loading = false
-        template?.referenceImage?.let { path -> referenceBitmap = loadReference(path) }
     }
 
     /** The unsaved figures stored before the process was killed, or null. */
@@ -217,28 +203,6 @@ class PoseEditorViewModel(
         var n = poseRepository.customPoses.value.size + 1
         while ("my pose $n" in names) n++
         return "My pose $n"
-    }
-
-    private suspend fun loadReference(path: String): ImageBitmap? = withContext(Dispatchers.IO) {
-        try {
-            val file = File(path)
-            if (!file.exists()) return@withContext null
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(path, bounds)
-            var sample = 1
-            while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= REFERENCE_MAX_SIDE) sample *= 2
-            val options = BitmapFactory.Options().apply {
-                inSampleSize = sample
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-            }
-            BitmapFactory.decodeFile(path, options)?.asImageBitmap()
-        } catch (e: Exception) {
-            Log.w(TAG, "Could not load reference image", e)
-            null
-        } catch (e: OutOfMemoryError) {
-            Log.w(TAG, "Reference image too large", e)
-            null
-        }
     }
 
     // ---- gestures --------------------------------------------------------------------------------------------
@@ -431,7 +395,6 @@ class PoseEditorViewModel(
         private const val MAX_HISTORY = 100
         private const val DEFAULT_ASPECT = 3f / 4f
         private const val LOAD_TIMEOUT_MS = 2_000L
-        private const val REFERENCE_MAX_SIDE = 1024
         private const val TAG = "PoseEditor"
         private const val KEY_FIGURES = "editor.figures"
         private const val KEY_SELECTED = "editor.selected"

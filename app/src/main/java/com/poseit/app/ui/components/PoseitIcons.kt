@@ -22,6 +22,7 @@ object PoseitIcons {
     val BackHand = R.drawable.sym_back_hand
     val Bookmark = R.drawable.sym_bookmark
     val BookmarkFill = R.drawable.sym_bookmark_fill
+    val BrokenImage = R.drawable.sym_broken_image
     val BurstMode = R.drawable.sym_burst_mode
     val Cameraswitch = R.drawable.sym_cameraswitch
     val CenterFocusStrong = R.drawable.sym_center_focus_strong
@@ -82,6 +83,7 @@ object PoseitIcons {
     val Person = R.drawable.sym_person
     val PersonAdd = R.drawable.sym_person_add
     val PersonFill = R.drawable.sym_person_fill
+    val PersonRemove = R.drawable.sym_person_remove
     val PhotoCamera = R.drawable.sym_photo_camera
     val PhotoCameraBack = R.drawable.sym_photo_camera_back
     val PhotoCameraFill = R.drawable.sym_photo_camera_fill
