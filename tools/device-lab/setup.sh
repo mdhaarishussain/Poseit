@@ -1,20 +1,21 @@
 #!/bin/bash
-# Prepares a GitHub Linux runner: KVM, an emulator shaped like a Samsung Galaxy M32 5G (720x1600, 320 dpi, Android 13).
-# setup.sh <api level> [width height dpi]
+# setup.sh <api level> [width height dpi] [image]: prepares a GitHub Linux runner with an emulator shaped like a
+# Samsung Galaxy M32 5G (720 x 1600, 320 dpi).
 set -e
-API=${1:-33}; W=${2:-720}; H=${3:-1600}; DPI=${4:-320}
+API=${1:-33}; W=${2:-720}; H=${3:-1600}; DPI=${4:-320}; KIND=${5:-google_apis}
+. "$(dirname "$0")/env.sh"
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
 sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; sleep 1
-sudo chmod 666 /dev/kvm || true
-(sudo apt-get update -qq && sudo apt-get install -y -qq libpulse0 libxkbcommon0 ffmpeg) > /dev/null 2>&1 || true
-pip install -q numpy pillow uiautomator2 2>&1 | tail -1
-export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
-IMG="system-images;android-$API;google_apis;x86_64"
-yes 2>/dev/null | sdkmanager --licenses > /dev/null 2>&1 || true
-sdkmanager --install emulator platform-tools "$IMG" > /tmp/sdk.log 2>&1 || (tail -5 /tmp/sdk.log; exit 1)
-echo no | avdmanager create avd --force -n lab -k "$IMG" > /dev/null 2>&1
-CFG=$(find ~/.android ~/.config -name config.ini -path '*lab.avd*' 2>/dev/null | head -1)
-sed -i -E '/^(hw.lcd|hw.ramSize|hw.keyboard|disk.dataPartition|hw.camera|vm.heapSize)/d' "$CFG"
+sudo chmod 666 /dev/kvm
+which ffmpeg > /dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg) > /dev/null 2>&1
+pip install -q --break-system-packages pillow "uiautomator2>=3.2,<4"
+IMG="system-images;android-$API;$KIND;x86_64"
+yes 2>/dev/null | timeout 60 sdkmanager --licenses > /dev/null 2>&1 || true
+timeout 400 sdkmanager --install emulator platform-tools "$IMG" > /tmp/sdk.log 2>&1 || { tail -5 /tmp/sdk.log; exit 1; }
+mkdir -p "$ANDROID_AVD_HOME"
+echo no | avdmanager create avd --force -n lab -k "$IMG" > /tmp/avd.log 2>&1 || { cat /tmp/avd.log; exit 1; }
+CFG=$ANDROID_AVD_HOME/lab.avd/config.ini
+sed -i -E '/^(hw.lcd|hw.ramSize|hw.keyboard|hw.mainKeys|disk.dataPartition|hw.camera|vm.heapSize)/d' "$CFG"
 cat >> "$CFG" <<C
 hw.lcd.width=$W
 hw.lcd.height=$H
@@ -22,6 +23,9 @@ hw.lcd.density=$DPI
 hw.ramSize=4096
 vm.heapSize=256
 hw.keyboard=no
+hw.mainKeys=no
+hw.camera.back=emulated
+hw.camera.front=emulated
 disk.dataPartition.size=4G
 C
-echo "emulator $(emulator -version | head -1)"; echo "$CFG"
+echo "phone ready: API $API, ${W}x$H at $DPI dpi, $(emulator -version 2>/dev/null | head -1)"

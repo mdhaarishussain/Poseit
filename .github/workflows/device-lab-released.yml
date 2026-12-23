@@ -1,0 +1,198 @@
+name: Device lab, released version
+
+# Runs version 1.2.0 on the emulator: the released APK (ARM code, translated), the same source built for the
+# emulator, and that source with one more keep rule. Only when the commit message says [released].
+on:
+  push:
+    branches: ["claude/lab"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lab-released-${{ contains(github.event.head_commit.message, '[released]') && 'phones' || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    if: contains(github.event.head_commit.message, '[probe]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - run: |
+          B=https://dl.google.com/dl/android/maven2/com/google/mediapipe/tasks-vision
+          curl -sf $B/maven-metadata.xml | grep "<version>" | tail -20
+          for v in 0.10.14 0.10.20 0.10.21 0.10.26 0.10.26.1 0.10.29 0.10.32; do
+            curl -sf -o /tmp/a.aar $B/$v/tasks-vision-$v.aar && echo "$v: $(unzip -l /tmp/a.aar | grep -o 'jni/.*so' | tr '\n' ' ')" || echo "$v: none"
+          done
+          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
+          yes 2>/dev/null | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager --list 2>/dev/null | grep -oE "system-images;android-(29|3[0-9])[^ ]*;(google_apis|google_apis_playstore);x86_64" | sort -u
+          for i in "33;google_apis_playstore" "31;google_apis" "34;google_apis" "35;google_apis"; do
+            sdkmanager --install "system-images;android-$i;x86_64" > /dev/null 2>&1
+            echo "== $i"; grep -rhE "abilist|nativebridge|camera" $ANDROID_HOME/system-images/android-${i%;*}/${i#*;}/x86_64/build.prop | sort -u | head -12
+            rm -rf $ANDROID_HOME/system-images/android-${i%;*}
+          done
+
+  build:
+    if: contains(github.event.head_commit.message, '[released]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v1.2.0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/cache@v4
+        id: apks
+        with:
+          path: /tmp/apk
+          key: released-1.2.0-arm-kept
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.apks.outputs.cache-hit != 'true'
+      - uses: actions/cache@v4
+        if: steps.apks.outputs.cache-hit != 'true'
+        with:
+          path: app/src/main/assets/models
+          key: mediapipe-models-v1
+      - name: The same source with the keep rule
+        if: steps.apks.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /tmp/apk
+          echo '-keep class com.google.common.flogger.** { *; }' >> app/proguard-rules.pro
+          git diff
+          ./gradlew :app:assembleRelease --console=plain -q
+          cp app/build/outputs/apk/release/app-release.apk /tmp/apk/kept.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: released-apks
+          path: /tmp/apk
+          retention-days: 3
+
+  phone:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - { name: arm, api: 34, scenario: released }  # the images of API 30, 31, 34 and 35 translate ARM code, 33 doesn't
+          - { name: kept, api: 34, scenario: released }
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: released-apks
+          path: /tmp/apk
+      - run: bash tools/device-lab/setup.sh ${{ matrix.api }}
+      - name: Walk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SLOW: ${{ matrix.slow }}
+          LAB_LABEL: 1.2.0 ${{ matrix.name }}
+        run: |
+          N=${{ matrix.name }}; APK=/tmp/apk/${N%-slow}.apk
+          [ $N = arm ] && gh release download v1.2.0 --repo ${{ github.repository }} -p '*.apk' -O $APK
+          bash tools/device-lab/run.sh ${{ matrix.scenario }} $APK
+      - name: Keep the results
+        if: always()
+        run: bash tools/device-lab/publish.sh "released-${{ matrix.name }}"
+
+  shutter:
+    if: contains(github.event.head_commit.message, '[shutter]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        api: [31, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/device-lab/setup.sh ${{ matrix.api }}
+      - name: Photos on another Android
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.2.0 --repo ${{ github.repository }} -p '*.apk' -O /tmp/arm.apk
+          bash tools/device-lab/run.sh shutter /tmp/arm.apk || true
+          grep -iE "EmulatedCamera|Camera3-|ranchu" lab-out/logcat.txt | cut -c1-200 | tail -12
+      - if: always()
+        run: bash tools/device-lab/publish.sh "released-shutter-${{ matrix.api }}"
+
+  # Version 1.2.0 (with the keep rule, so that body tracking runs) against the new app, one after the other on the same
+  # machine and the same phone, at full speed and slowed down to a Galaxy M32 5G.
+  compare:
+    if: contains(github.event.head_commit.message, '[compare]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/lab-trial
+          path: new
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/cache@v4
+        with:
+          path: /tmp/apk
+          key: released-1.2.0-x86-kept-0.10.29
+      - uses: gradle/actions/setup-gradle@v4
+      - name: The new app for x86_64
+        working-directory: new
+        run: |
+          sed -i -E 's/^mediapipe = .*/mediapipe = "0.10.29"/' gradle/libs.versions.toml
+          ./gradlew :app:assembleRelease -Pposeit.abis=x86_64 --console=plain -q
+          mkdir -p /tmp/new; cp app/build/outputs/apk/release/*.apk /tmp/new/new.apk; rm -rf app/build
+      - run: bash tools/device-lab/setup.sh 34
+      - name: Both, slowed down
+        env:
+          SLOW: 1
+          STAY: 60
+        run: |
+          LAB_LABEL="1.2.0 slow" OUT=$PWD/lab-out/old bash tools/device-lab/run.sh released /tmp/apk/base.apk || true
+          LAB_LABEL="new slow" OUT=$PWD/lab-out/new bash tools/device-lab/run.sh long /tmp/new/new.apk || true
+      - if: always()
+        run: bash tools/device-lab/publish.sh "compare"
+
+  # Does live body tracking answer with the MediaPipe version the app has, and with the next one, in ARM code?
+  versions:
+    if: contains(github.event.head_commit.message, '[versions]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/lab-trial
+          path: new
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Two APKs with ARM code
+        working-directory: new
+        run: |
+          mkdir -p /tmp/v
+          ./gradlew :app:assembleRelease --console=plain -q; cp app/build/outputs/apk/release/*.apk /tmp/v/0.10.26.1.apk
+          sed -i -E 's/^mediapipe = .*/mediapipe = "0.10.29"/' gradle/libs.versions.toml
+          ./gradlew :app:assembleRelease --console=plain -q; cp app/build/outputs/apk/release/*.apk /tmp/v/0.10.29.apk
+          rm -rf app/build
+      - run: bash tools/device-lab/setup.sh 34
+      - name: Both
+        run: |
+          for v in 0.10.26.1 0.10.29; do
+            LAB_LABEL="ARM, MediaPipe $v" OUT=$PWD/lab-out/$v bash tools/device-lab/run.sh shipped /tmp/v/$v.apk || true
+          done
+      - if: always()
+        run: bash tools/device-lab/publish.sh "versions"
