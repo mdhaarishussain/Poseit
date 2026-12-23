@@ -3,15 +3,14 @@
 # cameras see. CORES=2 gives it two processor cores. Gives up after four minutes, or at once if the emulator ends.
 . "$(dirname "$0")/env.sh"
 OUT=${OUT:-$PWD/lab-out}; mkdir -p "$OUT" /tmp/scenes
-# The scenes are upright. A phone's sensor lies on its side, so each is turned the way that sensor expects.
-turned() { # turned <file> <transpose value for ffmpeg>
-  local to; to=/tmp/scenes/$2-$(basename "$1")
-  case "$1" in
-    *.mp4) ffmpeg -y -loglevel error -i "$1" -vf "transpose=$2" -an -c:v libx264 -preset veryfast -crf 18 -g 15 -pix_fmt yuv420p "$to"; echo "videofile:$to" ;;
-    *) ffmpeg -y -loglevel error -i "$1" -vf "transpose=$2" "$to"; echo "imagefile:$to" ;;
-  esac
+# The emulator turns the picture with the sensor by itself, so scenes are upright. TURN=1 or 2 turns them anyway.
+scene() { # scene <file, or a name the emulator knows such as "virtualscene"> <turn>
+  local f=$1; [ -f "$f" ] || { echo "$f"; return; }
+  if [ -n "$2" ]; then f=/tmp/scenes/$2-$(basename "$1"); ffmpeg -y -loglevel error -i "$1" -vf "transpose=$2" -crf 18 "$f"; fi
+  case "$f" in *.mp4) echo "videofile:$f" ;; *) echo "imagefile:$f" ;; esac
 }
-BACK=$(turned "$1" "${BACK_TURN:-2}"); FRONT=$(turned "${2:-$1}" "${FRONT_TURN:-1}")
+BACK=$(scene "$1" "$BACK_TURN"); FRONT=$(scene "${2:-$1}" "$FRONT_TURN")
+echo "cameras: $BACK, $FRONT"
 nohup emulator -avd lab -no-window -no-audio -no-boot-anim -no-snapshot -gpu "${GPU:-swiftshader_indirect}" \
   -camera-back "$BACK" -camera-front "$FRONT" -cores "${CORES:-4}" > "$OUT/emulator.log" 2>&1 &
 EMU=$!

@@ -1,15 +1,15 @@
 #!/bin/bash
-# setup.sh <api level> [width height dpi]: prepares a GitHub Linux runner with an emulator shaped like a
+# setup.sh <api level> [width height dpi] [image]: prepares a GitHub Linux runner with an emulator shaped like a
 # Samsung Galaxy M32 5G (720 x 1600, 320 dpi).
 set -e
-API=${1:-33}; W=${2:-720}; H=${3:-1600}; DPI=${4:-320}
+API=${1:-33}; W=${2:-720}; H=${3:-1600}; DPI=${4:-320}; KIND=${5:-google_apis}
 . "$(dirname "$0")/env.sh"
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
 sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; sleep 1
 sudo chmod 666 /dev/kvm
 which ffmpeg > /dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg) > /dev/null 2>&1
 pip install -q --break-system-packages pillow "uiautomator2>=3.2,<4"
-IMG="system-images;android-$API;google_apis;x86_64"
+IMG="system-images;android-$API;$KIND;x86_64"
 yes 2>/dev/null | timeout 60 sdkmanager --licenses > /dev/null 2>&1 || true
 timeout 400 sdkmanager --install emulator platform-tools "$IMG" > /tmp/sdk.log 2>&1 || { tail -5 /tmp/sdk.log; exit 1; }
 mkdir -p "$ANDROID_AVD_HOME"

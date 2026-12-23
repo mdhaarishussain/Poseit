@@ -530,6 +530,17 @@ def released(w):
     w.step("Settings", back_to("Settings"), "Settings", pause(1.5))
 
 
+def shutter(w):
+    """Only the released app's camera and one photo."""
+    w.step("First launch", fresh, see="Skip", wait=30)
+    w.step("Home", "Skip", pause(1.5), "Get started", PERMISSION, see="Search poses", wait=15)
+    w.step("Camera", "Pose camera", see=SHUTTER, wait=20)
+    w.step("The camera shows a picture", pause(3), live_camera)
+    w.step("Shutter", note_count, SHUTTER, pause(6), photo_count(+1), limit=60)
+    w.step("The photo", pull_photo)
+    w.step("Front camera", "Switch camera", pause(4), live_camera)
+
+
 def tracking_state(p):
     p.find("Pose match|Nobody detected|Pose detection unavailable|Pose matching unavailable", 12)
     hit = p.match("Pose detection unavailable|Pose matching unavailable|Pose detection couldn't start")
@@ -539,7 +550,7 @@ def tracking_state(p):
     return hit.words[0] if hit else "nothing said: " + p.text()[:120]
 
 
-SCENARIOS = dict(main=main, denied=denied, long=long, small=small, released=released)
+SCENARIOS = dict(main=main, denied=denied, long=long, small=small, released=released, shutter=shutter)
 
 if __name__ == "__main__":
     signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(TimeoutError()))
