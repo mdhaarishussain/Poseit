@@ -10,8 +10,8 @@ import time
 
 from phone import PACKAGE, plain
 from stored import Stored
-from walk import (OUT, PERMISSION, SHUTTER, back_to, confirm_delete, create_from_photo, first_photo, follows, fresh, hide_keyboard, in_front, launch,
-                  leave_to_tabs, live_camera, note_count, pause, photo_count, poses_home, pull_photo, scroll, tap_scroll, top_of_list, tracking_state, type_)
+from walk import (OUT, PERMISSION, SHUTTER, confirm_delete, create_from_photo, follows, fresh, hide_keyboard, in_front, launch, leave_to_tabs,
+                  live_camera, note_count, pause, photo_count, poses_home, scroll, tap_scroll, tracking_state)
 
 FAVORITES = {"stand_hand_on_hip": "Hand on hip", "fun_star_jump": "Star jump"}
 DRAWN, COPY, TRACED = "Hello there", "My hip", "From my photo"
@@ -34,8 +34,9 @@ def old_search(name):
         p.tap_if("Clear search", .5) or p.tap("Search poses")
         if "mInputShown=true" not in p.shell("dumpsys input_method"):
             p.tap("Search poses")
-        p.type(name.lower())
+        p.d(className="android.widget.EditText").set_text(name.lower())  # typed letters can swap places on a busy emulator
         hide_keyboard(p)
+        p.see(name)
     return do
 
 
