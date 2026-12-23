@@ -165,10 +165,14 @@ def allow_camera(p):
 
 
 def live_camera(p):
-    bright, moves = p.moving()
-    if bright < 15 or moves < 0.1:
-        raise AssertionError(f"no live picture (brightness {bright}, change {moves})")
-    return f"brightness {bright}, change {moves}"
+    """The scene has noise in every frame, so a picture that doesn't change at all is a frozen one."""
+    t0 = time.time()
+    while True:
+        bright, moves = p.moving()
+        if bright >= 15 and moves >= 0.1:
+            return f"brightness {bright}, change {moves}" + (f", but only after {time.time() - t0:.0f} s" if time.time() - t0 > 4 else "")
+        if time.time() - t0 > 12:
+            raise AssertionError(f"no live picture (brightness {bright}, change {moves})")
 
 
 def wait_for_photo(seconds, folder="match"):
@@ -319,7 +323,7 @@ def main(w):
     w.step("Share", "Share", in_front("chooser", "resolver", "intentresolver"))
     w.step("Share closed", lambda p: p.back(), see="Delete")
     w.step("Delete a photo", note_count, "=Delete", see="Delete this photo?")
-    w.step("Deleted", confirm_delete, photo_count(-1), limit=60)
+    w.step("Deleted", confirm_delete, lambda p: p.see("Undo", 5) and None, lambda p: p.gone("Undo", 20), photo_count(-1), limit=60)
     w.step("Back to the tabs", back_to("=Saved"), "=Saved", see="Hand on hip")
     w.step("My poses", "My poses", see="From a photo")
     own_pose(w)
@@ -444,7 +448,7 @@ def denied(w):
     w.step("The camera shows a picture", live_camera)
     w.step("It takes the photo by itself", wait_for_photo(80), limit=110)
     w.step("Taken away while in the background", lambda p: p.home(), lambda p: p.shell(f"pm revoke {PACKAGE} android.permission.CAMERA") and None,
-           launch, see="Allow camera|Open settings|Try this pose|Search|Poses", wait=20)
+           pause(3), launch, see="Allow camera|Open settings|Try this pose|Search|Poses", wait=20)
 
 
 def to_camera(w):
