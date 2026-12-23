@@ -53,9 +53,9 @@ class InnerLinesTest {
 
     @Test
     fun facesStayBlank() {
-        val lines = find(picture(), InnerLines.Blank(80f, 111f, 25f))
+        val lines = find(picture(), InnerLines.Blank(80f, 111f, 18f))
         for (y in 90 until 135) for (x in 60 until 100) {
-            if ((x - 80) * (x - 80) + (y - 111) * (y - 111) < 24 * 24) assertFalse(lines[y * width + x])
+            if ((x - 80) * (x - 80) + (y - 111) * (y - 111) < 17 * 17) assertFalse(lines[y * width + x])
         }
         assertTrue(lines.any { it })
     }

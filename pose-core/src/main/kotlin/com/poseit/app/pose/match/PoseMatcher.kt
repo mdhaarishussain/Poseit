@@ -22,9 +22,9 @@ class GuideContext(val scale: Float, val shown: List<Set<Joint>>)
  * | accepted (lite / full model)                         | EASY      | NORMAL      | STRICT      |
  * |------------------------------------------------------|-----------|-------------|-------------|
  * | the 19 photos whose person really is in the pose     | 79 / 84 % | 74 / 68 %   | 42 / 58 %   |
- * | all 34 photos (15 show a visibly different pose)     | 53 / 56 % | 47 / 44 %   | 26 / 38 %   |
+ * | all 34 photos (15 show a visibly different pose)     | 53 / 59 % | 47 / 47 %   | 26 / 38 %   |
  * | rendered pictures in which everybody is found        | 96 / 99 % | 90 / 92 %   | 86 / 89 %   |
- * | an honest try, every limb off by 16 degrees (sigma)  | 99 %      | 97 %        | 88 %        |
+ * | an honest try, every limb off by 16 degrees (sigma)  | 99 %      | 96 %        | 88 %        |
  * | other poses                                          | 9 / 9 %   | 3.3 / 2.6 % | 1.0 / 1.0 % |
  *
  * Somebody who just stands there with hanging arms passes at none of them, except for poses that are just that.

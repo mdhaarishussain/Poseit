@@ -79,8 +79,9 @@ class GuideImages(context: Context) {
         cutout.getPixels(pixels, 0, w, 0, 0, w, h)
         val mask = BooleanArray(pixels.size) { pixels[it] ushr 24 > SOLID_ALPHA }
         // The picture has the pose's own frame, so its joints say where the faces are.
-        val faces = pose.figures.mapNotNull { f ->
-            f[Joint.NOSE]?.let { InnerLines.Blank(it.x * w, it.y * h, FACE_RADIUS * f.estimatedUnit(pose.frameAspect) * h) }
+        val faces = pose.figures.flatMap { f ->
+            val radius = FACE_RADIUS * f.estimatedUnit(pose.frameAspect) * h
+            listOfNotNull(f[Joint.NOSE], f[Joint.LEFT_EYE], f[Joint.RIGHT_EYE]).map { InnerLines.Blank(it.x * w, it.y * h, radius) }
         }
         val line = GuideRenderer.render(mask, w, h, GuideRenderer.CAMERA, InnerLines.find(pixels, mask, w, h, faces)) ?: return null
         return Bitmap.createBitmap(line, w, h, Bitmap.Config.ARGB_8888)
@@ -132,7 +133,7 @@ class GuideImages(context: Context) {
         const val MAX_OWN_PX = 1280
         const val SOLID_ALPHA = 127
 
-        /** In torso lengths, from the nose: eyes, mouth and most of the hairline. */
+        /** In torso lengths, around the nose and the eyes: eyebrows and mouth too. */
         const val FACE_RADIUS = 0.17f
     }
 }

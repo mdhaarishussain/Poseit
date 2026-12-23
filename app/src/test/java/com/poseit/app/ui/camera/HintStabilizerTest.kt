@@ -1,5 +1,6 @@
 package com.poseit.app.ui.camera
 
+import com.poseit.app.pose.BodyPart
 import com.poseit.app.pose.match.CoachHint
 import com.poseit.app.pose.match.HintKind
 import org.junit.Assert.assertEquals
@@ -96,6 +97,19 @@ class HintStabilizerTest {
         assertEquals(bendElbow, s.feed(listOf(bendElbow), 5050, 6000))
         // Something much more important doesn't wait.
         assertEquals(stepBack, s.feed(listOf(stepBack, bendElbow), 7600, 8100))
+    }
+
+    @Test
+    fun `the words for one limb do not flip`() {
+        val s = HintStabilizer()
+        val hand = CoachHint("Raise your left hand", HintKind.POSE, 0.6f, BodyPart.LEFT_ARM)
+        val elbow = CoachHint("Bend your left elbow more", HintKind.POSE, 0.6f, BodyPart.LEFT_ARM)
+        assertEquals(hand, s.feed(listOf(hand), 0, 500))
+        assertEquals(hand, s.feed(listOf(elbow), 550, 4000))
+        assertEquals(elbow, s.feed(listOf(elbow), 4050, 5500))
+        // Another limb doesn't have to wait that long.
+        val foot = CoachHint("Move your left foot out", HintKind.POSE, 0.6f, BodyPart.LEFT_LEG)
+        assertEquals(foot, s.feed(listOf(foot), 5550, 6800))
     }
 
     @Test
