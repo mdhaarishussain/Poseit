@@ -81,7 +81,7 @@ private fun DrawScope.draw(shape: Shape, grow: Float, color: Color) {
             val length = along.getDistance()
             if (length < 0.5f) return
             val side = Offset(-along.y / length, along.x / length)
-            drawPath(polygon(shape.a + side * ra, shape.b + side * rb, shape.b - side * rb, shape.a - side * ra), color)
+            drawPath(polygon(listOf(shape.a + side * ra, shape.b + side * rb, shape.b - side * rb, shape.a - side * ra)), color)
         }
         is Shape.Oval -> rotate(shape.degrees, shape.center) {
             val radii = Size(shape.radii.width + grow, shape.radii.height + grow)
@@ -94,7 +94,7 @@ private fun DrawScope.draw(shape: Shape, grow: Float, color: Color) {
     }
 }
 
-private fun polygon(vararg points: Offset) = Path().apply {
+private fun polygon(points: List<Offset>) = Path().apply {
     points.forEachIndexed { i, p -> if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }
     close()
 }
@@ -151,7 +151,7 @@ private fun personShapes(skeleton: Skeleton, aspect: Float, frame: Rect, look: P
         )
     }
     val outline = (shirtSide(1f) + shirtSide(-1f).reversed()).map(::px)
-    shapes += Shape.Cloth(polygon(*outline.toTypedArray()), size(0.07f), look.shirt)
+    shapes += Shape.Cloth(polygon(outline), size(0.07f), look.shirt)
 
     val ears = joints[Joint.LEFT_EAR]?.let { l -> joints[Joint.RIGHT_EAR]?.let { r -> Vec2.mid(l, r) } }
     val nose = joints[Joint.NOSE]

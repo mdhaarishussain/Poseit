@@ -312,9 +312,10 @@ object SkeletonEditing {
             if (gap > bestGap) {
                 bestGap = gap
                 // Beside the others rather than half in front of them; in the middle between two.
-                bestX = when (i) {
-                    0 -> edges[0] + gap * 0.35f
-                    edges.size - 2 -> edges[i + 1] - gap * 0.35f
+                bestX = when {
+                    centres.isEmpty() -> 0.5f
+                    i == 0 -> edges[0] + gap * 0.35f
+                    i == edges.size - 2 -> edges[i + 1] - gap * 0.35f
                     else -> (edges[i] + edges[i + 1]) / 2f
                 }
             }
