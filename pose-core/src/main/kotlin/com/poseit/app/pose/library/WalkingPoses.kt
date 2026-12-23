@@ -13,7 +13,7 @@ import com.poseit.app.pose.dsl.pose
  */
 object WalkingPoses {
     val all: List<PoseTemplate> = listOf(
-        pose("walk_toward_camera", "Walk towards the camera", PoseCategory.WALKING) {
+        pose("walk_toward_camera", "Walk to the camera", PoseCategory.WALKING) {
             description = "Walking straight at the camera with a confident stride is the easiest way to look " +
                 "natural: the movement takes care of the pose."
             tips(
