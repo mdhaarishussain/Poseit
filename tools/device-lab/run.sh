@@ -6,6 +6,7 @@
 #   denied    camera permission refused twice, then allowed in the phone's settings
 #   long      three minutes in the camera on a slowed-down phone: memory, processor, frame times
 #   small     720 x 1280, text at 130 %, dark
+#   shipped   the APK as people get it (ARM code, translated): starts, camera, body tracking created, a photo
 #   released  version 1.2.0 through its own screens, for comparison
 #
 # SLOW=1 makes the phone's processor about as slow as a Galaxy M32 5G (slow.sh). BACK_SCENE and FRONT_SCENE choose

@@ -76,11 +76,22 @@ jobs:
         with:
           path: app/src/main/assets/models
           key: mediapipe-models-v1
-      - run: ./gradlew :app:assembleDebug :app:assembleRelease -Pposeit.abis=x86_64 --console=plain -q
+      - name: The APK as it is released
+        if: contains(steps.phones.outputs.phones, 'shipped.apk')
+        run: |
+          ./gradlew :app:assembleRelease --console=plain -q
+          mkdir -p /tmp/apk; cp app/build/outputs/apk/release/*.apk /tmp/apk/shipped.apk
+      # MediaPipe 0.10.26.1 has no x86_64 code; 0.10.29 is the next version that does.
+      - name: The same with x86_64 code for the emulator
+        if: contains(steps.phones.outputs.phones, 'x86.apk')
+        run: |
+          sed -i -E 's/^mediapipe = "0\.10\.2[0-8][^"]*"/mediapipe = "0.10.29"/' gradle/libs.versions.toml
+          ./gradlew :app:assembleRelease -Pposeit.abis=x86_64 --console=plain -q
+          mkdir -p /tmp/apk; cp app/build/outputs/apk/release/*.apk /tmp/apk/x86.apk
       - uses: actions/upload-artifact@v4
         with:
           name: emulator-apks
-          path: app/build/outputs/apk/*/*.apk
+          path: /tmp/apk
           retention-days: 3
 
   phone:
@@ -101,11 +112,11 @@ jobs:
           name: emulator-apks
           path: /tmp/apk
       - run: bash tools/device-lab/setup.sh ${{ matrix.api }} ${{ matrix.screen }}
-      - name: Walk through the app (the minified release build)
+      - name: Walk through the app
         env:
           SLOW: ${{ matrix.slow }}
           LAB_LABEL: ${{ matrix.name }}
-        run: bash tools/device-lab/run.sh ${{ matrix.scenario }} /tmp/apk/release/*.apk
+        run: bash tools/device-lab/run.sh ${{ matrix.scenario }} /tmp/apk/${{ matrix.apk }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

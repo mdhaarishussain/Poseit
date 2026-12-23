@@ -125,3 +125,43 @@ jobs:
           grep -iE "EmulatedCamera|Camera3-|ranchu" lab-out/logcat.txt | cut -c1-200 | tail -12
       - if: always()
         run: bash tools/device-lab/publish.sh "released-shutter-${{ matrix.api }}"
+
+  # How fast version 1.2.0 (with the keep rule, so that body tracking runs) is on a phone slowed down to a Galaxy M32 5G.
+  baseline:
+    if: contains(github.event.head_commit.message, '[baseline]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: v1.2.0
+          path: old
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/cache@v4
+        id: apk
+        with:
+          path: /tmp/apk
+          key: released-1.2.0-x86-kept-0.10.29
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.apk.outputs.cache-hit != 'true'
+      - name: The same source with the keep rule, for x86_64
+        if: steps.apk.outputs.cache-hit != 'true'
+        working-directory: old
+        run: |
+          echo '-keep class com.google.common.flogger.** { *; }' >> app/proguard-rules.pro
+          sed -i 's/abiFilters += listOf("arm64-v8a", "armeabi-v7a")/abiFilters += listOf("x86_64")/' app/build.gradle.kts
+          sed -i 's/^mediapipe = .*/mediapipe = "0.10.29"/' gradle/libs.versions.toml
+          git diff --stat
+          ./gradlew :app:assembleRelease --console=plain -q
+          mkdir -p /tmp/apk; cp app/build/outputs/apk/release/app-release.apk /tmp/apk/base.apk
+      - run: bash tools/device-lab/setup.sh 34
+      - env:
+          SLOW: 1
+          LAB_LABEL: 1.2.0 baseline
+        run: bash tools/device-lab/run.sh released /tmp/apk/base.apk
+      - if: always()
+        run: bash tools/device-lab/publish.sh "released-baseline"

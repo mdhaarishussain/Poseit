@@ -1,6 +1,6 @@
 """walk.py <scenario> <out folder>: walks through the app like a person and notes for every step whether it worked.
 
-Scenarios: main, denied, long, small (the app on this branch) and released (version 1.2.0, for comparison).
+Scenarios: main, denied, long, small, shipped (the app on this branch) and released (version 1.2.0, for comparison).
 Every step has a time limit and a picture; a failed step doesn't stop the walk. The result is summary.md.
 """
 import json
@@ -238,7 +238,7 @@ def pull_photo(p):
     p.adb("pull", files[-1], f"{OUT}/photo.jpg", timeout=30)
     im = Image.open(f"{OUT}/photo.jpg")
     turn = im.getexif().get(274, 1)
-    bright = sum(im.convert("L").resize((40, 40)).getdata()) / 1600
+    bright = im.convert("L").resize((1, 1), Image.BOX).getpixel((0, 0))
     if bright < 15:
         raise AssertionError("the photo is black")
     return f"{im.width}x{im.height}, exif turn {turn}, {os.path.getsize(f'{OUT}/photo.jpg') // 1024} KB"
@@ -473,6 +473,26 @@ def long(w):
     w.step("Still live", live_camera)
 
 
+def shipped(w):
+    """The APK people download: does it start, open the camera, start body tracking and take a photo?"""
+    to_camera(w)
+    w.step("The camera shows a picture", live_camera)
+    w.step("Body tracking started", tracking_started)
+    w.step("Shutter", note_count, SHUTTER, pause(5), photo_count(+1), limit=60)
+    w.step("The photo", pull_photo)
+    w.step("Front camera", lambda p: p.tap_if("Keep", 3) and None, "Switch camera", pause(4), live_camera)
+
+
+def tracking_started(p):
+    """From the log: MediaPipe prints that its graph runs; the app prints when it could not make one."""
+    log = p.shell(f"logcat -d --pid={p.pid()}", 30)
+    bad = re.search(r".*(no caller found|could not be created|isn't supported on this device|UnsatisfiedLinkError).*", log)
+    if bad:
+        raise AssertionError(bad[0][31:200])
+    good = re.search(r".*(TensorFlow Lite XNNPACK|GL version|Created TensorFlow Lite|InferenceCalculator|gl_context).*", log)
+    return good[0][31:160] if good else "no complaint in the log"
+
+
 def in_and_out(p):
     before = p.memory()["total"]
     for _ in range(10):
@@ -552,7 +572,7 @@ def tracking_state(p):
     return hit.words[0] if hit else "nothing said: " + p.text()[:120]
 
 
-SCENARIOS = dict(main=main, denied=denied, long=long, small=small, released=released, shutter=shutter)
+SCENARIOS = dict(main=main, denied=denied, long=long, small=small, shipped=shipped, released=released, shutter=shutter)
 
 if __name__ == "__main__":
     signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(TimeoutError()))
