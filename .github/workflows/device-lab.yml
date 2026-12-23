@@ -24,8 +24,8 @@ jobs:
         with:
           path: app/src/main/assets/models
           key: mediapipe-models-v1
-      - run: ./gradlew :app:assembleRelease -Pposeit.abis=x86_64 --console=plain -q
-      - run: bash tools/device-lab/setup.sh 33
+      - run: ./gradlew :app:assembleRelease -Pposeit.abis=arm64-v8a --console=plain -q
+      - run: bash tools/device-lab/setup.sh 34
       - run: LIMIT=300 bash tools/device-lab/run.sh create app/build/outputs/apk/release/*.apk
       - if: always()
         run: bash tools/device-lab/publish.sh "phone-${RESULTS#claude/}"
