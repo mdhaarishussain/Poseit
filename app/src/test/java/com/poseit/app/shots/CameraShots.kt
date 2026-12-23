@@ -7,6 +7,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -48,6 +49,7 @@ import com.poseit.app.pose.match.FigureMatch
 import com.poseit.app.pose.match.HintKind
 import com.poseit.app.pose.match.MatchResult
 import com.poseit.app.pose.scene.OverlayTransform
+import com.poseit.app.ui.camera.AudienceMode
 import com.poseit.app.ui.camera.CameraActions
 import com.poseit.app.ui.camera.CameraContent
 import com.poseit.app.ui.camera.CameraFrames
@@ -86,7 +88,7 @@ class CameraShots : Shots() {
     ) { it.copy(ui = it.ui.copy(autoFit = false)) }
 
     @Test fun nobody() = camera("nobody", photo = null, hint = hint("Step into the frame", HintKind.NO_PERSON), score = null) {
-        it.copy(ui = it.ui.copy(audienceMode = com.poseit.app.ui.camera.AudienceMode.SUBJECT))
+        it.copy(ui = it.ui.copy(audienceMode = AudienceMode.SUBJECT))
     }
 
     @Test fun lighting() = camera("lighting", score = 88, lighting = "Too dark. Find more light or turn on the flash")
@@ -263,7 +265,7 @@ class CameraShots : Shots() {
         captureCamera(name)
     }
 
-    private fun sheet(name: String, fontScale: Float = 1f, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    private fun sheet(name: String, fontScale: Float = 1f, content: @Composable ColumnScope.() -> Unit) {
         show(fontScale) {
             PoseitDarkTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLow) {

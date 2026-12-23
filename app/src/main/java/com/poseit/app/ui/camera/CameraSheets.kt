@@ -111,7 +111,7 @@ internal fun MoreOptions(state: CameraScreenState, actions: CameraActions) {
             "Raise a hand to start",
             if (ui.templateRaisesHand) "Paused, because this pose has a raised hand" else "Hold a hand above your head to start the timer",
             ui.handRaiseEnabled,
-            actions.setHandRaise,
+            onChange = actions.setHandRaise,
         )
 
         SheetSection("Help with the pose")
@@ -167,11 +167,11 @@ private fun SwitchRow(
     title: String,
     detail: String,
     checked: Boolean,
-    onChange: (Boolean) -> Unit,
     enabled: Boolean = true,
+    onChange: (Boolean) -> Unit,
 ) = ListItem(
     headlineContent = { Text(title) },
-    modifier = Modifier.toggleable(checked, enabled, Role.Switch, onChange),
+    modifier = Modifier.toggleable(checked, enabled, Role.Switch, onValueChange = onChange),
     supportingContent = { Text(detail) },
     leadingContent = { Sym(icon, null) },
     trailingContent = { Switch(checked, null, enabled = enabled) },

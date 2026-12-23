@@ -227,7 +227,8 @@ private fun Viewfinder(
     val showLarge = enlarged && ui.pose != null
     BackHandler(showLarge) { enlarged = false }
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
-        val layout = cameraLayout(maxWidth, maxHeight, ui.aspect.ratio, stripHeight())
+        val width = maxWidth
+        val layout = cameraLayout(width, maxHeight, ui.aspect.ratio, stripHeight())
         Column(
             Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(layout.gap),
@@ -265,7 +266,7 @@ private fun Viewfinder(
                     current = ui.pose,
                     mirrored = state.mirrored,
                     currentMirrored = state.sampleMirrored,
-                    width = maxWidth,
+                    width = width,
                     onSelect = actions.selectPose,
                     onAll = { onSheet(CameraSheet.POSES) },
                     modifier = Modifier.height(stripHeight()),
