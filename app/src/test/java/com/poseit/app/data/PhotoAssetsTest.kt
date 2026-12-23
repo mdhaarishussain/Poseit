@@ -1,6 +1,7 @@
 package com.poseit.app.data
 
 import com.poseit.app.pose.library.BuiltInPoses
+import com.poseit.app.ui.settings.Credits
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -154,10 +155,40 @@ class PhotoAssetsTest {
         assertEquals(raw.keys, credits.keys)
     }
 
+    /** What the credits screen names besides the photos (typeface, icons, libraries, MakeHuman's assets). */
+    @Test
+    fun everyLicenceNamedInTheAppShips() {
+        val indexed = index.licenses.associate { "licenses/${it.file}" to it.name }
+        Credits.licences.forEach { assertEquals("${it.asset} in licenses/index.json", it.name, indexed[it.asset]) }
+        assertEquals("licences named twice", Credits.licences.size, Credits.licences.distinctBy { it.asset }.size)
+    }
+
+    /**
+     * The picture of a pose is its template's frame: a joint at (x, y) is at (x, y) in the picture and in the cut-out
+     * the camera draws. Another aspect ratio would put the guide beside the person.
+     */
+    @Test
+    fun everyBuiltInPoseHasItsPictureAndCutOut() {
+        val pictures = File(assets, "pose_samples")
+        BuiltInPoses.all.forEach { pose ->
+            listOf("${pose.id}.webp", "cut/${pose.id}.webp").forEach { name ->
+                val file = File(pictures, name)
+                assertTrue("$name is missing", file.isFile)
+                val (w, h) = webpSize(file.readBytes())
+                assertEquals("$name: width / height", pose.frameAspect, w.toFloat() / h, 0.005f)
+            }
+        }
+        val ids = BuiltInPoses.all.mapTo(HashSet()) { it.id }
+        val strays = listOf(pictures, File(pictures, "cut"))
+            .flatMap { it.listFiles().orEmpty().toList() }
+            .filter { it.isFile && it.nameWithoutExtension !in ids }
+        assertTrue("pictures without a pose: $strays", strays.isEmpty())
+    }
+
     /** The licence texts are shown in the app: their headers speak to the reader, not to the people who prepared them. */
     @Test
     fun licenceTextsShownInTheAppHaveNoMaintainerNotes() {
-        credits.values.map { it.licenceText }.toSet().forEach { path ->
+        (credits.values.map { it.licenceText } + Credits.licences.map { it.asset }).toSet().forEach { path ->
             val head = File(assets, path).readText().substringBefore("\n\n")
             assertTrue("$path header names a repository path", "app/src" !in head && "docs/" !in head && "credits.json" !in head)
         }
