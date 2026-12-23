@@ -14,9 +14,17 @@ def step(name, f):
 for f in ("walk_toward_camera", "couple_walk_hands"):
     from PIL import Image
     Image.open(f"app/src/main/assets/pose_photos/{f}.webp").convert("RGB").save(f"/tmp/{f}.jpg", quality=92)
-    p.adb("push", f"/tmp/{f}.jpg", f"/sdcard/Pictures/{f}.jpg")
-    p.shell(f"content call --uri content://media --method scan_file --arg /sdcard/Pictures/{f}.jpg")
-    time.sleep(1)
+    path = f"/storage/emulated/0/DCIM/Camera/{f}.jpg"
+    p.shell("mkdir -p /storage/emulated/0/DCIM/Camera")
+    print("push", p.adb("push", f"/tmp/{f}.jpg", path))
+    print("scan", p.shell(f"content call --uri content://media --method scan_file --arg {path}"))
+    print("scan", p.shell(f"am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{path}"))
+print("scan", p.shell("content call --uri content://media --method scan_volume --arg external_primary", 60))
+for _ in range(20):
+    rows = p.shell("content query --uri content://media/external/images/media --projection _id:_data:date_added")
+    print("rows", rows, flush=True)
+    if rows.count("Row:") >= 2: break
+    time.sleep(2)
 p.launch(); time.sleep(3); shot("choose")
 def pick(i):
     time.sleep(3); shot(f"picker{i}")
