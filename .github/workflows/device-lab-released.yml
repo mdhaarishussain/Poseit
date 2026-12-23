@@ -81,8 +81,8 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - { name: arm, api: 30, scenario: released }  # the image of API 30 translates ARM code
-          - { name: kept, api: 30, scenario: released }
+          - { name: arm, api: 34, scenario: released }  # the images of API 30, 31, 34 and 35 translate ARM code, 33 doesn't
+          - { name: kept, api: 34, scenario: released }
 
     steps:
       - uses: actions/checkout@v4
@@ -108,20 +108,20 @@ jobs:
     if: contains(github.event.head_commit.message, '[shutter]')
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        api: [31, 35]
     steps:
       - uses: actions/checkout@v4
-      - run: bash tools/device-lab/setup.sh 30
-      - name: One photo with each kind of scene
+      - run: bash tools/device-lab/setup.sh ${{ matrix.api }}
+      - name: Photos on another Android
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download v1.2.0 --repo ${{ github.repository }} -p '*.apk' -O /tmp/arm.apk
-          ffmpeg -y -loglevel error -i tools/device-lab/scenes/hand_on_hip.mp4 -ss 15 -frames:v 1 /tmp/still.png
-          for s in "/tmp/still.png" "virtualscene" "$PWD/tools/device-lab/scenes/hand_on_hip.mp4"; do
-            echo "=== $s"; K=$(basename "$s" | tr . -)
-            OUT=$PWD/lab-out/$K BACK_SCENE=$s FRONT_SCENE=$PWD/tools/device-lab/scenes/selfie_peace.mp4 LIMIT=240 bash tools/device-lab/run.sh shutter /tmp/arm.apk || true
-            grep -iE "EmulatedCamera|Camera3-" lab-out/$K/logcat.txt | cut -c1-200 | tail -12
-            timeout 20 adb emu kill; sleep 8
-          done
+          bash tools/device-lab/run.sh shutter /tmp/arm.apk || true
+          grep -iE "EmulatedCamera|Camera3-|ranchu" lab-out/logcat.txt | cut -c1-200 | tail -12
       - if: always()
-        run: bash tools/device-lab/publish.sh "released-shutter"
+        run: bash tools/device-lab/publish.sh "released-shutter-${{ matrix.api }}"

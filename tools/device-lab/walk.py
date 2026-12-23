@@ -523,6 +523,7 @@ def released(w):
     w.step("Body tracking runs", tracking_state)
     w.step("It takes the photo by itself", note_count, wait_for_photo(60), limit=90)
     w.step("Shutter", note_count, SHUTTER, pause(4), photo_count(+1), limit=60)
+    w.step("Shutter again", note_count, SHUTTER, pause(4), photo_count(+1), limit=60)
     w.step("The photo", pull_photo)
     endure(w, 60)
     w.step("Quick settings", "Quick settings", pause(1.5))
@@ -537,6 +538,7 @@ def shutter(w):
     w.step("Camera", "Pose camera", see=SHUTTER, wait=20)
     w.step("The camera shows a picture", pause(3), live_camera)
     w.step("Shutter", note_count, SHUTTER, pause(6), photo_count(+1), limit=60)
+    w.step("Shutter again", note_count, SHUTTER, pause(6), photo_count(+1), limit=60)
     w.step("The photo", pull_photo)
     w.step("Front camera", "Switch camera", pause(4), live_camera)
 
