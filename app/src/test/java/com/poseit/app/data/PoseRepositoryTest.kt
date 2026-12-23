@@ -91,15 +91,19 @@ class PoseRepositoryTest {
             file.writeText(broken)
             justStarted().saveCustom(own("new"))
             assertEquals(listOf("new"), PoseJson.decode(file.readText()).map { it.id })
-            assertEquals(broken, damaged.readText())
+            assertEquals("each damaged file has a copy", 1, copies().count { it.readText() == broken })
         }
 
         // One pose of a newer version: the others still work, and it isn't thrown away.
         val newer = whole.replaceFirst("\"CUSTOM\"", "\"UNDERWATER\"")
         file.writeText(newer)
         assertEquals(199, justStarted().loadedCustomPoses().size)
-        assertEquals(newer, damaged.readText())
+        assertEquals(199, justStarted().loadedCustomPoses().size)
+        assertEquals("one copy, however often the app starts", 1, copies().count { it.readText() == newer })
+        assertEquals(3, copies().size)
     }
+
+    private fun copies() = app.filesDir.listFiles().orEmpty().filter { it.name.endsWith(damaged.name) }
 
     @Test
     fun imagesAreFoundAfterAMove_andGoneAfterARestoreFromTheCloud() = runBlocking {
