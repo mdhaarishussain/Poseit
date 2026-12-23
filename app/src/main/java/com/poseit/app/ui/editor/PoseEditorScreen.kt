@@ -83,7 +83,10 @@ fun PoseEditorScreen(basePoseId: String?, onBack: () -> Unit, onSaved: (id: Stri
                     naming = false
                     saved(event.id, event.message)
                 }
-                is EditorEvent.Message -> scope.launch { snackbar.showSnackbar(event.text) }
+                is EditorEvent.Message -> {
+                    naming = false // the sheet would hide the message; what was entered is kept
+                    scope.launch { snackbar.showSnackbar(event.text) }
+                }
             }
         }
     }
@@ -102,7 +105,7 @@ fun PoseEditorScreen(basePoseId: String?, onBack: () -> Unit, onSaved: (id: Stri
                     Button(
                         { naming = true },
                         shapes = ButtonDefaults.shapes(),
-                        modifier = Modifier.padding(end = 12.dp),
+                        modifier = Modifier.padding(start = 8.dp, end = 12.dp),
                         enabled = !viewModel.loading,
                     ) { Text("Save") }
                 },

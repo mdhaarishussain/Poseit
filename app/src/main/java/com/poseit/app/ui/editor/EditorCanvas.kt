@@ -210,7 +210,7 @@ internal fun EditorCanvas(viewModel: PoseEditorViewModel, picture: Painter?, mod
                     translate(viewport.frame.left, viewport.frame.top) { with(picture) { draw(viewport.frame.size, alpha = PICTURE_ALPHA) } }
                 }
             }
-            drawPeople(viewModel, viewport, colors.surfaceContainerLowest)
+            drawPeople(viewModel, viewport, contour = handles.dot)
             // What lies outside the photo stays reachable, but fades.
             val outside = Path().apply {
                 fillType = PathFillType.EvenOdd

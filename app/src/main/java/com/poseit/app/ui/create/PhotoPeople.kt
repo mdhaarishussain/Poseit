@@ -24,6 +24,7 @@ import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -68,24 +69,16 @@ internal object PhotoPeople {
 
     /** Longest side of the picture the model gets, and of the cut-outs. It looks at 256 px of each person anyway. */
     private const val MAX_SIDE = 1024
+    private const val WIDTH_STEP = 16
 
     /** Everyone in [photo], at most [maxPeople], or null when body tracking doesn't work on this phone. */
     fun find(context: Context, photo: Bitmap, maxPeople: Int): List<PhotoPerson>? = try {
-        landmarker(context, maxPeople).use { landmarker ->
-            val input = scaledDown(photo)
-            try {
-                val result = landmarker.detect(BitmapImageBuilder(input).build())
-                val masks = result.segmentationMasks().orElse(null).orEmpty()
-                result.landmarks().take(maxPeople).mapIndexed { i, landmarks ->
-                    val raw = landmarks.map { RawLandmark(it.x(), it.y(), it.visibility().orElse(1f), it.presence().orElse(1f)) }
-                    PhotoPerson(
-                        skeleton = LandmarkMapping.toScene(raw, input.width, input.height, input.width.toFloat() / input.height),
-                        coverage = masks.getOrNull(i)?.let(::coverage),
-                    )
-                }
-            } finally {
-                if (input !== photo) input.recycle()
-            }
+        try {
+            look(context, photo, maxPeople, cutOut = true)
+        } catch (e: RuntimeException) {
+            // The joints alone still make a pose.
+            Log.w(TAG, "Could not cut people out of the photo, looking for their joints only", e)
+            look(context, photo, maxPeople, cutOut = false)
         }
     } catch (e: Exception) {
         Log.e(TAG, "Could not look for people in the photo", e)
@@ -98,16 +91,32 @@ internal object PhotoPeople {
         null
     }
 
-    private fun landmarker(context: Context, maxPeople: Int): PoseLandmarker {
+    private fun look(context: Context, photo: Bitmap, maxPeople: Int, cutOut: Boolean): List<PhotoPerson> {
         val options = PoseLandmarker.PoseLandmarkerOptions.builder()
             .setBaseOptions(BaseOptions.builder().setModelAssetPath(MODEL).setDelegate(Delegate.CPU).build())
             .setRunningMode(RunningMode.IMAGE)
             .setNumPoses(maxPeople)
             .setMinPoseDetectionConfidence(MIN_CONFIDENCE)
             .setMinPosePresenceConfidence(MIN_CONFIDENCE)
-            .setOutputSegmentationMasks(true)
+            .setOutputSegmentationMasks(cutOut)
             .build()
-        return PoseLandmarker.createFromOptions(context.applicationContext, options)
+        val input = modelInput(photo)
+        try {
+            return PoseLandmarker.createFromOptions(context.applicationContext, options).use { landmarker ->
+                // MediaPipe logs errors in the result and hands out null instead of throwing.
+                val result = checkNotNull(landmarker.detect(BitmapImageBuilder(input).build())) { "No result from the pose landmarker" }
+                val masks = result.segmentationMasks().orElse(null).orEmpty()
+                result.landmarks().take(maxPeople).mapIndexed { i, landmarks ->
+                    val raw = landmarks.map { RawLandmark(it.x(), it.y(), it.visibility().orElse(1f), it.presence().orElse(1f)) }
+                    PhotoPerson(
+                        skeleton = LandmarkMapping.toScene(raw, input.width, input.height, input.width.toFloat() / input.height),
+                        coverage = masks.getOrNull(i)?.let(::coverage),
+                    )
+                }
+            }
+        } finally {
+            if (input !== photo) input.recycle()
+        }
     }
 
     /** Reads a mask of 32-bit floats (0..1). Null when it isn't one; the joints are still good then. */
@@ -122,10 +131,16 @@ internal object PhotoPeople {
         null
     }
 
-    private fun scaledDown(photo: Bitmap): Bitmap {
-        val scale = MAX_SIDE.toFloat() / max(photo.width, photo.height)
-        if (scale >= 1f) return photo
-        return Bitmap.createScaledBitmap(photo, (photo.width * scale).roundToInt().coerceAtLeast(1), (photo.height * scale).roundToInt().coerceAtLeast(1), true)
+    /**
+     * [photo] at a size the model likes: small, and a multiple of [WIDTH_STEP] wide, because MediaPipe can't hand out
+     * masks whose rows are padded. The stretch, under one per cent, cancels out: joints and masks are used as fractions
+     * of the picture.
+     */
+    private fun modelInput(photo: Bitmap): Bitmap {
+        val scale = min(1f, MAX_SIDE.toFloat() / max(photo.width, photo.height))
+        val width = (photo.width * scale / WIDTH_STEP).roundToInt().coerceAtLeast(1) * WIDTH_STEP
+        val height = (photo.height * scale).roundToInt().coerceAtLeast(1)
+        return Bitmap.createScaledBitmap(photo, width, height, true)
     }
 
     /**
