@@ -56,6 +56,9 @@ sealed interface CreateEvent {
     data class Message(val text: String) : CreateEvent
 }
 
+/** Longest name a pose the user makes can have. */
+internal const val POSE_NAME_MAX_LENGTH = 40
+
 /**
  * Pick a photo -> decode it upright -> detect up to 4 people (MediaPipe, accurate model) -> let the user choose who to
  * keep and name the pose -> save the reference JPEG, the segmentation outline PNG and the custom template.
