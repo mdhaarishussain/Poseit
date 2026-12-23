@@ -9,6 +9,7 @@ import com.poseit.app.pose.TestFixtures.detected
 import com.poseit.app.pose.TestFixtures.figure
 import com.poseit.app.pose.Vec2
 import com.poseit.app.pose.dsl.pose
+import com.poseit.app.pose.library.BuiltInPoses
 import com.poseit.app.pose.scaledAbout
 import com.poseit.app.pose.scene.GuideFit
 import com.poseit.app.pose.scene.OverlayTransform
@@ -94,7 +95,8 @@ class PoseMatcherTest {
         assertTrue(r.score < MatchThresholds.EASY)
         val top = r.firstPose()
         assertNotNull(top)
-        assertEquals("Raise your left arm", top!!.text)
+        assertEquals("Left arm up and out", top!!.text)
+        assertTrue(top.raisesArm)
         assertEquals(BodyPart.LEFT_ARM, top.part)
         assertEquals(top, r.hints.first())
         val fig = r.figures.single()
@@ -102,32 +104,44 @@ class PoseMatcherTest {
         assertTrue(fig.partScores.getValue(BodyPart.RIGHT_ARM) > 0.95f)
 
         // The phone says it aloud to the person posing, whoever holds it.
-        assertEquals("Raise your left arm", match(t, d, photographer).firstPose()!!.text)
+        assertEquals("Left arm up and out", match(t, d, photographer).firstPose()!!.text)
     }
 
     @Test
     fun loweredArmAndLateralArmHints() {
         // Template arm down, person has it up -> lower.
         val lower = match(figure { }, detected(figure { rightArm(-165f, -170f) }))
-        assertEquals("Lower your right arm", lower.firstPose()!!.text)
+        assertEquals("Right arm down", lower.firstPose()!!.text)
         // Arm should be out to the side; person keeps it by the body -> move it out.
         val out = match(figure { leftArm(50f) }, detected(figure { leftArm(5f) }))
-        assertEquals("Move your left arm out", out.firstPose()!!.text)
+        assertEquals("Left hand out at waist height", out.firstPose()!!.text)
         val closer = match(figure { leftArm(5f) }, detected(figure { leftArm(50f) }), config = strict)
-        assertEquals("Move your left arm in", closer.firstPose()!!.text)
+        assertEquals("Left arm down", closer.firstPose()!!.text)
         // Back to the camera: the left arm's outward side is the image LEFT.
         val outBack = match(figure { facing = 180f; leftArm(-50f) }, detected(figure { facing = 180f; leftArm(-5f) }))
-        assertEquals("Move your left arm out", outBack.firstPose()!!.text)
+        assertEquals("Left hand out at waist height", outBack.firstPose()!!.text)
         // Seen from the side, left and right in the picture are forward and back.
         val forward = match(figure { facing = 90f; leftArm(50f) }, detected(figure { facing = 90f; leftArm(0f) }))
-        assertEquals("Move your left arm forward", forward.firstPose()!!.text)
+        assertEquals("Left hand in front of you", forward.firstPose()!!.text)
+    }
+
+    @Test
+    fun aHandIsToldWhereItBelongsNotJustUp() {
+        // "Raise your left hand" made people lift it over their head.
+        fun top(id: String) = match(SceneMapping.templateToScene(BuiltInPoses.byId(id)!!, ASPECT).single(), detected(figure { })).firstPose()!!.text
+        assertEquals("Left hand to your waist", top("stand_hand_on_hip"))
+        assertEquals("Left hand to your collar", top("stand_collar_touch"))
+        assertEquals("Left hand on your head", top("stand_hand_in_hair"))
+        assertEquals("Cross your arms", top("stand_arms_crossed"))
+        assertEquals("Left hand to your face", top("port_face_frame"))
+        assertEquals("Right hand to your left shoulder", top("port_shoulder_touch"))
     }
 
     @Test
     fun elbowAndKneeHints() {
         val bend = match(figure { leftArm(upper = 20f, fore = 110f) }, detected(figure { leftArm(upper = 20f, fore = 20f) }))
         assertEquals("Bend your left elbow more", bend.firstPose()!!.text)
-        val straighten = match(figure { rightArm(upper = -20f, fore = -20f) }, detected(figure { rightArm(-20f, -110f) }))
+        val straighten = match(figure { rightArm(upper = -80f, fore = -80f) }, detected(figure { rightArm(-80f, -170f) }))
         assertEquals("Straighten your right arm", straighten.firstPose()!!.text)
 
         val lift = match(figure { leftLeg(thigh = 120f, shin = 10f) }, detected(figure { }))
@@ -136,8 +150,8 @@ class PoseMatcherTest {
         assertEquals("Move your right foot out", stepOut.firstPose()!!.text)
         val bendKnee = match(figure { leftLeg(thigh = 35f, shin = -20f) }, detected(figure { leftLeg(10f, 10f) }), config = strict)
         assertEquals("Bend your left knee more", bendKnee.firstPose()!!.text)
-        val liftFoot = match(figure { leftLeg(thigh = 10f, shin = -80f) }, detected(figure { leftLeg(10f, 10f) }))
-        assertEquals("Lift your left foot", liftFoot.firstPose()!!.text)
+        val liftFoot = match(figure { leftLeg(thigh = 10f, shin = 100f) }, detected(figure { leftLeg(10f, 10f) }))
+        assertEquals("Left foot up behind you", liftFoot.firstPose()!!.text)
         val straightLeg = match(figure { leftLeg(10f, 10f) }, detected(figure { leftLeg(thigh = 35f, shin = -20f) }), config = strict)
         assertEquals("Straighten your left leg", straightLeg.firstPose()!!.text)
 
@@ -280,7 +294,7 @@ class PoseMatcherTest {
         val d = detected(figure(top = 0.05f, bodyHeight = 1.9f) { })
         val r = match(t, d)
         assertTrue(d.points.getValue(Joint.LEFT_WRIST).y > 1f)
-        assertEquals("Raise your left hand", r.hints.first().text)
+        assertEquals("Left hand to your shoulder", r.hints.first().text)
         assertTrue(r.score < MatchThresholds.EASY)
     }
 
@@ -412,9 +426,9 @@ class PoseMatcherTest {
         val (a, b) = SceneMapping.templateToScene(couple, ASPECT)
         val bWrong = detected(figure(cx = 0.72f, bodyHeight = 0.6f) { facing = -20f })
         val plain = PoseMatcher.match(listOf(a, b), listOf(detected(a), bWrong), ASPECT)
-        assertEquals("Right person: raise your right arm", plain.firstPose()!!.text)
+        assertEquals("Right person: right arm up and out", plain.firstPose()!!.text)
         val mirrored = PoseMatcher.match(listOf(a, b), listOf(detected(a), bWrong), ASPECT, mirroredView = true)
-        assertEquals("Left person: raise your right arm", mirrored.firstPose()!!.text)
+        assertEquals("Left person: right arm up and out", mirrored.firstPose()!!.text)
         assertEquals(1, mirrored.firstPose()!!.figureIndex)
     }
 
@@ -485,11 +499,11 @@ class PoseMatcherTest {
         val bWrong = detected(figure(cx = 0.72f, bodyHeight = 0.6f) { facing = -20f })
         val r = PoseMatcher.match(listOf(a, b), listOf(detected(a), bWrong), ASPECT)
         val top = r.firstPose()!!
-        assertEquals("Right person: raise your right arm", top.text)
+        assertEquals("Right person: right arm up and out", top.text)
         assertEquals(1, top.figureIndex)
-        assertEquals("Right person, raise your right arm", top.speech)
+        assertEquals("Right person, right arm up and out", top.speech)
         val rp = PoseMatcher.match(listOf(a, b), listOf(detected(a), bWrong), ASPECT, photographer)
-        assertEquals("Right person: raise your right arm", rp.firstPose()!!.text)
+        assertEquals("Right person: right arm up and out", rp.firstPose()!!.text)
     }
 
     @Test

@@ -44,7 +44,7 @@ class HintFollowingTest {
         }
         assertTrue("stuck in\n" + stuck.joinToString("\n"), stuck.isEmpty())
         assertTrue("hints that point the wrong way:\n" + wrong.joinToString("\n"), wrong.isEmpty())
-        val long = texts.filter { it.split(' ').size > 5 }
+        val long = texts.filter { it.split(' ').size > 6 }
         assertTrue("too long to follow at a glance: $long", long.isEmpty())
     }
 
@@ -109,14 +109,16 @@ class HintFollowingTest {
 
         /** Does what [text] says. Returns a complaint when it says up and the pose needs down, or says nothing doable. */
         fun follow(text: String): String? {
-            val arm = if ("left" in text) LEFT_ARM else RIGHT_ARM
-            val leg = if ("left" in text) LEFT_LEG else RIGHT_LEG
+            // The first limb is the one to move: "right hand to your left shoulder".
+            val (side, limb) = LIMB.find(text)?.groupValues?.drop(1) ?: listOf("", "")
+            val arm = if (side == "left") LEFT_ARM else RIGHT_ARM
+            val leg = if (side == "left") LEFT_LEG else RIGHT_LEG
             val named: List<Joint> = when {
                 "bend" in text || "straighten" in text -> emptyList()
-                "elbow" in text -> arm.take(1)
-                "hand" in text || " arm" in text -> arm.take(2)
-                "knee" in text -> leg.take(1)
-                "foot" in text -> leg.take(2)
+                limb == "elbow" -> arm.take(1)
+                limb == "hand" || limb == "arm" -> arm.take(2)
+                limb == "knee" -> leg.take(1)
+                limb == "foot" -> leg.take(2)
                 else -> emptyList()
             }
             fun height() = named.sumOf { have.limbs.getValue(it).y.toDouble() }.toFloat()
@@ -127,21 +129,23 @@ class HintFollowingTest {
                     moveBack()
                     if ("lie" in text) turn()
                 }
-                "cross your legs" in text -> move(*(LEFT_LEG + RIGHT_LEG).toTypedArray())
-                "camera" in text || "turn" in text || "shoulder" in text -> turn()
+                text == "cross your legs" || "feet" in text -> move(*(LEFT_LEG + RIGHT_LEG).toTypedArray())
+                text == "cross your arms" -> move(*(LEFT_ARM + RIGHT_ARM).toTypedArray())
+                text == "hold hands" -> move(*(LEFT_ARM + RIGHT_ARM).toTypedArray())
+                limb == "elbow" && "bend" in text -> move(arm[1], arm[2])
+                limb == "elbow" -> move(arm[0])
+                limb == "hand" || limb == "arm" -> move(*arm.toTypedArray())
+                limb == "knee" && "bend" !in text -> move(leg[0], leg[1])
+                limb == "knee" || limb == "foot" || limb == "leg" -> move(*leg.toTypedArray())
+                "camera" in text || "turn" in text || limb == "shoulder" -> turn()
                 "head" in text || "look" in text || "chin" in text -> moveHead()
                 "lean" in text || "your back" in text -> moveBack()
-                "elbow" in text && "bend" in text -> move(arm[1], arm[2])
-                "elbow" in text -> move(arm[0])
-                "hand" in text || " arm" in text -> move(*arm.toTypedArray())
-                "knee" in text && "bend" !in text -> move(leg[0], leg[1])
-                "knee" in text || "foot" in text || "leg" in text -> move(*leg.toTypedArray())
                 else -> return "nobody can follow \"$text\""
             }
             val rise = before - height()
             return when {
-                ("raise" in text || "lift" in text) && rise < -0.02f -> "\"$text\", but it has to go down"
-                "lower your" in text && named.isNotEmpty() && rise > 0.02f -> "\"$text\", but it has to go up"
+                UP.containsMatchIn(text) && rise < -0.02f -> "\"$text\", but it has to go down"
+                DOWN.containsMatchIn(text) && named.isNotEmpty() && rise > 0.02f -> "\"$text\", but it has to go up"
                 else -> null
             }
         }
@@ -150,6 +154,10 @@ class HintFollowingTest {
     private companion object {
         const val MAX_HINTS_PER_PERSON = 6
         const val STEP = 0.65f
+
+        val LIMB = Regex("(left|right) (hand|arm|elbow|knee|foot|leg|shoulder)")
+        val UP = Regex("\\b(raise|lift|higher|up)\\b")
+        val DOWN = Regex("\\b(lower|down)\\b")
 
         val LEFT_ARM = listOf(Joint.LEFT_ELBOW, Joint.LEFT_WRIST, Joint.LEFT_HAND)
         val RIGHT_ARM = listOf(Joint.RIGHT_ELBOW, Joint.RIGHT_WRIST, Joint.RIGHT_HAND)

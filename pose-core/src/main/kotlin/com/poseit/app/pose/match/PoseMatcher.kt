@@ -96,10 +96,11 @@ enum class HintKind { NO_PERSON, MISSING_PERSON, FRAMING, VISIBILITY, POSE, PERF
 
 /**
  * A coaching instruction.
- * @param text short on-screen text, e.g. "Raise your left arm"
+ * @param text short on-screen text, e.g. "Left hand to your waist"
  * @param speech what the voice coach says (defaults to text)
  * @param severity 0..1, how far off this is (used for sorting / colouring)
  * @param figureIndex which template figure it refers to (multi-person poses), or null
+ * @param raisesArm whoever follows it lifts a hand or elbow, which must not count as "raise a hand to start"
  */
 data class CoachHint(
     val text: String,
@@ -108,6 +109,7 @@ data class CoachHint(
     val part: BodyPart? = null,
     val figureIndex: Int? = null,
     val speech: String = text,
+    val raisesArm: Boolean = false,
 )
 
 /**

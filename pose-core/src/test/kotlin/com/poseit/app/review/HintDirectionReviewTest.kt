@@ -53,10 +53,10 @@ class HintDirectionReviewTest {
             val d = fig { this.facing = facing; leftArm(upper = side / 9f) }
             val r = m(t, d, FramingAudience.SUBJECT, strict = false)
             println("facing=$facing ${texts(r)}")
-            assertTrue(texts(r).toString(), texts(r).any { it == "Raise your left arm" })
+            assertTrue(texts(r).toString(), texts(r).any { it == "Left arm out to the side" })
             // Said aloud to the person posing, whoever holds the phone.
             val p = m(t, d, FramingAudience.PHOTOGRAPHER, strict = false)
-            assertTrue(texts(p).toString(), texts(p).any { it == "Raise your left arm" })
+            assertTrue(texts(p).toString(), texts(p).any { it == "Left arm out to the side" })
         }
     }
 

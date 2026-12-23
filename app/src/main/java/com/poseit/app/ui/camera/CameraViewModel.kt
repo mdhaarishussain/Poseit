@@ -840,7 +840,9 @@ class CameraViewModel(
             handRaise.reset()
             return
         }
-        val idle = !captureInFlight && !storageMissing && st.review == null &&
+        // Whoever is in the pose, or lifts an arm because the hint says so, doesn't ask for the timer.
+        val posing = latestScore >= settings.value.strictness.threshold || _coaching.value.hint?.raisesArm == true
+        val idle = !captureInFlight && !storageMissing && st.review == null && !posing &&
             (safely { coach.state } ?: CaptureState.Idle) == CaptureState.Idle &&
             safely { coach.isSessionActive } != true
         if (handRaise.update(people, st.aspect.ratio, now, allowTrigger = idle)) {

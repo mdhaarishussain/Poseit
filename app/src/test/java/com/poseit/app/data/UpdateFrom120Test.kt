@@ -40,7 +40,7 @@ class UpdateFrom120Test {
         assertTrue(own.getValue("From my photo").referenceImage.orEmpty().endsWith(".jpg"))
         assertTrue(own.values.all { pose -> pose.figures.all { it.points.size >= 12 } })
 
-        assertEquals(setOf("Hand on hip", "Star jump"), poses.favoritePoses.first().map { it.name }.toSet())
+        assertEquals(setOf("stand_hand_on_hip", "fun_star_jump"), poses.favorites.first())
 
         val settings = SettingsRepository(app)
         val kept = settings.settings.first()

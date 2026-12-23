@@ -290,6 +290,10 @@ internal class PairEval(val template: TemplateInfo, val detection: DetectionInfo
     /** The template's feet are crossed and the person's aren't. */
     val legsUncrossed: Boolean
 
+    /** How far apart the feet of a pose that stands on both are, wanted and now, in torso lengths; null for other poses. */
+    val feetWanted: Float?
+    val feetNow: Float?
+
     /** Facing used to translate image directions: detection, else template, else front. */
     val facing: Facing
 
@@ -377,7 +381,9 @@ internal class PairEval(val template: TemplateInfo, val detection: DetectionInfo
         }
 
         progress = progressFromStanding()
-        legsUncrossed = t.profile == 0 && t.standsOnBothFeet && (feetApart(t::iso, t.unit) ?: 1f) < -CROSSED && (feetApart(d::iso, detUnit) ?: 0f) > CLEARLY_APART
+        feetWanted = if (t.profile == 0 && t.standsOnBothFeet) feetApart(t::iso, t.unit) else null
+        feetNow = feetApart(d::iso, detUnit)
+        legsUncrossed = (feetWanted ?: 1f) < -CROSSED && (feetNow ?: 0f) > CLEARLY_APART
         poseQuality = shape * worstFactor * coverageFactor * MatchGeometry.lerp(Tolerance.STANDING_SCORE, 1f, MatchGeometry.smoothstep(Tolerance.PROGRESS_ZERO, Tolerance.PROGRESS_FULL, progress)) * (if (facingMismatch) Tolerance.WRONG_FACING else 1f) * (if (legsUncrossed) Tolerance.UNCROSSED else 1f)
 
         // 5. Framing: anchor on the torso joints both poses show, compare position and size.
