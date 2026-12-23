@@ -65,7 +65,8 @@ Flip and save on the picture; edit, copy and delete in the menu.
 
 **Camera** Dark. The 3:4 preview fills the width with rounded corners. Top left of it, the sample picture, small; tap to
 enlarge it with the steps. Over the person, the pose's outline, which follows them and fits their size. One correction
-at a time in large type on a solid pill, readable from three metres, spoken too; the wrong arm or leg is highlighted.
+at a time in large type on a solid pill, readable from three metres, spoken too; it stands below the preview, in the
+place of the pose strip, so it never covers the body. The wrong arm or leg is highlighted, with an arrow to where it goes.
 The ring round the shutter fills as you match, turns green, counts down and takes the photo. Below: poses to swipe
 through, the last photo, switch camera. Flash, timer and "More" at the top; everything else is in the "More" sheet.
 Drag or pinch the outline and it stays there, until "Fit to me". After the shot: the photo, "Keep", "Retake", share; if

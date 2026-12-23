@@ -42,7 +42,7 @@ release is signed with the same key.
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/screens/pose-page-dark.webp">
     <img src="docs/images/screens/pose-page.webp" width="32%" alt="The page of the pose Hat in the wind: a large picture of a person walking with one hand on their hat, one sentence about the pose, and the button Try this pose.">
   </picture>
-  <img src="docs/images/screens/camera-hint.webp" width="32%" alt="The camera: the sample picture small in the corner, a white outline of the pose around the person, their left arm marked in coral, and the hint Raise your left hand in large letters.">
+  <img src="docs/images/screens/camera-hint.webp" width="32%" alt="The camera: the sample picture small in the corner, a white outline of the pose around the person, their left arm marked in coral, and the hint Left hand to your waist in large letters.">
   <br>
   <img src="docs/images/screens/camera-match.webp" width="32%" alt="The camera a moment later: the person has a hand on their hip, the outline is green, the hint says Hold still, and a large 2 counts down to the photo.">
   <img src="docs/images/screens/camera-keep.webp" width="32%" alt="After the shot: the photo, the question Keep this one? and buttons to share it, retake it or keep it.">
@@ -52,7 +52,7 @@ release is signed with the same key.
 1. **Choose a pose.** 99 of them, each with a picture of a person doing it, steps, and where to put the phone.
 2. **Put the phone down or hand it to someone**, and step back. The outline comes to you and takes your size, so you
    don't have to find a spot on the floor.
-3. **Copy the picture.** Poseit says what to change: "Raise your left hand", "Bend your right knee more". When you match, the
+3. **Copy the picture.** Poseit says what to change: "Left hand to your waist", "Bend your right knee more". When you match, the
    outline turns green, it counts down and takes the photo.
 4. **Keep it or retake it.** Photos go to your gallery, in Pictures/Poseit.
 

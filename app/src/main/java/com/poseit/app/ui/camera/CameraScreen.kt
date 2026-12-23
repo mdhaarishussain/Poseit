@@ -260,10 +260,6 @@ internal fun rememberTakenByHand(ui: CameraUiState): MutableState<Boolean> {
     return byHand
 }
 
-/** Stands in until the view model has a member of this name, which then wins. */
-@Suppress("UNUSED_PARAMETER", "EXTENSION_SHADOWED_BY_MEMBER")
-internal fun CameraViewModel.setPaused(paused: Boolean) = Unit
-
 /** The pose matches and the photo comes by itself; a timer counts down whatever the pose is. */
 private val CaptureState.isAutomatic: Boolean
     get() = this is CaptureState.Holding || (this is CaptureState.Countdown && !manual)
