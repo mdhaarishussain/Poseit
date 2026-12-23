@@ -9,7 +9,8 @@
 . "$(dirname "$0")/env.sh"
 TARGET=5.2; CG=/sys/fs/cgroup/lab
 work() { a shell 'time (i=0; while [ $i -lt 400000 ]; do i=$((i+1)); done)' 2>&1 | grep -oE '[0-9.]+(m[0-9.]+)?s real' | head -1; }
-if [ "$1" = off ]; then echo max | sudo tee $CG/cpus/cpu.max > /dev/null; echo "full speed: $(work)"; exit; fi
+[ -d $CG/cpus ] && echo max | sudo tee $CG/cpus/cpu.max > /dev/null
+if [ "$1" = off ]; then echo "full speed: $(work)"; exit; fi
 QEMU=$(pgrep -f 'qemu-system.*-avd lab' | head -1); [ -n "$QEMU" ] || exit 1
 grep -m1 "model name" /proc/cpuinfo
 NOW=$(work); echo "before: $NOW"

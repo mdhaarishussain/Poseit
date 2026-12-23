@@ -126,46 +126,40 @@ jobs:
       - if: always()
         run: bash tools/device-lab/publish.sh "released-shutter-${{ matrix.api }}"
 
-  # How fast version 1.2.0 (with the keep rule, so that body tracking runs) is on a phone slowed down to a Galaxy M32 5G.
-  baseline:
-    if: contains(github.event.head_commit.message, '[baseline]')
+  # Version 1.2.0 (with the keep rule, so that body tracking runs) against the new app, one after the other on the same
+  # machine and the same phone, at full speed and slowed down to a Galaxy M32 5G.
+  compare:
+    if: contains(github.event.head_commit.message, '[compare]')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include: [{ name: slow, slow: 1 }]
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: v1.2.0
-          path: old
+          ref: claude/lab-trial
+          path: new
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
       - uses: actions/cache@v4
-        id: apk
         with:
           path: /tmp/apk
           key: released-1.2.0-x86-kept-0.10.29
       - uses: gradle/actions/setup-gradle@v4
-        if: steps.apk.outputs.cache-hit != 'true'
-      - name: The same source with the keep rule, for x86_64
-        if: steps.apk.outputs.cache-hit != 'true'
-        working-directory: old
+      - name: The new app for x86_64
+        working-directory: new
         run: |
-          echo '-keep class com.google.common.flogger.** { *; }' >> app/proguard-rules.pro
-          sed -i 's/abiFilters += listOf("arm64-v8a", "armeabi-v7a")/abiFilters += listOf("x86_64")/' app/build.gradle.kts
-          sed -i 's/^mediapipe = .*/mediapipe = "0.10.29"/' gradle/libs.versions.toml
-          git diff --stat
-          ./gradlew :app:assembleRelease --console=plain -q
-          mkdir -p /tmp/apk; cp app/build/outputs/apk/release/app-release.apk /tmp/apk/base.apk
+          sed -i -E 's/^mediapipe = .*/mediapipe = "0.10.29"/' gradle/libs.versions.toml
+          ./gradlew :app:assembleRelease -Pposeit.abis=x86_64 --console=plain -q
+          mkdir -p /tmp/new; cp app/build/outputs/apk/release/*.apk /tmp/new/new.apk; rm -rf app/build
       - run: bash tools/device-lab/setup.sh 34
-      - env:
-          SLOW: ${{ matrix.slow }}
-          LAB_LABEL: 1.2.0 baseline ${{ matrix.name }}
-        run: bash tools/device-lab/run.sh released /tmp/apk/base.apk
+      - name: Both, slowed down
+        env:
+          SLOW: 1
+          STAY: 60
+        run: |
+          LAB_LABEL="1.2.0 slow" OUT=$PWD/lab-out/old bash tools/device-lab/run.sh released /tmp/apk/base.apk || true
+          LAB_LABEL="new slow" OUT=$PWD/lab-out/new bash tools/device-lab/run.sh long /tmp/new/new.apk || true
       - if: always()
-        run: bash tools/device-lab/publish.sh "released-baseline-${{ matrix.name }}"
+        run: bash tools/device-lab/publish.sh "compare"

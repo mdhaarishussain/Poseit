@@ -491,7 +491,7 @@ def endure(w, seconds, every=20):
 def long(w):
     to_camera(w)
     w.step("The camera shows a picture", live_camera)
-    first, last = endure(w, 180)
+    first, last = endure(w, int(os.environ.get("STAY", 180)))
 
     def steady(p):
         if not first:
@@ -581,7 +581,7 @@ def released(w):
     w.step("Shutter", note_count, SHUTTER, pause(4), photo_count(+1), limit=60, photo=True)
     w.step("Shutter again", note_count, SHUTTER, pause(4), photo_count(+1), limit=60)
     w.step("The photo", pull_photo)
-    endure(w, 60)
+    endure(w, int(os.environ.get("STAY", 60)))
     w.step("Quick settings", "Quick settings", pause(1.5))
     w.step("Back on the pose page", lambda p: p.back(), back_to("Try this pose"))
     w.step("Settings", back_to("Settings"), "Settings", pause(1.5))

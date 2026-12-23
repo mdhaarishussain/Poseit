@@ -9,7 +9,8 @@
 #   shipped   the APK as people get it (ARM code, translated): starts, camera, body tracking created, a photo
 #   released  version 1.2.0 through its own screens, for comparison
 #
-# SLOW=1 slows the phone's processor down to about a Galaxy M32 5G (slow.sh). BACK_SCENE and FRONT_SCENE choose
+# SLOW=1 slows the phone's processor down to about a Galaxy M32 5G (slow.sh). STAY is how many seconds `long` and
+# `released` measure in the camera. GitHub's machines differ a lot, so compare two versions in one run on one machine. BACK_SCENE and FRONT_SCENE choose
 # what the cameras see. By hand on a Linux machine with KVM: setup.sh 33 && run.sh main app-release.apk
 SCENARIO=$1; APK=$2
 . "$(dirname "$0")/env.sh"
