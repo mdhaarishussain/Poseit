@@ -25,8 +25,8 @@ android {
         applicationId = "com.poseit.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.2.0"
+        versionCode = 5
+        versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
         // Phones only (keeps the APK small); -Pposeit.abis=x86_64 builds for an emulator (tools/device-lab).

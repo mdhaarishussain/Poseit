@@ -8,7 +8,11 @@
 #   small     720 x 1280, text at 130 %, dark
 #   shipped   the APK as people get it (ARM code, translated): starts, camera, body tracking created, a photo
 #   released  version 1.2.0 through its own screens, for comparison
+#   upgrade   $BEFORE_APK (version 1.2.0) first: intro, favourites, own poses, settings, photos; then <apk> installed over
+#             it: is all of that still there?
+#   upgrade-photo   the same for a pose made from a photo, which takes a 1.2.0 whose body tracking works (upgrade.py)
 #
+# TRANSLATED=1 gives body tracking more time, for the ARM APK on a phone that translates it.
 # SLOW=1 slows the phone's processor down to about a Galaxy M32 5G (slow.sh). STAY is how many seconds `long` and
 # `released` measure in the camera. GitHub's machines differ a lot, so compare two versions in one run on one machine. BACK_SCENE and FRONT_SCENE choose
 # what the cameras see. By hand on a Linux machine with KVM: setup.sh 33 && run.sh main app-release.apk
@@ -19,7 +23,9 @@ if [ "$(T=5 a shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != 1 ]
   bash "$LAB/boot.sh" "${BACK_SCENE:-$LAB/scenes/hand_on_hip.mp4}" "${FRONT_SCENE:-$LAB/scenes/selfie_peace.mp4}" || exit 2
 fi
 a uninstall $PACKAGE > /dev/null 2>&1
-T=180 a install "$APK" 2>&1 | tail -3 | tee "$OUT/install.txt"
+export NEW_APK=$APK  # upgrade.py installs it over the one before
+[ -f "$(dirname "$APK")/signatures.txt" ] && cp "$(dirname "$APK")/signatures.txt" "$OUT/"
+T=180 a install "${BEFORE_APK:-$APK}" 2>&1 | tail -3 | tee "$OUT/install.txt"
 grep -q Success "$OUT/install.txt" || { echo "::error::The app could not be installed"; exit 2; }
 a logcat -G 8M; a logcat -c
 adb logcat -v threadtime > "$OUT/logcat.txt" 2>/dev/null &

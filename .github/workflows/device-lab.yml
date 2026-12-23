@@ -2,7 +2,8 @@ name: Device lab
 
 # Runs on claude/* branches: compiles, tests, draws every screen on the JVM and, when the commit message says [lab],
 # walks through the app on emulators shaped like a Samsung Galaxy M32 whose camera sees a person.
-# [lab] runs every scenario (tools/device-lab/phones.py), [lab main small] only those.
+# [lab] runs every scenario (tools/device-lab/phones.py) but the ones that have to be asked for by name, such as
+# [lab upgrade upgrade-photo shipped-main]; [lab main small] runs only those.
 # Pictures and logs land on lab-results/shots-* and lab-results/phone-* branches (overwritten by every run).
 on:
   push:
@@ -56,7 +57,7 @@ jobs:
   apk:
     if: contains(github.event.head_commit.message, '[lab]') || contains(github.event.head_commit.message, '[lab ') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     outputs:
       phones: ${{ steps.phones.outputs.phones }}
     steps:
@@ -88,6 +89,34 @@ jobs:
           sed -i -E 's/^mediapipe = "0\.10\.2[0-8][^"]*"/mediapipe = "0.10.29"/' gradle/libs.versions.toml
           ./gradlew :app:assembleRelease -Pposeit.abis=x86_64 --console=plain -q
           mkdir -p /tmp/apk; cp app/build/outputs/apk/release/*.apk /tmp/apk/x86.apk
+      # Only for the phones that start with version 1.2.0: Android accepts the new APK over it if both have the same name
+      # and the same certificate, and the new one a higher number.
+      - name: The released 1.2.0, and the same certificate on both
+        if: contains(steps.phones.outputs.phones, 'released')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.2.0 -p '*.apk' -O /tmp/apk/released.apk
+          bash tools/device-lab/signatures.sh /tmp/apk/released.apk /tmp/apk/shipped.apk | tee /tmp/apk/signatures.txt
+          grep -q '^same' /tmp/apk/signatures.txt
+      - uses: actions/cache@v4
+        if: contains(steps.phones.outputs.phones, 'released-tracking.apk')
+        id: tracking
+        with:
+          path: /tmp/tracking
+          key: released-1.2.0-tracking
+      - name: 1.2.0 with the rule that lets its body tracking start
+        if: contains(steps.phones.outputs.phones, 'released-tracking.apk')
+        run: |
+          if [ ! -f /tmp/tracking/released-tracking.apk ]; then
+            git fetch -q --depth 1 origin tag v1.2.0 && git worktree add -q /tmp/v1.2.0 v1.2.0
+            cp -r app/src/main/assets/models /tmp/v1.2.0/app/src/main/assets/
+            cd /tmp/v1.2.0
+            echo '-keep class com.google.common.flogger.** { *; }' >> app/proguard-rules.pro
+            ./gradlew :app:assembleRelease --console=plain -q
+            mkdir -p /tmp/tracking; cp app/build/outputs/apk/release/app-release.apk /tmp/tracking/released-tracking.apk
+          fi
+          cp /tmp/tracking/released-tracking.apk /tmp/apk/
       - uses: actions/upload-artifact@v4
         with:
           name: emulator-apks
@@ -115,6 +144,8 @@ jobs:
       - name: Walk through the app
         env:
           SLOW: ${{ matrix.slow }}
+          TRANSLATED: ${{ matrix.translated }}
+          BEFORE_APK: ${{ matrix.before && format('/tmp/apk/{0}', matrix.before) }}
           LAB_LABEL: ${{ matrix.name }}
         run: bash tools/device-lab/run.sh ${{ matrix.scenario }} /tmp/apk/${{ matrix.apk }}
       - uses: actions/upload-artifact@v4

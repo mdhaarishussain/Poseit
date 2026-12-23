@@ -1,6 +1,7 @@
 """walk.py <scenario> <out folder>: walks through the app like a person and notes for every step whether it worked.
 
-Scenarios: main, denied, long, small, shipped (the app on this branch) and released (version 1.2.0, for comparison).
+Scenarios: main, denied, long, small, shipped (the app on this branch), released (version 1.2.0, for comparison), and
+upgrade and upgrade-photo (upgrade.py: this branch installed over version 1.2.0).
 Every step has a time limit and a picture; a failed step doesn't stop the walk. The result is summary.md.
 """
 import os
@@ -18,6 +19,7 @@ NAME, OUT = sys.argv[1], sys.argv[2]
 PNG = NAME == "released"
 PERMISSION = "While using the app|Only this time|=Allow"
 REFUSE = "Don't allow|=Deny|Deny & don't ask again"
+SLOW_CODE = os.environ.get("TRANSLATED") == "1"  # ARM code on an x86_64 phone: body tracking takes seconds per picture
 SHUTTER = "=Take a photo|=Start the timer|=Stop the timer|=Taking the photo|=Take photo|=Start timer|=Stop timer"
 
 
@@ -314,10 +316,13 @@ def main(w):
     w.step("Try this pose asks for the camera", note_count, "Try this pose", pause(3))
     w.step("Allow the camera", allow_camera, see=SHUTTER, wait=15)
     w.step("The camera shows a picture", live_camera)
-    w.step("It takes the photo by itself", wait_for_photo(100), limit=130, photo=True)
+    if SLOW_CODE:
+        w.step("Body tracking started", tracking_started)
+        w.step("It follows the person", follows, limit=120)
+    w.step("It takes the photo by itself", wait_for_photo(180 if SLOW_CODE else 100), limit=210, photo=True, optional=SLOW_CODE)
     w.step("After the shot", see="Keep|Retake", wait=3, optional=True)
     w.step("Keep", lambda p: p.tap_if("Keep", 1) and None, see=SHUTTER, wait=10)
-    w.step("The photo is on the phone", photo_count(+1), pull_photo, photo=True)
+    w.step("The photo is on the phone", photo_count(+1), pull_photo, photo=True, optional=SLOW_CODE)
     w.step("The sample picture opens large", "Picture of Hand on hip", see="Make the picture small again")
     w.step("and closes again", "Make the picture small again", see="Picture of Hand on hip")
     w.step("More", "=More", see="Take the photo for me")
@@ -373,7 +378,7 @@ def own_pose(w):
     w.step("Save sheet", "=Save", see="Save as a new pose|Save pose")
     w.step("Saved as my pose", save_new_pose, pause(2), see="Saved as a new pose|Pose saved|My pose|Try this pose")
     w.step("It is under My poses", back_to("=Saved", 5), "=Saved", "My poses", pause(1.5))
-    w.step("Create from a photo", create_from_photo(), limit=90, photo=True)
+    w.step("Create from a photo", create_from_photo(200 if SLOW_CODE else 40), limit=230 if SLOW_CODE else 90, photo=True)
     w.step("Back again", leave_to_tabs)
 
 
@@ -389,9 +394,9 @@ def save_new_pose(p):
     p.d.click(*max(buttons or [n], key=lambda n: n.centre[1]).centre)
 
 
-def create_from_photo(patience=40):
+def create_from_photo(patience=40, way_in="From a photo"):
     def do(p):
-        p.tap("From a photo")
+        p.tap(way_in)
         p.tap("Choose a photo", 8)
         time.sleep(3)
         p.look()
@@ -400,7 +405,7 @@ def create_from_photo(patience=40):
         p.d.click(*(pick.centre if pick else (w // 6, int(h * .55))))
         t0 = time.time()
         p.tap_if("Add|Done", 1.5)
-        n = p.see("Save pose|Nobody found|Too little|Can't look|doesn't open|isn't supported", patience)
+        n = p.see("Save pose|Nobody found|Too little|Can't look|doesn't open|isn't supported|No one found|Couldn't trace", patience)
         if plain(n.text) != "save pose":
             raise AssertionError(n.words[0])
         return f"found the person in the photo after {time.time() - t0:.0f} s"
@@ -618,6 +623,9 @@ def tracking_state(p):
 SCENARIOS = dict(main=main, denied=denied, long=long, small=small, shipped=shipped, released=released)
 
 if __name__ == "__main__":
+    from upgrade import upgrade, upgrade_photo
+
+    SCENARIOS |= {"upgrade": upgrade, "upgrade-photo": upgrade_photo}
     signal.signal(signal.SIGALRM, lambda *_: (_ for _ in ()).throw(TimeoutError()))
     signal.alarm(90)
     walk = Walk()
