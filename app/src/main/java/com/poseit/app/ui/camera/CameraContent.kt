@@ -74,7 +74,7 @@ internal data class CameraScreenState(
     val hasFlash: Boolean = false,
     val zoomRange: ClosedFloatingPointRange<Float> = 1f..1f,
     val exposureRange: IntRange = 0..0,
-    /** The card that explains the camera the first time. */
+    /** The card that explains the camera the first time; not over a camera that doesn't work. */
     val showTip: Boolean = false,
     /** Android 9 and older: photos can't be saved until storage access is allowed. */
     val storageBlocked: Boolean = false,
@@ -152,7 +152,7 @@ internal fun cameraLayout(width: Dp, height: Dp, ratio: Float, nameHeight: Dp, w
     }
     val fullBand = nameHeight + StripPicturesHeight
     val stripHasName = fit((room - fullBand).coerceAtLeast(1.dp)).width >= fit(room).width * 0.9f
-    val band = if (stripHasName) fullBand else if (withPose) StripPicturesHeight else 0.dp
+    val band = if (stripHasName) fullBand else if (withPose) StripPicturesHeight + 8.dp else 0.dp
     val preview = fit(room - band)
     val free = (room - preview.height - band).coerceAtLeast(0.dp)
     return CameraLayout(preview, band, stripHasName, free / if (band > 0.dp) 3 else 2)
@@ -239,8 +239,7 @@ private fun Viewfinder(
     val ui = state.ui
     var enlarged by rememberSaveable { mutableStateOf(false) }
     val showLarge = enlarged && ui.pose != null
-    val showTip = state.showTip && ui.hasPose
-    val reading = showLarge || showTip
+    val reading = showLarge || state.showTip
     // Under the review the sample may still be open; back answers the review first.
     BackHandler(showLarge && ui.review == null) { enlarged = false }
     LaunchedEffect(reading) { actions.setPaused(reading) }
@@ -315,7 +314,7 @@ private fun Viewfinder(
                             onAll = { onSheet(CameraSheet.POSES) },
                             modifier = Modifier.fillMaxSize(),
                         )
-                        Band.WORDS -> Box(Modifier.fillMaxSize().padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                        Band.WORDS -> Box(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
                             CuePill(cue.takeIf { coached }, actions)
                         }
                         // The card being read lies over it.
@@ -323,7 +322,7 @@ private fun Viewfinder(
                     }
                 }
             }
-            if (!showTip) {
+            if (!state.showTip) {
                 ShutterRow(
                     lastPhoto = ui.lastPhoto,
                     running = state.session != null,
@@ -351,7 +350,7 @@ private fun Viewfinder(
             ui.pose?.let { LargeSample(it, state.sampleMirrored, onFlip = actions.flipPose, onClose = { enlarged = false }) }
         }
         // In place of the strip and the shutter, so the outline it speaks of stays in view.
-        if (showTip) TipCard(actions.dismissTip, Modifier.align(Alignment.BottomCenter).padding(12.dp).widthIn(max = 480.dp).fillMaxWidth())
+        if (state.showTip) TipCard(actions.dismissTip, Modifier.align(Alignment.BottomCenter).padding(12.dp).widthIn(max = 480.dp).fillMaxWidth())
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = ShutterRowHeight))
     }
 }

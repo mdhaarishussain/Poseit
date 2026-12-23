@@ -212,7 +212,11 @@ internal fun PoseStrip(
     val index = poses.indexOfFirst { it.id == current?.id }
     FollowSelection(list, index)
     PickCentred(list) { poses.getOrNull(it)?.let(onSelect) }
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
+    Column(
+        modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = if (showName) Arrangement.SpaceBetween else Arrangement.Center,
+    ) {
         if (showName) {
             Text(
                 current?.name ?: "No pose",
@@ -296,7 +300,7 @@ private fun StripPicture(pose: PoseTemplate, selected: Boolean, mirrored: Boolea
 private fun AllPosesButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val behind = MaterialTheme.colorScheme.scrim
     Row(modifier) {
-        Spacer(Modifier.size(StripFade, StripPicturesHeight).background(Brush.horizontalGradient(listOf(behind.copy(alpha = 0f), behind))))
+        Spacer(Modifier.size(StripFade, StripPicturesHeight).background(Brush.horizontalGradient(0f to behind.copy(alpha = 0f), 0.75f to behind)))
         Surface(color = behind) {
             Surface(
                 onClick = onClick,

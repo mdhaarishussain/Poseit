@@ -192,7 +192,7 @@ internal fun GuideOverlay(state: CameraScreenState, frames: CameraFrames, action
                 wrongLimb(frame.match, hint)?.let { w ->
                     val person = frame.displayPeople.getOrNull(w.person) ?: return@let
                     val move = figures.getOrNull(w.figure)?.let { limbMove(person, it, w.part, pose.frameAspect, frame.aspect.ratio, frames.transform.value) }
-                    drawLimb(pen, person, w.part, wrong, edge, mirrored)
+                    drawLimb(pen, person, w.part, wrong, mirrored)
                     if (move != null) drawMove(pen, move, wrong, edge, mirrored)
                 }
             }
@@ -254,31 +254,34 @@ private fun DrawScope.drawGuide(
 private class LimbPen(density: Density) {
     val path = Path()
     val limb: Stroke
-    val limbEdge: Stroke
     val dashes: Stroke
     val dashesEdge: Stroke
     val tip: Stroke
     val tipEdge: Stroke
     val tipLength: Float
+    val dot: Float
+    val dotEdge: Float
 
     init {
         with(density) {
             val dash = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 10.dp.toPx()))
             fun stroke(width: Dp, effect: PathEffect? = null) = Stroke(width.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = effect)
-            limb = stroke(12.dp)
-            limbEdge = stroke(15.dp)
+            limb = stroke(16.dp)
             dashes = stroke(5.dp, dash)
             dashesEdge = stroke(8.dp, dash)
             tip = stroke(5.dp)
             tipEdge = stroke(8.dp)
-            tipLength = 14.dp.toPx()
+            tipLength = 15.dp.toPx()
+            dot = 8.dp.toPx()
+            dotEdge = 9.5.dp.toPx()
         }
     }
 }
 
 private fun DrawScope.toView(p: Vec2, mirrored: Boolean) = Offset((if (mirrored) 1f - p.x else p.x) * size.width, p.y * size.height)
 
-private fun DrawScope.drawLimb(pen: LimbPen, person: Skeleton, part: BodyPart, color: Color, edge: Color, mirrored: Boolean) {
+/** Tints the arm or leg, lightly: the arrow is what counts. */
+private fun DrawScope.drawLimb(pen: LimbPen, person: Skeleton, part: BodyPart, color: Color, mirrored: Boolean) {
     val path = pen.path
     path.rewind()
     var joints = 0
@@ -287,11 +290,10 @@ private fun DrawScope.drawLimb(pen: LimbPen, person: Skeleton, part: BodyPart, c
         if (joints++ == 0) path.moveTo(at.x, at.y) else path.lineTo(at.x, at.y)
     }
     if (joints < 2) return
-    drawPath(path, edge, alpha = EDGE_ALPHA, style = pen.limbEdge)
-    drawPath(path, color, style = pen.limb)
+    drawPath(path, color, LIMB_ALPHA, pen.limb)
 }
 
-/** A dashed arrow from where the hand is to where it belongs. */
+/** A dot on the hand and a dashed arrow from it to where it belongs. */
 private fun DrawScope.drawMove(pen: LimbPen, move: LimbMove, color: Color, edge: Color, mirrored: Boolean) {
     val from = toView(move.from, mirrored)
     val to = toView(move.to, mirrored)
@@ -301,7 +303,8 @@ private fun DrawScope.drawMove(pen: LimbPen, move: LimbMove, color: Color, edge:
     val across = Offset(-back.y, back.x) * 0.8f
     val neck = to + back * 1.4f
     val path = pen.path
-    fun arrow(ink: Color, alpha: Float, dashes: Stroke, tip: Stroke) {
+    fun arrow(ink: Color, alpha: Float, dot: Float, dashes: Stroke, tip: Stroke) {
+        drawCircle(ink, dot, from, alpha)
         drawLine(ink, from, neck, dashes.width, StrokeCap.Round, dashes.pathEffect, alpha)
         path.rewind()
         path.moveTo(to.x + back.x + across.x, to.y + back.y + across.y)
@@ -311,11 +314,12 @@ private fun DrawScope.drawMove(pen: LimbPen, move: LimbMove, color: Color, edge:
         path.lineTo(to.x, to.y)
         drawPath(path, ink, alpha, tip)
     }
-    arrow(edge, EDGE_ALPHA, pen.dashesEdge, pen.tipEdge)
-    arrow(color, 1f, pen.dashes, pen.tip)
+    arrow(edge, EDGE_ALPHA, pen.dotEdge, pen.dashesEdge, pen.tipEdge)
+    arrow(color, 1f, pen.dot, pen.dashes, pen.tip)
 }
 
-private const val EDGE_ALPHA = 0.6f
+private const val LIMB_ALPHA = 0.5f
+private const val EDGE_ALPHA = 0.7f
 
 /** The picture to line the background up with, cropped to the preview like the camera picture itself. */
 private fun DrawScope.drawBackground(image: ImageBitmap, mirrored: Boolean) {

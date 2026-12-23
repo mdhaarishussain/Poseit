@@ -266,7 +266,7 @@ internal fun TipCard(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
             Text("How it works", Modifier.padding(horizontal = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             TipLine(PoseitIcons.Mobile, "Prop the phone up or hand it over")
             TipLine(PoseitIcons.DirectionsWalk, "Step back until the outline fits")
-            TipLine(PoseitIcons.PhotoCamera, "Copy the picture. The photo takes itself.")
+            TipLine(PoseitIcons.PhotoCamera, "Copy it and the photo takes itself")
             MainButton("Got it", onDismiss, Modifier.padding(top = 4.dp))
         }
     }

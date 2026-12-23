@@ -178,12 +178,12 @@ private fun LiveCamera(vm: CameraViewModel, onBack: () -> Unit, onOpenGallery: (
     // Null until the settings are read, so the card doesn't flash up for someone who has seen it.
     val tipSeen by produceState<Boolean?>(null) { context.appContainer.settingsRepository.settings.collect { value = it.cameraTipSeen } }
 
-    val showTip = tipSeen == false
+    val showTip = tipSeen == false && ui.hasPose && ui.cameraError == null
     val volumeKey by rememberUpdatedState {
         when {
             ui.review != null -> vm.closeReview()
             // The card lies over the shutter.
-            !(showTip && ui.hasPose) -> shoot(byHand = false)
+            !showTip -> shoot(byHand = false)
         }
     }
     LaunchedEffect(Unit) { HardwareKeys.shutter.collect { volumeKey() } }

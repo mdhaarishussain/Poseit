@@ -83,7 +83,7 @@ class CameraShots : Shots() {
     )
 
     @Test fun leg() = camera(
-        "leg", pose = "stand_crossed_ankles", score = 58, hint = hint("Right foot in front of your left", part = BodyPart.RIGHT_LEG),
+        "leg", pose = "stand_crossed_ankles", score = 58, hint = hint("Left foot in front of your right", part = BodyPart.LEFT_LEG),
     )
 
     @Test fun mirroredCorrection() = camera(
