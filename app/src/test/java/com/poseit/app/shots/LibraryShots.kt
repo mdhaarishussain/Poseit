@@ -160,6 +160,7 @@ class LibraryShots : Shots() {
         compose.onNodeWithText("Coffee run").performClick()
         assertEquals(listOf("walk_coffee_run"), opened)
         compose.onNodeWithContentDescription("Close search").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Easy to start with").fetchSemanticsNodes().isNotEmpty() }
+        // The list again (its first heading depends on whether another test has used a pose).
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("All").fetchSemanticsNodes().isNotEmpty() }
     }
 }
