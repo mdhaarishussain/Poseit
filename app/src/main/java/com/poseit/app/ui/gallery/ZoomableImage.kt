@@ -11,10 +11,9 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BrokenImage
+import com.poseit.app.ui.components.Loading
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.widthIn
@@ -51,11 +50,6 @@ import coil3.compose.AsyncImagePainter
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import coil3.size.Precision
-import com.poseit.app.ui.components.IconSize
-import com.poseit.app.ui.components.PoseitSpinner
-import com.poseit.app.ui.theme.Space
-import com.poseit.app.ui.theme.PoseitColors
-import com.poseit.app.ui.theme.PoseitType
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.max
@@ -205,22 +199,13 @@ internal fun ZoomableImage(
                 },
         )
         when (loadState) {
-            is AsyncImagePainter.State.Loading ->
-                PoseitSpinner(color = PoseitColors.textSecondaryInverted)
-            is AsyncImagePainter.State.Error -> Column(
-                Modifier.padding(horizontal = Space.textInset),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(Space.s),
-            ) {
-                Icon(Icons.Outlined.BrokenImage, contentDescription = null, tint = PoseitColors.textSecondaryInverted, modifier = Modifier.size(IconSize.standalone))
-                Text(
-                    "Couldn't open this photo. It may have been moved or deleted.",
-                    style = PoseitType.body,
-                    color = PoseitColors.textSecondaryInverted,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.widthIn(max = 320.dp),
-                )
-            }
+            is AsyncImagePainter.State.Loading -> Loading()
+            is AsyncImagePainter.State.Error -> Text(
+                "Couldn't open this photo. It may have been moved or deleted.",
+                Modifier.padding(32.dp).widthIn(max = 320.dp),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+            )
             else -> Unit
         }
     }

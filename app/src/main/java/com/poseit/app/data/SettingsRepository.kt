@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -12,19 +11,20 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.math.abs
 
-enum class OverlayStyle(val label: String) { SILHOUETTE("Silhouette"), OUTLINE("Outline"), STICK("Stick figure") }
+/** What the camera draws over the preview to line up with. The sample picture in the corner is always there. */
+enum class GuideStyle(val label: String) { OUTLINE("Outline"), PICTURE("See-through picture"), OFF("Off") }
+
+/** How closely you have to match before the photo is taken. [threshold] is a match score, 0..1. */
+enum class Strictness(val label: String, val threshold: Float) { EASY("Easy", 0.60f), NORMAL("Normal", 0.70f), STRICT("Strict", 0.82f) }
+
 enum class GridType(val label: String) { NONE("Off"), THIRDS("Rule of thirds"), GOLDEN("Golden ratio"), CENTER("Centre cross") }
 
 data class AppSettings(
     val voiceGuidance: Boolean = true,
     val autoCapture: Boolean = true,
-    /** 0..1 */
-    val matchThreshold: Float = 0.80f,
+    val strictness: Strictness = Strictness.NORMAL,
     val countdownSeconds: Int = 3,
-    val showLiveSkeleton: Boolean = true,
-    val overlayStyle: OverlayStyle = OverlayStyle.SILHOUETTE,
-    /** 0.15..1 */
-    val overlayOpacity: Float = 0.55f,
+    val guide: GuideStyle = GuideStyle.OUTLINE,
     /** true = MediaPipe "full" model (more accurate), false = "lite" (faster). */
     val accurateModel: Boolean = false,
     /** Save front-camera photos mirrored (like the preview) instead of true orientation. */
@@ -53,11 +53,10 @@ class SettingsRepository(private val context: Context) {
     private object Keys {
         val voice = booleanPreferencesKey("voice")
         val auto = booleanPreferencesKey("auto_capture")
-        val threshold = floatPreferencesKey("threshold")
+        // "threshold", "overlay_style", "overlay_opacity" and "live_skeleton" belonged to 1.2 and older: not read any more.
+        val strictness = stringPreferencesKey("strictness")
+        val guide = stringPreferencesKey("guide")
         val countdown = intPreferencesKey("countdown")
-        val skeleton = booleanPreferencesKey("live_skeleton")
-        val style = stringPreferencesKey("overlay_style")
-        val opacity = floatPreferencesKey("overlay_opacity")
         val accurate = booleanPreferencesKey("accurate_model")
         val mirror = booleanPreferencesKey("mirror_front")
         val grid = stringPreferencesKey("grid")
@@ -76,11 +75,9 @@ class SettingsRepository(private val context: Context) {
             val s = transform(prefs.toSettings())
             prefs[Keys.voice] = s.voiceGuidance
             prefs[Keys.auto] = s.autoCapture
-            prefs[Keys.threshold] = s.matchThreshold.coerceIn(0.5f, 0.98f)
+            prefs[Keys.strictness] = s.strictness.name
             prefs[Keys.countdown] = s.countdownSeconds.coerceIn(0, 10)
-            prefs[Keys.skeleton] = s.showLiveSkeleton
-            prefs[Keys.style] = s.overlayStyle.name
-            prefs[Keys.opacity] = s.overlayOpacity.coerceIn(0.15f, 1f)
+            prefs[Keys.guide] = s.guide.name
             prefs[Keys.accurate] = s.accurateModel
             prefs[Keys.mirror] = s.mirrorFrontPhotos
             prefs[Keys.grid] = s.grid.name
@@ -98,11 +95,9 @@ class SettingsRepository(private val context: Context) {
         return AppSettings(
             voiceGuidance = this[Keys.voice] ?: d.voiceGuidance,
             autoCapture = this[Keys.auto] ?: d.autoCapture,
-            matchThreshold = this[Keys.threshold] ?: d.matchThreshold,
+            strictness = this[Keys.strictness]?.let { n -> Strictness.entries.firstOrNull { it.name == n } } ?: d.strictness,
             countdownSeconds = this[Keys.countdown] ?: d.countdownSeconds,
-            showLiveSkeleton = this[Keys.skeleton] ?: d.showLiveSkeleton,
-            overlayStyle = this[Keys.style]?.let { runCatching { OverlayStyle.valueOf(it) }.getOrNull() } ?: d.overlayStyle,
-            overlayOpacity = this[Keys.opacity] ?: d.overlayOpacity,
+            guide = this[Keys.guide]?.let { n -> GuideStyle.entries.firstOrNull { it.name == n } } ?: d.guide,
             accurateModel = this[Keys.accurate] ?: d.accurateModel,
             mirrorFrontPhotos = this[Keys.mirror] ?: d.mirrorFrontPhotos,
             grid = this[Keys.grid]?.let { runCatching { GridType.valueOf(it) }.getOrNull() } ?: d.grid,

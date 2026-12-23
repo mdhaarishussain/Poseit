@@ -132,27 +132,8 @@ class CameraLogicTest {
     }
 
     @Test
-    fun `strip shows favourites then the category and always the current pose`() {
-        fun pose(id: String, category: PoseCategory, source: PoseSource = PoseSource.BUILT_IN) =
-            PoseTemplate(id, id, category, listOf(Skeleton(mapOf(Joint.NOSE to Vec2(0.5f, 0.2f)))), source = source)
-        val a = pose("a", PoseCategory.STANDING)
-        val b = pose("b", PoseCategory.STANDING)
-        val c = pose("c", PoseCategory.SITTING)
-        val mine = pose("mine", PoseCategory.STANDING, PoseSource.FROM_PHOTO)
-        val all = listOf(mine, a, b, c)
-
-        assertEquals(listOf("c", "a", "b"), buildStripPoses(all, setOf("c"), PoseCategory.STANDING, a).map { it.id })
-        assertEquals(listOf("mine"), buildStripPoses(all, emptySet(), PoseCategory.CUSTOM, mine).map { it.id })
-        // The current pose is prepended when it is not part of the strip.
-        assertEquals(listOf("c", "a", "b"), buildStripPoses(all, emptySet(), PoseCategory.STANDING, c).map { it.id })
-        assertTrue(buildStripPoses(emptyList(), emptySet(), PoseCategory.STANDING, null).isEmpty())
-    }
-
-    @Test
-    fun `overlay modes depend on the decoded images`() {
-        val state = CameraUiState()
-        assertEquals(listOf(OverlayMode.MANNEQUIN), state.availableOverlayModes)
-        assertTrue(state.handRaiseActive)
-        assertEquals(false, state.copy(templateRaisesHand = true).handRaiseActive)
+    fun `a pose with a raised hand pauses the hand-raise trigger`() {
+        assertTrue(CameraUiState().handRaiseActive)
+        assertEquals(false, CameraUiState(templateRaisesHand = true).handRaiseActive)
     }
 }

@@ -22,6 +22,7 @@ import com.poseit.app.camera.Lens
 import com.poseit.app.camera.PoseCamera
 import com.poseit.app.camera.SceneAspect
 import com.poseit.app.data.AppSettings
+import com.poseit.app.data.GuideStyle
 import com.poseit.app.data.GridType
 import com.poseit.app.data.PhotoRepository
 import com.poseit.app.data.PoseRepository
@@ -405,23 +406,35 @@ class CameraViewModel(
 
     // ------------------------------------------------------------------ overlay controls
 
-    /** Applies a gesture step unless the overlay is locked. */
+    /** Applies a drag / pinch / twist of the guide, which then stays where the user put it ([setAutoFit] undoes that). */
     fun updateTransform(change: (OverlayTransform) -> OverlayTransform) {
-        if (_ui.value.overlayLocked) return
+        _ui.update { if (it.autoFit) it.copy(autoFit = false) else it }
         _transform.update(change)
     }
 
-    fun resetTransform() {
-        if (!_ui.value.overlayLocked) _transform.value = OverlayTransform.IDENTITY
+    /** True: the guide follows the person again ("Fit to me"). */
+    fun setAutoFit(on: Boolean) {
+        _ui.update { it.copy(autoFit = on) }
     }
 
-    fun toggleOverlayLock() = _ui.update { it.copy(overlayLocked = !it.overlayLocked) }
+    fun setGuide(style: GuideStyle) = updateSettings { it.copy(guide = style) }
+
+    // ------------------------------------------------------------------ after the shot
+
+    /** Keeps the photo and goes back to the preview. */
+    fun closeReview() = _ui.update { it.copy(review = null) }
+
+    /** "Retake": deletes the photo just taken and goes back to the preview. */
+    fun deleteReviewed() {
+        val uri = _ui.value.review?.uri ?: return
+        closeReview()
+        scope.launch {
+            safely { photoRepository.list().firstOrNull { it.uri == uri }?.let { photoRepository.delete(it) } }
+            loadLastPhoto()
+        }
+    }
 
     fun togglePoseMirror() = _ui.update { it.copy(poseMirrored = !it.poseMirrored) }
-
-    fun setOverlayMode(mode: OverlayMode) {
-        _ui.update { if (mode in it.availableOverlayModes) it.copy(overlayMode = mode) else it }
-    }
 
     /** Background match: snapshot the next analysis frame, or clear the snapshot. */
     fun toggleSceneLock() {
@@ -528,13 +541,12 @@ class CameraViewModel(
             it.copy(
                 pose = pose,
                 poseMirrored = false,
-                overlayMode = OverlayMode.MANNEQUIN,
-                referenceImage = null,
-                outlineImage = null,
+                guideOutline = null,
+                guidePicture = null,
                 templateRaisesHand = raisesHand,
             )
         }
-        if (!_ui.value.overlayLocked) _transform.value = OverlayTransform.IDENTITY
+        _transform.value = OverlayTransform.IDENTITY
         latestScore = 0f
         _live.update { it.copy(match = MatchResult.EMPTY) }
         _coaching.update { it.copy(hint = null) }
@@ -553,21 +565,12 @@ class CameraViewModel(
     private fun loadPoseImages(pose: PoseTemplate?) {
         imageJob?.cancel()
         imageJob = null
-        if (pose == null || (pose.referenceImage == null && pose.outlineImage == null)) return
+        if (pose == null) return
         imageJob = scope.launch {
-            val (reference, outline) = withContext(Dispatchers.IO) {
+            val (picture, outline) = withContext(Dispatchers.IO) {
                 decodeGuideImage(pose.referenceImage) to decodeGuideImage(pose.outlineImage)
             }
-            _ui.update { st ->
-                if (st.pose !== pose) return@update st
-                val mode = when {
-                    st.overlayMode != OverlayMode.MANNEQUIN -> st.overlayMode
-                    outline != null -> OverlayMode.PHOTO_OUTLINE
-                    reference != null -> OverlayMode.PHOTO_GHOST
-                    else -> OverlayMode.MANNEQUIN
-                }
-                st.copy(referenceImage = reference, outlineImage = outline, overlayMode = mode)
-            }
+            _ui.update { st -> if (st.pose !== pose) st else st.copy(guidePicture = picture, guideOutline = outline) }
         }
     }
 
@@ -727,7 +730,7 @@ class CameraViewModel(
                 detected = people,
                 sceneAspect = st.aspect.ratio,
                 audience = st.audienceMode.resolve(lens),
-                config = MatchConfig(perfectScore = s.matchThreshold),
+                config = MatchConfig(perfectScore = s.strictness.threshold),
                 mirroredView = lens == Lens.FRONT,
             )
         } ?: MatchResult.EMPTY
@@ -804,7 +807,7 @@ class CameraViewModel(
         val s = settings.value
         val desired = CoachSettings(
             autoCapture = s.autoCapture && st.hasPose && st.detectorReady && !storageMissing,
-            threshold = s.matchThreshold,
+            threshold = s.strictness.threshold,
             countdownSeconds = s.countdownSeconds,
         )
         if (coach.settings != desired) coach.settings = desired

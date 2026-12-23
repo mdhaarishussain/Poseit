@@ -1,7 +1,8 @@
 name: Device lab
 
-# Builds the app for an emulator and walks through it on a phone-shaped one whose camera shows a picture of a person.
-# Screenshots and logs land on lab-results/* branches (overwritten by every run).
+# Runs on claude/* branches: compiles, tests, draws every screen on the JVM and, when the commit message says [lab],
+# walks through the app on an emulator shaped like a Samsung Galaxy M32 whose camera shows a picture of a person.
+# Pictures and logs land on lab-results/* branches (overwritten by every run).
 on:
   push:
     branches: ["claude/**"]
@@ -14,8 +15,11 @@ concurrency:
   group: lab-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  RESULTS: ${{ github.ref_name }}
+
 jobs:
-  build:
+  check:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -33,10 +37,51 @@ jobs:
           key: mediapipe-models-v1
       - name: Compile
         run: ./gradlew :app:compileDebugKotlin --console=plain -q
-      - name: Emulator APKs
-        run: ./gradlew :app:assembleDebug :app:assembleRelease -Pposeit.abis=x86_64 --console=plain -q
+      - name: Tests and screen pictures
+        run: ./gradlew :pose-core:test :app:testDebugUnitTest --continue --console=plain -q
+      - name: Keep the pictures
+        if: always()
+        run: |
+          mkdir -p lab-out; cp app/build/screenshots/*.png lab-out/ 2>/dev/null || true
+          ls lab-out | head -1 | grep -q . && bash tools/device-lab/publish.sh "shots-${RESULTS#claude/}" || echo "no pictures"
+
+  apk:
+    if: contains(github.event.head_commit.message, '[lab]') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      - uses: actions/cache@v4
+        with:
+          path: app/src/main/assets/models
+          key: mediapipe-models-v1
+      - run: ./gradlew :app:assembleDebug :app:assembleRelease -Pposeit.abis=x86_64 --console=plain -q
       - uses: actions/upload-artifact@v4
         with:
           name: emulator-apks
           path: app/build/outputs/apk/*/*.apk
           retention-days: 3
+
+  phone:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator-apks
+          path: /tmp/apk
+      - run: bash tools/device-lab/setup.sh 33
+      - name: Walk through the app (the minified release build)
+        run: bash tools/device-lab/probe.sh /tmp/apk/release/*.apk
+      - name: Keep the results
+        if: always()
+        run: bash tools/device-lab/publish.sh "phone-${RESULTS#claude/}"
