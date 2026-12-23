@@ -1,0 +1,1013 @@
+
+== Service global info: ==
+
+Number of camera devices: 2
+Number of normal camera devices: 2
+Number of public camera devices visible to API1: 2
+    Device 0 maps to "0"
+    Device 1 maps to "1"
+Active Camera Clients:
+[
+(Camera ID: 1, Cost: 100, PID: 3183, Score: 0, State: 2User Id: 0, Client Package Name: com.poseit.app, Conflicting Client Devices: {})
+]
+Allowed user IDs: 0
+
+== Camera service events log (most recent at top): ==
+  12-23 01:04:21 : CONNECT device 1 client for package com.poseit.app (PID 3183)
+  12-23 01:04:21 : DISCONNECT device 0 client for package com.poseit.app (PID 3183)
+  12-23 01:03:50 : CONNECT device 0 client for package com.poseit.app (PID 3183)
+  12-23 01:03:49 : ADD device 0, reason: (Device added)
+  12-23 01:03:49 : ADD device 1, reason: (Device added)
+  12-23 01:03:49 : REMOVE device 1, reason: (Device status changed from 1 to 0)
+  12-23 01:03:49 : DISCONNECT device 0 client for package com.poseit.app (PID 3183)
+  12-23 01:03:49 : REMOVE device 0, reason: (Device status changed from -2 to 0)
+  12-23 01:03:30 : CONNECT device 0 client for package com.poseit.app (PID 3183)
+  12-23 01:03:11 : USER_SWITCH previous allowed user IDs: <None>, current allowed user IDs: 0
+  12-23 01:03:00 : ADD device 0, reason: (Device added)
+  12-23 01:03:00 : ADD device 1, reason: (Device added)
+
+== Camera device 0 dynamic info: ==
+  Device 0 is closed, no client instance
+== Camera device 1 dynamic info: ==
+  Device 1 is open. Client instance dump:
+    Client priority score: 0 state: 2
+    Client PID: 3183
+    Client package: com.poseit.app
+  CameraDeviceClient[1] (0x7fac97324010) dump:
+    Current client UID 10145
+    State:
+      Request ID counter: 2
+      No input stream configured.
+      Current output stream/surface IDs:
+        Stream 0 Surface 0
+        Stream 2 Surface 0
+        Stream 1 Surface 0
+    Latest received frame:
+      Dumping camera metadata array: 59 / 59 entries, 296 / 296 bytes of extra data.
+        Version: 1, Flags: 00000000
+        android.colorCorrection.mode (00000): byte[1]
+          [FAST ]
+        android.colorCorrection.transform (00001): rational[9]
+          [(1 / 1) (0 / 1) ]
+          [(0 / 1) (0 / 1) ]
+          [(1 / 1) (0 / 1) ]
+          [(0 / 1) (0 / 1) ]
+          [(1 / 1) ]
+        android.colorCorrection.gains (00002): float[4]
+          [1.00000000 1.00000000 1.00000000 1.00000000 ]
+        android.colorCorrection.aberrationMode (00003): byte[1]
+          [FAST ]
+        android.control.aeAntibandingMode (10000): byte[1]
+          [AUTO ]
+        android.control.aeExposureCompensation (10001): int32[1]
+          [0 ]
+        android.control.aeLock (10002): byte[1]
+          [OFF ]
+        android.control.aeMode (10003): byte[1]
+          [ON ]
+        android.control.aeRegions (10004): int32[5]
+          [0 0 0 0 ]
+          [0 ]
+        android.control.aeTargetFpsRange (10005): int32[2]
+          [5 30 ]
+        android.control.aePrecaptureTrigger (10006): byte[1]
+          [IDLE ]
+        android.control.afMode (10007): byte[1]
+          [OFF ]
+        android.control.afRegions (10008): int32[5]
+          [0 0 0 0 ]
+          [0 ]
+        android.control.afTrigger (10009): byte[1]
+          [IDLE ]
+        android.control.awbLock (1000a): byte[1]
+          [OFF ]
+        android.control.awbMode (1000b): byte[1]
+          [AUTO ]
+        android.control.captureIntent (1000d): byte[1]
+          [PREVIEW ]
+        android.control.effectMode (1000e): byte[1]
+          [OFF ]
+        android.control.mode (1000f): byte[1]
+          [AUTO ]
+        android.control.sceneMode (10010): byte[1]
+          [FACE_PRIORITY ]
+        android.control.videoStabilizationMode (10011): byte[1]
+          [OFF ]
+        android.control.aeState (1001f): byte[1]
+          [CONVERGED ]
+        android.control.afState (10020): byte[1]
+          [INACTIVE ]
+        android.control.awbState (10022): byte[1]
+          [CONVERGED ]
+        android.flash.firingPower (40000): byte[1]
+          [10 ]
+        android.flash.firingTime (40001): int64[1]
+          [0 ]
+        android.flash.mode (40002): byte[1]
+          [OFF ]
+        android.flash.state (40005): byte[1]
+          [UNAVAILABLE ]
+        android.jpeg.gpsCoordinates (70000): double[3]
+          [0.00000000 0.00000000 0.00000000 ]
+        android.jpeg.gpsProcessingMethod (70001): byte[32]
+          [78 111 110 101 0 0 0 0 0 0 0 0 0 0 0 0 ]
+          [0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ]
+        android.jpeg.gpsTimestamp (70002): int64[1]
+          [0 ]
+        android.jpeg.orientation (70003): int32[1]
+          [0 ]
+        android.jpeg.quality (70004): byte[1]
+          [80 ]
+        android.jpeg.thumbnailQuality (70005): byte[1]
+          [80 ]
+        android.jpeg.thumbnailSize (70006): int32[2]
+          [320 240 ]
+        android.lens.aperture (80000): float[1]
+          [2.79999995 ]
+        android.lens.filterDensity (80001): float[1]
+          [0.00000000 ]
+        android.lens.focalLength (80002): float[1]
+          [5.00000000 ]
+        android.lens.focusDistance (80003): float[1]
+          [0.00000000 ]
+        android.lens.opticalStabilizationMode (80004): byte[1]
+          [OFF ]
+        android.lens.focusRange (80008): float[2]
+          [0.20000000 0.00000000 ]
+        android.lens.state (80009): byte[1]
+          [STATIONARY ]
+        android.request.frameCount (c0000): int32[1]
+          [153 ]
+        android.request.id (c0001): int32[1]
+          [1 ]
+        android.request.metadataMode (c0003): byte[1]
+          [FULL ]
+        android.request.pipelineDepth (c0009): byte[1]
+          [2 ]
+        android.scaler.cropRegion (d0000): int32[4]
+          [0 0 1280 960 ]
+        android.sensor.exposureTime (e0000): int64[1]
+          [10000000 ]
+        android.sensor.sensitivity (e0002): int32[1]
+          [100 ]
+        android.sensor.timestamp (e0010): int64[1]
+          [-344496349 ]
+        android.sensor.neutralColorPoint (e0012): rational[3]
+          [(1 / 1) (1 / 1) ]
+          [(1 / 1) ]
+        android.sensor.testPatternMode (e0018): int32[1]
+          [OFF ]
+        android.sensor.rollingShutterSkew (e001a): int64[1]
+          [0 ]
+        android.statistics.faceDetectMode (110000): byte[1]
+          [OFF ]
+        android.statistics.hotPixelMapMode (110003): byte[1]
+          [OFF ]
+        android.statistics.sceneFlicker (11000e): byte[1]
+          [NONE ]
+        android.statistics.lensShadingMapMode (110010): byte[1]
+          [OFF ]
+        android.blackLevel.lock (160000): byte[1]
+          [OFF ]
+        android.control.zoomRatio (1002f): float[1]
+          [1.00000000 ]
+  Device dump:
+    Device status: ACTIVE
+    Stream configuration:
+    Operation mode: NORMAL (0) 
+      No input stream.
+    Stream[0]: Output
+      Consumer name: SurfaceTexture-0-3183-1
+      State: 4
+      Dims: 640 x 480, format 0x23, dataspace 0x0
+      Max size: 0
+      Combined usage: 131328, max HAL buffers: 3
+      Frames produced: 154, last timestamp: -344496349 ns
+      Total buffers: 5, currently dequeued: 2
+      Latency histogram for wait on max_buffers (49) samples
+       33     66     99    132    165    198    231    264    297    inf (max ms)
+     71.43   24.49   4.08   0.00   0.00   0.00   0.00   0.00   0.00   0.00 (%)
+      DequeueBuffer latency histogram: (156) samples
+        5     10     15     20     25     30     35     40     45    inf (max ms)
+     90.38   5.77   0.64   0.00   0.64   0.00   0.00   0.64   0.64   1.28 (%)
+    Stream[1]: Output
+      Consumer name: ImageReader-1280x960f100m4-3183-3
+      State: 4
+      Dims: 1280 x 960, format 0x21, dataspace 0x8c20000
+      Max size: 675000
+      Combined usage: 131075, max HAL buffers: 3
+      Frames produced: 0, last timestamp: 0 ns
+      Total buffers: 7, currently dequeued: 0
+    Stream[2]: Output
+      Consumer name: ImageReader-640x480f23m4-3183-4
+      State: 4
+      Dims: 640 x 480, format 0x23, dataspace 0x8c20000
+      Max size: 0
+      Combined usage: 131075, max HAL buffers: 3
+      Frames produced: 154, last timestamp: -344496349 ns
+      Total buffers: 7, currently dequeued: 2
+      Latency histogram for wait on max_buffers (14) samples
+       33     66     99    132    165    198    231    264    297    inf (max ms)
+     100.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00   0.00 (%)
+      DequeueBuffer latency histogram: (156) samples
+        5     10     15     20     25     30     35     40     45    inf (max ms)
+     94.87   1.28   1.28   0.00   0.00   0.00   0.00   0.64   0.64   1.28 (%)
+    Camera3 Buffer Manager:
+      Total stream sets: 0
+    In-flight requests:
+      Frame 154 |  Timestamp: -344426022, metadata arrived: false, buffers left: 2
+      Frame 155 |  Timestamp: 0, metadata arrived: false, buffers left: 2
+    ProcessCaptureRequest latency histogram: (155) samples
+       40     80    120    160    200    240    280    320    360    inf (max ms)
+     65.16   31.61   2.58   0.00   0.65   0.00   0.00   0.00   0.00   0.00 (%)
+    Last request sent:
+      Dumping camera metadata array: 42 / 42 entries, 152 / 152 bytes of extra data.
+        Version: 1, Flags: 00000001
+        android.colorCorrection.aberrationMode (00003): byte[1]
+          [FAST ]
+        android.control.aeAntibandingMode (10000): byte[1]
+          [AUTO ]
+        android.control.aeExposureCompensation (10001): int32[1]
+          [0 ]
+        android.control.aeLock (10002): byte[1]
+          [OFF ]
+        android.control.aeMode (10003): byte[1]
+          [ON ]
+        android.control.aeRegions (10004): int32[5]
+          [0 0 0 0 ]
+          [0 ]
+        android.control.aeTargetFpsRange (10005): int32[2]
+          [5 30 ]
+        android.control.aePrecaptureTrigger (10006): byte[1]
+          [IDLE ]
+        android.control.afMode (10007): byte[1]
+          [OFF ]
+        android.control.afRegions (10008): int32[5]
+          [0 0 0 0 ]
+          [0 ]
+        android.control.afTrigger (10009): byte[1]
+          [IDLE ]
+        android.control.awbLock (1000a): byte[1]
+          [OFF ]
+        android.control.awbMode (1000b): byte[1]
+          [AUTO ]
+        android.control.captureIntent (1000d): byte[1]
+          [PREVIEW ]
+        android.control.effectMode (1000e): byte[1]
+          [OFF ]
+        android.control.mode (1000f): byte[1]
+          [AUTO ]
+        android.control.sceneMode (10010): byte[1]
+          [FACE_PRIORITY ]
+        android.control.videoStabilizationMode (10011): byte[1]
+          [OFF ]
+        android.flash.firingPower (40000): byte[1]
+          [10 ]
+        android.flash.firingTime (40001): int64[1]
+          [0 ]
+        android.flash.mode (40002): byte[1]
+          [OFF ]
+        android.jpeg.gpsCoordinates (70000): double[3]
+          [0.00000000 0.00000000 0.00000000 ]
+        android.jpeg.gpsProcessingMethod (70001): byte[32]
+          [78 111 110 101 0 0 0 0 0 0 0 0 0 0 0 0 ]
+          [0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 ]
+        android.jpeg.gpsTimestamp (70002): int64[1]
+          [0 ]
+        android.jpeg.orientation (70003): int32[1]
+          [0 ]
+        android.jpeg.quality (70004): byte[1]
+          [80 ]
+        android.jpeg.thumbnailQuality (70005): byte[1]
+          [80 ]
+        android.jpeg.thumbnailSize (70006): int32[2]
+          [320 240 ]
+        android.lens.aperture (80000): float[1]
+          [2.79999995 ]
+        android.lens.filterDensity (80001): float[1]
+          [0.00000000 ]
+        android.lens.focalLength (80002): float[1]
+          [5.00000000 ]
+        android.lens.focusDistance (80003): float[1]
+          [0.00000000 ]
+        android.lens.opticalStabilizationMode (80004): byte[1]
+          [OFF ]
+        android.request.frameCount (c0000): int32[1]
+          [0 ]
+        android.request.id (c0001): int32[1]
+          [1 ]
+        android.request.metadataMode (c0003): byte[1]
+          [FULL ]
+        android.scaler.cropRegion (d0000): int32[4]
+          [0 0 1280 960 ]
+        android.sensor.testPatternMode (e0018): int32[1]
+          [OFF ]
+        android.statistics.faceDetectMode (110000): byte[1]
+          [OFF ]
+        android.statistics.hotPixelMapMode (110003): byte[1]
+          [OFF ]
+        android.statistics.lensShadingMapMode (110010): byte[1]
+          [OFF ]
+        android.blackLevel.lock (160000): byte[1]
+          [OFF ]
+     Tag monitoring disabled (enable with -m <name1,..,nameN>)
+     HAL device dump:
+== Camera Provider HAL internal/0-0 (v2.7, remote) static info: 0 devices: ==
+== Camera Provider HAL legacy/0-2 (v2.5, remote) static info: 2 devices: ==
+== Camera HAL device device@3.3/legacy/0 (v3.3) static information: ==
+  Resource cost: 100
+  Conflicting devices: None
+  API1 info:
+    Has a flash unit: false
+    Facing: Back
+    Orientation: 90
+  API2 camera characteristics:
+    Dumping camera metadata array: 56 / 56 entries, 2392 / 2392 bytes of extra data.
+      Version: 1, Flags: 00000000
+      android.sensor.info.physicalSize (f0005): float[2]
+        [3.20000005 2.40000010 ]
+      android.sensor.info.pixelArraySize (f0006): int32[2]
+        [1280 960 ]
+      android.sensor.info.activeArraySize (f0000): int32[4]
+        [0 0 1280 960 ]
+      android.sensor.orientation (e000e): int32[1]
+        [90 ]
+      android.sensor.info.timestampSource (f0008): byte[1]
+        [UNKNOWN ]
+      android.sensor.availableTestPatternModes (e0019): int32[1]
+        [0 ]
+      android.lens.info.availableFocalLengths (90002): float[1]
+        [5.00000000 ]
+      android.lens.info.minimumFocusDistance (90005): float[1]
+        [0.00000000 ]
+      android.lens.info.hyperfocalDistance (90004): float[1]
+        [0.00000000 ]
+      android.lens.info.availableApertures (90000): float[1]
+        [2.79999995 ]
+      android.lens.info.availableFilterDensities (90001): float[1]
+        [0.00000000 ]
+      android.lens.info.availableOpticalStabilization (90003): byte[1]
+        [0 ]
+      android.lens.info.shadingMapSize (90006): int32[2]
+        [1 1 ]
+      android.lens.info.focusDistanceCalibration (90007): byte[1]
+        [APPROXIMATE ]
+      android.lens.facing (80005): byte[1]
+        [BACK ]
+      android.flash.info.available (50000): byte[1]
+        [FALSE ]
+      android.scaler.availableStreamConfigurations (d000a): int32[80]
+        [33 640 480 OUTPUT ]
+        [34 640 480 OUTPUT ]
+        [35 640 480 OUTPUT ]
+        [INPUT 640 480 OUTPUT ]
+        [33 352 288 OUTPUT ]
+        [34 352 288 OUTPUT ]
+        [35 352 288 OUTPUT ]
+        [INPUT 352 288 OUTPUT ]
+        [33 320 240 OUTPUT ]
+        [34 320 240 OUTPUT ]
+        [35 320 240 OUTPUT ]
+        [INPUT 320 240 OUTPUT ]
+        [33 1280 720 OUTPUT ]
+        [34 1280 720 OUTPUT ]
+        [35 1280 720 OUTPUT ]
+        [INPUT 1280 720 OUTPUT ]
+        [33 1280 960 OUTPUT ]
+        [34 1280 960 OUTPUT ]
+        [35 1280 960 OUTPUT ]
+        [INPUT 1280 960 OUTPUT ]
+      android.scaler.availableMinFrameDurations (d000b): int64[80]
+        [33 640 ]
+        [480 33331760 ]
+        [34 640 ]
+        [480 33331760 ]
+        [35 640 ]
+        [480 33331760 ]
+        [1 640 ]
+        [480 33331760 ]
+        [33 352 ]
+        [288 33331760 ]
+        [34 352 ]
+        [288 33331760 ]
+        [35 352 ]
+        [288 33331760 ]
+        [1 352 ]
+        [288 33331760 ]
+        [33 320 ]
+        [240 33331760 ]
+        [34 320 ]
+        [240 33331760 ]
+        [35 320 ]
+        [240 33331760 ]
+        [1 320 ]
+        [240 33331760 ]
+        [33 1280 ]
+        [720 33331760 ]
+        [34 1280 ]
+        [720 33331760 ]
+        [35 1280 ]
+        [720 33331760 ]
+        [1 1280 ]
+        [720 33331760 ]
+        [33 1280 ]
+        [960 33331760 ]
+        [34 1280 ]
+        [960 33331760 ]
+        [35 1280 ]
+        [960 33331760 ]
+        [1 1280 ]
+        [960 33331760 ]
+      android.scaler.availableStallDurations (d000c): int64[80]
+        [33 640 ]
+        [480 33331760 ]
+        [34 640 ]
+        [480 0 ]
+        [35 640 ]
+        [480 0 ]
+        [1 640 ]
+        [480 0 ]
+        [33 352 ]
+        [288 33331760 ]
+        [34 352 ]
+        [288 0 ]
+        [35 352 ]
+        [288 0 ]
+        [1 352 ]
+        [288 0 ]
+        [33 320 ]
+        [240 33331760 ]
+        [34 320 ]
+        [240 0 ]
+        [35 320 ]
+        [240 0 ]
+        [1 320 ]
+        [240 0 ]
+        [33 1280 ]
+        [720 33331760 ]
+        [34 1280 ]
+        [720 0 ]
+        [35 1280 ]
+        [720 0 ]
+        [1 1280 ]
+        [720 0 ]
+        [33 1280 ]
+        [960 33331760 ]
+        [34 1280 ]
+        [960 0 ]
+        [35 1280 ]
+        [960 0 ]
+        [1 1280 ]
+        [960 0 ]
+      android.scaler.croppingType (d000d): byte[1]
+        [FREEFORM ]
+      android.scaler.availableMaxDigitalZoom (d0004): float[1]
+        [10.00000000 ]
+      android.jpeg.availableThumbnailSizes (70007): int32[6]
+        [0 0 160 120 ]
+        [320 240 ]
+      android.jpeg.maxSize (70008): int32[1]
+        [675000 ]
+      android.statistics.info.availableFaceDetectModes (120000): byte[1]
+        [0 ]
+      android.statistics.info.maxFaceCount (120002): int32[1]
+        [0 ]
+      android.statistics.info.availableLensShadingMapModes (120007): byte[1]
+        [0 ]
+      android.sync.maxLatency (170001): int32[1]
+        [3 ]
+      android.control.availableModes (10026): byte[3]
+        [0 1 2 ]
+      android.control.availableSceneModes (10019): byte[1]
+        [1 ]
+      android.control.availableEffects (10018): byte[1]
+        [0 ]
+      android.control.maxRegions (1001c): int32[3]
+        [1 0 1 ]
+      android.control.aeAvailableModes (10013): byte[2]
+        [0 1 ]
+      android.control.aeCompensationStep (10016): rational[1]
+        [(1 / 3) ]
+      android.control.aeCompensationRange (10015): int32[2]
+        [-9 9 ]
+      android.control.aeAvailableTargetFpsRanges (10014): int32[8]
+        [5 30 15 30 ]
+        [15 15 30 30 ]
+      android.control.aeAvailableAntibandingModes (10012): byte[2]
+        [0 3 ]
+      android.control.aeLockAvailable (10024): byte[1]
+        [FALSE ]
+      android.control.awbAvailableModes (1001b): byte[6]
+        [0 1 2 3 5 8 ]
+      android.control.awbLockAvailable (10025): byte[1]
+        [FALSE ]
+      android.control.afAvailableModes (10017): byte[1]
+        [0 ]
+      android.control.availableVideoStabilizationModes (1001a): byte[1]
+        [0 ]
+      android.colorCorrection.availableAberrationModes (00004): byte[3]
+        [0 1 2 ]
+      android.edge.availableEdgeModes (30002): byte[3]
+        [0 1 2 ]
+      android.info.supportedHardwareLevel (150000): byte[1]
+        [LIMITED ]
+      android.noiseReduction.availableNoiseReductionModes (a0002): byte[3]
+        [0 1 2 ]
+      android.shading.availableModes (100002): byte[3]
+        [0 1 2 ]
+      android.request.maxNumOutputStreams (c0006): int32[3]
+        [0 3 1 ]
+      android.request.pipelineMaxDepth (c000a): byte[1]
+        [3 ]
+      android.request.partialResultCount (c000b): int32[1]
+        [1 ]
+      android.request.availableCapabilities (c000c): byte[1]
+        [BACKWARD_COMPATIBLE ]
+      android.request.availableRequestKeys (c000d): int32[43]
+        [786435 786433 786432 524290 ]
+        [524291 524288 524289 524292 ]
+        [262146 262144 262145 851968 ]
+        [458756 458758 458757 458752 ]
+        [458753 458754 458755 1114112 ]
+        [1114115 65549 65551 65541 ]
+        [65550 65552 65539 65538 ]
+        [65540 65537 65536 65542 ]
+        [65547 65546 65543 65544 ]
+        [65545 65553 1441792 1114128 ]
+        [3 917528 65583 ]
+      android.request.availableResultKeys (c000e): int32[53]
+        [786435 786433 786432 524290 ]
+        [524291 524288 524289 524292 ]
+        [262146 262144 262145 851968 ]
+        [458756 458758 458757 458752 ]
+        [458753 458754 458755 1114112 ]
+        [1114115 65549 65551 65541 ]
+        [65550 65552 65539 65538 ]
+        [65540 65537 65536 65542 ]
+        [65547 65546 65543 65544 ]
+        [65545 65553 1441792 1114128 ]
+        [3 917528 65567 65568 ]
+        [65570 262149 524297 524296 ]
+        [917530 1114126 786441 917520 ]
+        [65583 ]
+      android.request.availableCharacteristicsKeys (c000f): int32[55]
+        [983045 983046 983040 917518 ]
+        [983048 917529 589826 589829 ]
+        [589828 589824 589825 589827 ]
+        [589830 589831 524293 327680 ]
+        [851978 851979 851980 851981 ]
+        [851972 458759 458760 1179648 ]
+        [1179650 1179655 1507329 65574 ]
+        [65561 65560 65564 65555 ]
+        [65558 65557 65556 65554 ]
+        [65572 65563 65573 65559 ]
+        [65562 4 196610 1376256 ]
+        [655362 1048578 786438 786442 ]
+        [786443 786444 786445 786446 ]
+        [786447 983050 65582 ]
+      android.scaler.availableRotateAndCropModes (d0010): byte[1]
+        [0 ]
+      android.sensor.info.preCorrectionActiveArraySize (f000a): int32[4]
+        [0 0 1280 960 ]
+      android.control.zoomRatioRange (1002e): float[2]
+        [1.00000000 10.00000000 ]
+== Camera HAL device device@3.3/legacy/0 (v3.3) dumpState: ==
+No active camera device session instance
+== Camera HAL device device@3.3/legacy/1 (v3.3) static information: ==
+  Resource cost: 100
+  Conflicting devices: None
+  API1 info:
+    Has a flash unit: false
+    Facing: Front
+    Orientation: 90
+  API2 camera characteristics:
+    Dumping camera metadata array: 56 / 56 entries, 2392 / 2392 bytes of extra data.
+      Version: 1, Flags: 00000000
+      android.sensor.info.physicalSize (f0005): float[2]
+        [3.20000005 2.40000010 ]
+      android.sensor.info.pixelArraySize (f0006): int32[2]
+        [1280 960 ]
+      android.sensor.info.activeArraySize (f0000): int32[4]
+        [0 0 1280 960 ]
+      android.sensor.orientation (e000e): int32[1]
+        [90 ]
+      android.sensor.info.timestampSource (f0008): byte[1]
+        [UNKNOWN ]
+      android.sensor.availableTestPatternModes (e0019): int32[1]
+        [0 ]
+      android.lens.info.availableFocalLengths (90002): float[1]
+        [5.00000000 ]
+      android.lens.info.minimumFocusDistance (90005): float[1]
+        [0.00000000 ]
+      android.lens.info.hyperfocalDistance (90004): float[1]
+        [0.00000000 ]
+      android.lens.info.availableApertures (90000): float[1]
+        [2.79999995 ]
+      android.lens.info.availableFilterDensities (90001): float[1]
+        [0.00000000 ]
+      android.lens.info.availableOpticalStabilization (90003): byte[1]
+        [0 ]
+      android.lens.info.shadingMapSize (90006): int32[2]
+        [1 1 ]
+      android.lens.info.focusDistanceCalibration (90007): byte[1]
+        [APPROXIMATE ]
+      android.lens.facing (80005): byte[1]
+        [FRONT ]
+      android.flash.info.available (50000): byte[1]
+        [FALSE ]
+      android.scaler.availableStreamConfigurations (d000a): int32[80]
+        [33 640 480 OUTPUT ]
+        [34 640 480 OUTPUT ]
+        [35 640 480 OUTPUT ]
+        [INPUT 640 480 OUTPUT ]
+        [33 352 288 OUTPUT ]
+        [34 352 288 OUTPUT ]
+        [35 352 288 OUTPUT ]
+        [INPUT 352 288 OUTPUT ]
+        [33 320 240 OUTPUT ]
+        [34 320 240 OUTPUT ]
+        [35 320 240 OUTPUT ]
+        [INPUT 320 240 OUTPUT ]
+        [33 1280 720 OUTPUT ]
+        [34 1280 720 OUTPUT ]
+        [35 1280 720 OUTPUT ]
+        [INPUT 1280 720 OUTPUT ]
+        [33 1280 960 OUTPUT ]
+        [34 1280 960 OUTPUT ]
+        [35 1280 960 OUTPUT ]
+        [INPUT 1280 960 OUTPUT ]
+      android.scaler.availableMinFrameDurations (d000b): int64[80]
+        [33 640 ]
+        [480 33331760 ]
+        [34 640 ]
+        [480 33331760 ]
+        [35 640 ]
+        [480 33331760 ]
+        [1 640 ]
+        [480 33331760 ]
+        [33 352 ]
+        [288 33331760 ]
+        [34 352 ]
+        [288 33331760 ]
+        [35 352 ]
+        [288 33331760 ]
+        [1 352 ]
+        [288 33331760 ]
+        [33 320 ]
+        [240 33331760 ]
+        [34 320 ]
+        [240 33331760 ]
+        [35 320 ]
+        [240 33331760 ]
+        [1 320 ]
+        [240 33331760 ]
+        [33 1280 ]
+        [720 33331760 ]
+        [34 1280 ]
+        [720 33331760 ]
+        [35 1280 ]
+        [720 33331760 ]
+        [1 1280 ]
+        [720 33331760 ]
+        [33 1280 ]
+        [960 33331760 ]
+        [34 1280 ]
+        [960 33331760 ]
+        [35 1280 ]
+        [960 33331760 ]
+        [1 1280 ]
+        [960 33331760 ]
+      android.scaler.availableStallDurations (d000c): int64[80]
+        [33 640 ]
+        [480 33331760 ]
+        [34 640 ]
+        [480 0 ]
+        [35 640 ]
+        [480 0 ]
+        [1 640 ]
+        [480 0 ]
+        [33 352 ]
+        [288 33331760 ]
+        [34 352 ]
+        [288 0 ]
+        [35 352 ]
+        [288 0 ]
+        [1 352 ]
+        [288 0 ]
+        [33 320 ]
+        [240 33331760 ]
+        [34 320 ]
+        [240 0 ]
+        [35 320 ]
+        [240 0 ]
+        [1 320 ]
+        [240 0 ]
+        [33 1280 ]
+        [720 33331760 ]
+        [34 1280 ]
+        [720 0 ]
+        [35 1280 ]
+        [720 0 ]
+        [1 1280 ]
+        [720 0 ]
+        [33 1280 ]
+        [960 33331760 ]
+        [34 1280 ]
+        [960 0 ]
+        [35 1280 ]
+        [960 0 ]
+        [1 1280 ]
+        [960 0 ]
+      android.scaler.croppingType (d000d): byte[1]
+        [FREEFORM ]
+      android.scaler.availableMaxDigitalZoom (d0004): float[1]
+        [10.00000000 ]
+      android.jpeg.availableThumbnailSizes (70007): int32[6]
+        [0 0 160 120 ]
+        [320 240 ]
+      android.jpeg.maxSize (70008): int32[1]
+        [675000 ]
+      android.statistics.info.availableFaceDetectModes (120000): byte[1]
+        [0 ]
+      android.statistics.info.maxFaceCount (120002): int32[1]
+        [0 ]
+      android.statistics.info.availableLensShadingMapModes (120007): byte[1]
+        [0 ]
+      android.sync.maxLatency (170001): int32[1]
+        [3 ]
+      android.control.availableModes (10026): byte[3]
+        [0 1 2 ]
+      android.control.availableSceneModes (10019): byte[1]
+        [1 ]
+      android.control.availableEffects (10018): byte[1]
+        [0 ]
+      android.control.maxRegions (1001c): int32[3]
+        [1 0 1 ]
+      android.control.aeAvailableModes (10013): byte[2]
+        [0 1 ]
+      android.control.aeCompensationStep (10016): rational[1]
+        [(1 / 3) ]
+      android.control.aeCompensationRange (10015): int32[2]
+        [-9 9 ]
+      android.control.aeAvailableTargetFpsRanges (10014): int32[8]
+        [5 30 15 30 ]
+        [15 15 30 30 ]
+      android.control.aeAvailableAntibandingModes (10012): byte[2]
+        [0 3 ]
+      android.control.aeLockAvailable (10024): byte[1]
+        [FALSE ]
+      android.control.awbAvailableModes (1001b): byte[6]
+        [0 1 2 3 5 8 ]
+      android.control.awbLockAvailable (10025): byte[1]
+        [FALSE ]
+      android.control.afAvailableModes (10017): byte[1]
+        [0 ]
+      android.control.availableVideoStabilizationModes (1001a): byte[1]
+        [0 ]
+      android.colorCorrection.availableAberrationModes (00004): byte[3]
+        [0 1 2 ]
+      android.edge.availableEdgeModes (30002): byte[3]
+        [0 1 2 ]
+      android.info.supportedHardwareLevel (150000): byte[1]
+        [LIMITED ]
+      android.noiseReduction.availableNoiseReductionModes (a0002): byte[3]
+        [0 1 2 ]
+      android.shading.availableModes (100002): byte[3]
+        [0 1 2 ]
+      android.request.maxNumOutputStreams (c0006): int32[3]
+        [0 3 1 ]
+      android.request.pipelineMaxDepth (c000a): byte[1]
+        [3 ]
+      android.request.partialResultCount (c000b): int32[1]
+        [1 ]
+      android.request.availableCapabilities (c000c): byte[1]
+        [BACKWARD_COMPATIBLE ]
+      android.request.availableRequestKeys (c000d): int32[43]
+        [786435 786433 786432 524290 ]
+        [524291 524288 524289 524292 ]
+        [262146 262144 262145 851968 ]
+        [458756 458758 458757 458752 ]
+        [458753 458754 458755 1114112 ]
+        [1114115 65549 65551 65541 ]
+        [65550 65552 65539 65538 ]
+        [65540 65537 65536 65542 ]
+        [65547 65546 65543 65544 ]
+        [65545 65553 1441792 1114128 ]
+        [3 917528 65583 ]
+      android.request.availableResultKeys (c000e): int32[53]
+        [786435 786433 786432 524290 ]
+        [524291 524288 524289 524292 ]
+        [262146 262144 262145 851968 ]
+        [458756 458758 458757 458752 ]
+        [458753 458754 458755 1114112 ]
+        [1114115 65549 65551 65541 ]
+        [65550 65552 65539 65538 ]
+        [65540 65537 65536 65542 ]
+        [65547 65546 65543 65544 ]
+        [65545 65553 1441792 1114128 ]
+        [3 917528 65567 65568 ]
+        [65570 262149 524297 524296 ]
+        [917530 1114126 786441 917520 ]
+        [65583 ]
+      android.request.availableCharacteristicsKeys (c000f): int32[55]
+        [983045 983046 983040 917518 ]
+        [983048 917529 589826 589829 ]
+        [589828 589824 589825 589827 ]
+        [589830 589831 524293 327680 ]
+        [851978 851979 851980 851981 ]
+        [851972 458759 458760 1179648 ]
+        [1179650 1179655 1507329 65574 ]
+        [65561 65560 65564 65555 ]
+        [65558 65557 65556 65554 ]
+        [65572 65563 65573 65559 ]
+        [65562 4 196610 1376256 ]
+        [655362 1048578 786438 786442 ]
+        [786443 786444 786445 786446 ]
+        [786447 983050 65582 ]
+      android.scaler.availableRotateAndCropModes (d0010): byte[1]
+        [0 ]
+      android.sensor.info.preCorrectionActiveArraySize (f000a): int32[4]
+        [0 0 1280 960 ]
+      android.control.zoomRatioRange (1002e): float[2]
+        [1.00000000 10.00000000 ]
+== Camera HAL device device@3.3/legacy/1 (v3.3) dumpState: ==
+No active camera device session instance
+
+== Vendor tags: ==
+
+  Dumping vendor tag descriptors for vendor with id 14172875900359437128 
+  Dumping configured vendor tag descriptors: None set
+  Dumping vendor tag descriptors for vendor with id 11706189966126095484 
+  Dumping configured vendor tag descriptors: 13 entries
+    0x84000000 (DefaultPhysicalCamId) with type 1 (int32) defined in section com.google.hal.logicalcamera
+    0x84000001 (3a.hybrid_ae_enable) with type 1 (int32) defined in section com.google.pixel.experimental2016
+    0x84000002 (request.disable_hdrplus) with type 0 (byte) defined in section com.google.pixel.experimental2017
+    0x84000003 (hdrplus.PayloadFrames) with type 1 (int32) defined in section com.google.internal
+    0x84000004 (ProcessingMode) with type 0 (byte) defined in section com.google.internal
+    0x84000005 (thermal_throttling) with type 0 (byte) defined in section com.google.internal
+    0x84000006 (OutputIntent) with type 0 (byte) defined in section com.google.internal
+    0x84000007 (AvailableNonWarpedYuvSizes) with type 1 (int32) defined in section com.google.internal
+    0x84000008 (NonWarpedYuvStreamId) with type 1 (int32) defined in section com.google.internal
+    0x84000009 (SensorModeFullFov) with type 0 (byte) defined in section com.google.pixel.experimental2019
+    0x8400000a (NonWarpedCropRegion) with type 1 (int32) defined in section com.google.internal
+    0x8400000b (hdr.UsageMode) with type 0 (byte) defined in section com.google.internal
+    0x8400000c (SwDenoiseEnabled) with type 0 (byte) defined in section com.google.internal
+
+== Camera error traces (1): ==
+  
+  
+  ----- pid 481 at 2026-12-23 01:03:49 -----
+  Cmd line: /system/bin/cameraserver
+  
+  "cameraserver" sysTid=481
+    #00 pc 000000000005882f  /system/lib64/libbinder.so (android::IPCThreadState::talkWithDriver(bool)+319)
+    #01 pc 0000000000058b10  /system/lib64/libbinder.so (android::IPCThreadState::getAndExecuteCommand()+16)
+    #02 pc 00000000000595bf  /system/lib64/libbinder.so (android::IPCThreadState::joinThreadPool(bool)+63)
+    #03 pc 0000000000001c77  /system/bin/cameraserver (main+215)
+    #04 pc 0000000000050079  /apex/com.android.runtime/lib64/bionic/libc.so (__libc_init+89)
+  
+  "HwBinder:481_1" sysTid=527
+    #00 pc 00000000000b29e7  /apex/com.android.runtime/lib64/bionic/libc.so (__ioctl+7)
+    #01 pc 0000000000067b28  /apex/com.android.runtime/lib64/bionic/libc.so (ioctl+216)
+    #02 pc 0000000000052f44  /system/lib64/libhidlbase.so (android::hardware::IPCThreadState::getAndExecuteCommand()+228)
+    #03 pc 0000000000052d99  /system/lib64/libhidlbase.so (android::hardware::IPCThreadState::joinThreadPool(bool)+89)
+    #04 pc 0000000000052d37  /system/lib64/libhidlbase.so (android::hardware::PoolThread::threadLoop()+23)
+    #05 pc 0000000000013c49  /system/lib64/libutils.so (android::Thread::_threadLoop(void*)+313)
+    #06 pc 0000000000013489  /system/lib64/libutils.so (thread_data_t::trampoline(thread_data_t const*)+425)
+    #07 pc 00000000000c758a  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+58)
+    #08 pc 000000000005fd87  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+55)
+  
+  "HwBinder:481_2" sysTid=528
+    #00 pc 000000000005adf6  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+22)
+    #01 pc 000000000005f422  /apex/com.android.runtime/lib64/bionic/libc.so (__futex_wait_ex(void volatile*, bool, int, bool, timespec const*)+146)
+    #02 pc 00000000000c848b  /apex/com.android.runtime/lib64/bionic/libc.so (NonPI::MutexLockWithTimeout(pthread_mutex_internal_t*, bool, timespec const*)+299)
+    #03 pc 0000000000199715  /system/lib64/libcameraservice.so (android::Camera3Device::flush(long*)+53)
+    #04 pc 0000000000161cda  /system/lib64/libcameraservice.so (android::CameraDeviceClient::detachDevice()+202)
+    #05 pc 0000000000110b9a  /system/lib64/libcameraservice.so (android::Camera2ClientBase<android::CameraDeviceClientBase>::disconnect()+122)
+    #06 pc 00000000000eff0b  /system/lib64/libcameraservice.so (android::CameraService::disconnectClient(android::String8 const&, android::sp<android::CameraService::BasicClient>)+203)
+    #07 pc 00000000000efa29  /system/lib64/libcameraservice.so (android::CameraService::onDeviceStatusChanged(android::String8 const&, android::hardware::camera::common::V1_0::CameraDeviceStatus)+1129)
+    #08 pc 000000000011a91f  /system/lib64/libcameraservice.so (android::CameraProviderManager::removeProvider(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&)+1231)
+    #09 pc 0000000000070f17  /system/lib64/libhidlbase.so (android::hardware::hidl_binder_death_recipient::binderDied(android::wp<android::hardware::IBinder> const&)+103)
+    #10 pc 0000000000055e1c  /system/lib64/libhidlbase.so (android::hardware::BpHwBinder::reportOneDeath(android::hardware::BpHwBinder::Obituary const&)+124)
+    #11 pc 0000000000055d23  /system/lib64/libhidlbase.so (android::hardware::BpHwBinder::sendObituary()+211)
+    #12 pc 0000000000053e7b  /system/lib64/libhidlbase.so (android::hardware::IPCThreadState::getAndExecuteCommand()+4123)
+    #13 pc 0000000000052d99  /system/lib64/libhidlbase.so (android::hardware::IPCThreadState::joinThreadPool(bool)+89)
+    #14 pc 0000000000052d37  /system/lib64/libhidlbase.so (android::hardware::PoolThread::threadLoop()+23)
+    #15 pc 0000000000013c49  /system/lib64/libutils.so (android::Thread::_threadLoop(void*)+313)
+    #16 pc 0000000000013489  /system/lib64/libutils.so (thread_data_t::trampoline(thread_data_t const*)+425)
+    #17 pc 00000000000c758a  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+58)
+    #18 pc 000000000005fd87  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+55)
+  
+  "HwBinder:481_3" sysTid=533
+    #00 pc 00000000000b29e7  /apex/com.android.runtime/lib64/bionic/libc.so (__ioctl+7)
+    #01 pc 0000000000067b28  /apex/com.android.runtime/lib64/bionic/libc.so (ioctl+216)
+    #02 pc 0000000000052f44  /system/lib64/libhidlbase.so (android::hardware::IPCThreadState::getAndExecuteCommand()+228)
+    #03 pc 0000000000052d99  /system/lib64/libhidlbase.so (android::hardware::IPCThreadState::joinThreadPool(bool)+89)
+    #04 pc 0000000000052d37  /system/lib64/libhidlbase.so (android::hardware::PoolThread::threadLoop()+23)
+    #05 pc 0000000000013c49  /system/lib64/libutils.so (android::Thread::_threadLoop(void*)+313)
+    #06 pc 0000000000013489  /system/lib64/libutils.so (thread_data_t::trampoline(thread_data_t const*)+425)
+    #07 pc 00000000000c758a  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+58)
+    #08 pc 000000000005fd87  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+55)
+  
+  "Binder:481_1" sysTid=657
+    #00 pc 00000000000b29e7  /apex/com.android.runtime/lib64/bionic/libc.so (__ioctl+7)
+    #01 pc 0000000000067b28  /apex/com.android.runtime/lib64/bionic/libc.so (ioctl+216)
+    #02 pc 000000000005882f  /system/lib64/libbinder.so (android::IPCThreadState::talkWithDriver(bool)+319)
+    #03 pc 0000000000058b10  /system/lib64/libbinder.so (android::IPCThreadState::getAndExecuteCommand()+16)
+    #04 pc 00000000000595bf  /system/lib64/libbinder.so (android::IPCThreadState::joinThreadPool(bool)+63)
+    #05 pc 0000000000085557  /system/lib64/libbinder.so (android::PoolThread::threadLoop()+23)
+    #06 pc 0000000000013c49  /system/lib64/libutils.so (android::Thread::_threadLoop(void*)+313)
+    #07 pc 0000000000013489  /system/lib64/libutils.so (thread_data_t::trampoline(thread_data_t const*)+425)
+    #08 pc 00000000000c758a  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+58)
+    #09 pc 000000000005fd87  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+55)
+  
+  "Binder:481_2" sysTid=833
+    #00 pc 00000000000b29e7  /apex/com.android.runtime/lib64/bionic/libc.so (__ioctl+7)
+    #01 pc 0000000000067b28  /apex/com.android.runtime/lib64/bionic/libc.so (ioctl+216)
+    #02 pc 000000000005882f  /system/lib64/libbinder.so (android::IPCThreadState::talkWithDriver(bool)+319)
+    #03 pc 0000000000058b10  /system/lib64/libbinder.so (android::IPCThreadState::getAndExecuteCommand()+16)
+    #04 pc 00000000000595bf  /system/lib64/libbinder.so (android::IPCThreadState::joinThreadPool(bool)+63)
+    #05 pc 0000000000085557  /system/lib64/libbinder.so (android::PoolThread::threadLoop()+23)
+    #06 pc 0000000000013c49  /system/lib64/libutils.so (android::Thread::_threadLoop(void*)+313)
+    #07 pc 0000000000013489  /system/lib64/libutils.so (thread_data_t::trampoline(thread_data_t const*)+425)
+    #08 pc 00000000000c758a  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+58)
+    #09 pc 000000000005fd87  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+55)
+  
+  "Binder:481_3" sysTid=931
+    #00 pc 00000000000b29e7  /apex/com.android.runtime/lib64/bionic/libc.so (__ioctl+7)
+    #01 pc 0000000000067b28  /apex/com.android.runtime/lib64/bionic/libc.so (ioctl+216)
+    #02 pc 000000000005882f  /system/lib64/libbinder.so (android::IPCThreadState::talkWithDriver(bool)+319)
+    #03 pc 0000000000058b10  /system/lib64/libbinder.so (android::IPCThreadState::getAndExecuteCommand()+16)
+    #04 pc 00000000000595bf  /system/lib64/libbinder.so (android::IPCThreadState::joinThreadPool(bool)+63)
+    #05 pc 0000000000085557  /system/lib64/libbinder.so (android::PoolThread::threadLoop()+23)
+    #06 pc 0000000000013c49  /system/lib64/libutils.so (android::Thread::_threadLoop(void*)+313)
+    #07 pc 0000000000013489  /system/lib64/libutils.so (thread_data_t::trampoline(thread_data_t const*)+425)
+    #08 pc 00000000000c758a  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+58)
+    #09 pc 000000000005fd87  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+55)
+  
+  "Binder:481_4" sysTid=3431
+    #00 pc 00000000000b29e7  /apex/com.android.runtime/lib64/bionic/libc.so (__ioctl+7)
+    #01 pc 0000000000067b28  /apex/com.android.runtime/lib64/bionic/libc.so (ioctl+216)
+    #02 pc 000000000005882f  /system/lib64/libbinder.so (android::IPCThreadState::talkWithDriver(bool)+319)
+    #03 pc 0000000000058b10  /system/lib64/libbinder.so (android::IPCThreadState::getAndExecuteCommand()+16)
+    #04 pc 00000000000595bf  /system/lib64/libbinder.so (android::IPCThreadState::joinThreadPool(bool)+63)
+    #05 pc 0000000000085557  /system/lib64/libbinder.so (android::PoolThread::threadLoop()+23)
+    #06 pc 0000000000013c49  /system/lib64/libutils.so (android::Thread::_threadLoop(void*)+313)
+    #07 pc 0000000000013489  /system/lib64/libutils.so (thread_data_t::trampoline(thread_data_t const*)+425)
+    #08 pc 00000000000c758a  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+58)
+    #09 pc 000000000005fd87  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+55)
+  
+  "C3Dev-0-Status" sysTid=4646
+    #00 pc 000000000005adf8  /apex/com.android.runtime/lib64/bionic/libc.so (syscall+24)
+    #01 pc 000000000005f422  /apex/com.android.runtime/lib64/bionic/libc.so (__futex_wait_ex(void volatile*, bool, int, bool, timespec const*)+146)
+    #02 pc 00000000000c696a  /apex/com.android.runtime/lib64/bionic/libc.so (pthread_cond_timedwait+90)
+    #03 pc 00000000001cdfe4  /system/lib64/libcameraservice.so (android::camera3::StatusTracker::threadLoop()+212)
+    #04 pc 0000000000013bf0  /system/lib64/libutils.so (android::Thread::_threadLoop(void*)+224)
+    #05 pc 0000000000013489  /system/lib64/libutils.so (thread_data_t::trampoline(thread_data_t const*)+425)
+    #06 pc 00000000000c758a  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+58)
+    #07 pc 000000000005fd87  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+55)
+  
+  "C3Dev-0-ReqQueu" sysTid=4647
+    #00 pc 0000000000003bd6  /system/lib64/libutilscallstack.so (android::CallStack::update(int, int)+70)
+    #01 pc 000000000000457d  /system/lib64/libutilscallstack.so (android::ProcessCallStack::update()+589)
+    #02 pc 00000000001f5bd2  /system/lib64/libcameraservice.so (android::camera3::CameraTraces::saveTrace()+146)
+    #03 pc 000000000019e42a  /system/lib64/libcameraservice.so (android::Camera3Device::setErrorStateLockedV(char const*, __va_list_tag*)+394)
+    #04 pc 000000000019e4c7  /system/lib64/libcameraservice.so (android::Camera3Device::setErrorStateV(char const*, __va_list_tag*)+55)
+    #05 pc 00000000001a5dae  /system/lib64/libcameraservice.so (android::Camera3Device::RequestThread::setErrorState(char const*, ...)+270)
+    #06 pc 00000000001a56d0  /system/lib64/libcameraservice.so (android::Camera3Device::RequestThread::sendRequestsBatch()+864)
+    #07 pc 00000000001a6af6  /system/lib64/libcameraservice.so (android::Camera3Device::RequestThread::threadLoop()+726)
+    #08 pc 0000000000013bf0  /system/lib64/libutils.so (android::Thread::_threadLoop(void*)+224)
+    #09 pc 0000000000013489  /system/lib64/libutils.so (thread_data_t::trampoline(thread_data_t const*)+425)
+    #10 pc 00000000000c758a  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+58)
+    #11 pc 000000000005fd87  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+55)
+  
+  "[err-unknown-tid-4651]" sysTid=4651
+  
+  "HwBinder:481_4" sysTid=5957
+    #00 pc 00000000000b29e7  /apex/com.android.runtime/lib64/bionic/libc.so (__ioctl+7)
+    #01 pc 0000000000067b28  /apex/com.android.runtime/lib64/bionic/libc.so (ioctl+216)
+    #02 pc 0000000000052f44  /system/lib64/libhidlbase.so (android::hardware::IPCThreadState::getAndExecuteCommand()+228)
+    #03 pc 0000000000052d99  /system/lib64/libhidlbase.so (android::hardware::IPCThreadState::joinThreadPool(bool)+89)
+    #04 pc 0000000000052d37  /system/lib64/libhidlbase.so (android::hardware::PoolThread::threadLoop()+23)
+    #05 pc 0000000000013c49  /system/lib64/libutils.so (android::Thread::_threadLoop(void*)+313)
+    #06 pc 0000000000013489  /system/lib64/libutils.so (thread_data_t::trampoline(thread_data_t const*)+425)
+    #07 pc 00000000000c758a  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+58)
+    #08 pc 000000000005fd87  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+55)
+  
+  "HwBinder:481_5" sysTid=5958
+    #00 pc 00000000000b29e7  /apex/com.android.runtime/lib64/bionic/libc.so (__ioctl+7)
+    #01 pc 0000000000067b28  /apex/com.android.runtime/lib64/bionic/libc.so (ioctl+216)
+    #02 pc 0000000000052f44  /system/lib64/libhidlbase.so (android::hardware::IPCThreadState::getAndExecuteCommand()+228)
+    #03 pc 0000000000052d99  /system/lib64/libhidlbase.so (android::hardware::IPCThreadState::joinThreadPool(bool)+89)
+    #04 pc 0000000000052d37  /system/lib64/libhidlbase.so (android::hardware::PoolThread::threadLoop()+23)
+    #05 pc 0000000000013c49  /system/lib64/libutils.so (android::Thread::_threadLoop(void*)+313)
+    #06 pc 0000000000013489  /system/lib64/libutils.so (thread_data_t::trampoline(thread_data_t const*)+425)
+    #07 pc 00000000000c758a  /apex/com.android.runtime/lib64/bionic/libc.so (__pthread_start(void*)+58)
+    #08 pc 000000000005fd87  /apex/com.android.runtime/lib64/bionic/libc.so (__start_thread+55)
+  
+  ----- end 481 -----
+  
+
+**********Dumpsys from previous open session**********
+
+**********End of Dumpsys from previous open session**********
