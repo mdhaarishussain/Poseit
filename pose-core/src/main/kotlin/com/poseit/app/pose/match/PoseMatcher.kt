@@ -1,20 +1,45 @@
 package com.poseit.app.pose.match
 
 import com.poseit.app.pose.BodyPart
+import com.poseit.app.pose.Joint
 import com.poseit.app.pose.Skeleton
 
 /** Who should act on framing hints ("step left" vs "move the phone left"). */
 enum class FramingAudience { SUBJECT, PHOTOGRAPHER }
 
+/**
+ * How the guide was laid over the people, given when it follows them ([com.poseit.app.pose.scene.GuideFit]).
+ * @param scale size of the guide relative to the template's own frame
+ * @param shown per template figure, the joints inside the template's own frame: what the finished photo has to show
+ */
+class GuideContext(val scale: Float, val shown: List<Set<Joint>>)
+
+/**
+ * Match scores that count as "the pose is right", from data: landmarks of 34 stock photos of people posing and of the 99
+ * rendered sample pictures, each found with the lite and the full MediaPipe model and compared with its own template
+ * and with every other template of its category in which a hand, elbow, knee or foot is at least 38 cm elsewhere.
+ *
+ * | accepted (lite / full model)                         | EASY      | NORMAL      | STRICT      |
+ * |------------------------------------------------------|-----------|-------------|-------------|
+ * | the 19 photos whose person really is in the pose     | 79 / 84 % | 74 / 68 %   | 42 / 58 %   |
+ * | all 34 photos (15 show a visibly different pose)     | 53 / 56 % | 47 / 44 %   | 26 / 38 %   |
+ * | rendered pictures in which everybody is found        | 96 / 99 % | 90 / 92 %   | 86 / 89 %   |
+ * | an honest try, every limb off by 16 degrees (sigma)  | 99 %      | 97 %        | 88 %        |
+ * | other poses                                          | 9 / 9 %   | 3.3 / 2.6 % | 1.0 / 1.0 % |
+ *
+ * Somebody who just stands there with hanging arms passes at none of them, except for poses that are just that.
+ */
+object MatchThresholds {
+    const val EASY = 0.55f
+    const val NORMAL = 0.68f
+    const val STRICT = 0.80f
+}
+
 data class MatchConfig(
-    /** Joints below this visibility are treated as not seen. */
+    /** Joints below this visibility are treated as hidden: their estimated position counts less. */
     val minVisibility: Float = 0.5f,
-    /** Segment angle error (degrees) that still counts as perfect. */
-    val perfectWithinDeg: Float = 12f,
-    /** Segment angle error (degrees) at which a segment scores zero. */
-    val zeroAtDeg: Float = 55f,
     /** Overall score at/above which the pose counts as matched (the user's strictness setting) -> PERFECT hint. */
-    val perfectScore: Float = 0.80f,
+    val perfectScore: Float = MatchThresholds.NORMAL,
 )
 
 /**
@@ -108,43 +133,36 @@ object PoseMatcher {
      *
      * Never throws: empty lists, missing joints, NaN coordinates and odd configs all produce a valid result.
      *
-     * SCORING (per template figure and assigned person, everything in isotropic scene units, x * sceneAspect):
-     * - Segments: TORSO = mid-hip -> mid-shoulder, HEAD = mid-shoulder -> nose, SHOULDER_LINE = right -> left
-     *   shoulder, HIP_LINE = right -> left hip, limbs from their joint pairs; angles via [com.poseit.app.pose.limbAngle].
-     *   Midpoints only use the joints both poses show.
-     * - A template segment is REQUIRED when its joints exist, have visibility >= [MatchConfig.minVisibility] and lie
-     *   inside the scene (0..1). Shoulder/hip lines shorter than 25 % of their normal length (profile views)
-     *   and degenerate limbs are skipped.
-     * - `segmentScore` = 1 within [MatchConfig.perfectWithinDeg], 0 at >= [MatchConfig.zeroAtDeg], Hermite smoothstep
-     *   in between. The HEAD additionally loses score when the nose-to-shoulders distance differs (chin up/down).
-     * - `shape` = Σ(weight · segmentScore) / Σ(weight) over the required segments the person shows.
-     * - `worstFactor` = 1 − 0.5 · max over those segments of (weight / torsoWeight) · (1 − segmentScore). Without it a
-     *   completely wrong arm would still leave the weighted mean at ~0.82 (a "perfect" match at the default strictness).
-     * - `coverage` = visible required weight / required weight; `coverageFactor` = clamp((coverage − 0.4) / 0.5, 0, 1)^0.7.
-     * - `criticalFactor` = 0.7 if the template needs the head (nose) and it is missing, × 0.8 if it needs the feet
-     *   (ankles) and they are missing, else 1: a photo with the head or feet cut off is never a match.
-     * - `framing` (0..1) = offsetScore · sizeScore: the person's torso anchor vs the template's, offset normalised by
-     *   the template body height (perfect ≤ 0.06, zero ≥ 0.5), and the median segment-length ratio (perfect within
-     *   6 %, zero at 60 %).
-     * - `figureScore` = shape · worstFactor · coverageFactor · criticalFactor · (0.75 + 0.25 · framing).
-     * - Overall score = mean of the figure scores; figures without a person score 0.
+     * SCORING (per template figure and assigned person, in isotropic scene units, x * sceneAspect)
+     * - Segments: TORSO = mid-hip -> mid-shoulder, HEAD = mid-shoulder -> nose, SHOULDER_LINE = right -> left shoulder,
+     *   HIP_LINE = right -> left hip, limbs from their joint pairs.
+     * - A template segment is REQUIRED when the finished photo shows it: its joints are in the template's own frame
+     *   ([GuideContext.shown]), or in the scene when the user placed the guide. Hips of a portrait and arms that leave
+     *   the picture are compared when seen but not missed otherwise.
+     * - Each segment scores 1 within a tolerance and 0 beyond a limit (degrees), smooth in between. A limb that points
+     *   at the camera is judged by where its end is, not by its angle. Hidden joints count with less weight.
+     * - `shape` = weighted mean of the segment scores. `worstFactor` = 1 - 0.35 * the worst limb's error, so one
+     *   plainly wrong arm fails although everything else is right.
+     * - `progress` = how far the person has come from plain standing to the pose, over the limbs that make this pose.
+     *   Without it "one foot on the wall" would be matched by anybody standing in front of the camera.
+     * - Cut-off heads and legs, and showing the back instead of the front, multiply the score down.
+     * - Where the person stands and how big they are hardly matters: from half to nearly twice the guide's size is fine.
+     * - Overall score = mean of the figure scores. A figure without a person scores 0, unless it stands so close to
+     *   another one that MediaPipe regularly sees the two as one body (a hug); then it is left out.
      *
-     * MULTI-PERSON: people are assigned to figures by exhaustive search minimising
-     * Σ (1 − shape · worstFactor · coverageFactor) + 0.5 · min(centreDistance / templateBodyHeight, 4);
-     * every figure gets a person while people remain.
+     * MULTI-PERSON: people are assigned to figures by exhaustive search over pose similarity and distance; every figure
+     * gets a person while people remain.
      *
-     * HINTS (at most 3, most severe first, never empty): NO_PERSON, MISSING_PERSON, VISIBILITY (cut-off or hidden
-     * joints), POSE (worst weighted segments, anatomical side, image directions converted with the person's facing),
-     * FRAMING (position / size / cropping), or a single PERFECT when score >= [MatchConfig.perfectScore] and every
-     * figure has a person. Multi-person hints are prefixed "Person N: ", numbered left to right as shown on screen
-     * (the template's scene order, reversed when [mirroredView] is true).
+     * HINTS (at most 3, most useful first, never empty): see [HintBuilder]; a single PERFECT when the score reaches
+     * [MatchConfig.perfectScore] and nobody is missing.
      *
      * @param templateFigures template figures in SCENE space (see [com.poseit.app.pose.scene.SceneMapping.templateToScene])
      * @param detected detected people in SCENE space (see [com.poseit.app.pose.detect.LandmarkMapping.toScene])
      * @param sceneAspect scene width / height – needed to measure angles correctly
      * @param audience who acts on framing hints
      * @param mirroredView true when the user sees the scene mirrored (front-camera preview); only affects the
-     *   left-to-right "Person N" numbering, never the anatomical sides or the scoring
+     *   naming of people from left to right, never the anatomical sides or the scoring
+     * @param guide how the guide follows the people; null when the user placed it
      */
     fun match(
         templateFigures: List<Skeleton>,
@@ -153,8 +171,9 @@ object PoseMatcher {
         audience: FramingAudience = FramingAudience.SUBJECT,
         config: MatchConfig = MatchConfig(),
         mirroredView: Boolean = false,
+        guide: GuideContext? = null,
     ): MatchResult = try {
-        compute(templateFigures, detected, sceneAspect, audience, config, mirroredView)
+        compute(templateFigures, detected, sceneAspect, audience, config, mirroredView, guide)
     } catch (e: RuntimeException) {
         // Last line of defence for the camera loop: a bad frame must never crash the app.
         MatchResult(
@@ -165,7 +184,7 @@ object PoseMatcher {
         )
     }
 
-    private const val FALLBACK_TEXT = "Match the outline"
+    private const val FALLBACK_TEXT = "Copy the outline"
 
     private fun compute(
         templateFigures: List<Skeleton>,
@@ -174,14 +193,15 @@ object PoseMatcher {
         audience: FramingAudience,
         config: MatchConfig,
         mirroredView: Boolean,
+        guide: GuideContext?,
     ): MatchResult {
         val aspect = MatchGeometry.sanitizeAspect(sceneAspect)
         val cfg = sanitize(config)
-        val templates = templateFigures.mapIndexed { i, s -> TemplateInfo(i, MatchGeometry.sanitize(s), aspect, cfg.minVisibility) }
+        val templates = templateFigures.mapIndexed { i, s -> TemplateInfo(i, MatchGeometry.sanitize(s), aspect, cfg.minVisibility, guide?.shown?.getOrNull(i)) }
         val people = detected.mapIndexedNotNull { i, s ->
             DetectionInfo(i, MatchGeometry.sanitize(s), aspect, cfg.minVisibility).takeIf { it.hasUsableJoint }
         }
-        val hints = HintBuilder(audience, templates, mirroredView)
+        val hints = HintBuilder(audience, templates, mirroredView, guideFollows = guide != null)
 
         if (templates.isEmpty()) {
             return MatchResult(0f, emptyList(), listOf(if (people.isEmpty()) hints.noPerson() else hints.noPose()), people.size)
@@ -190,7 +210,7 @@ object PoseMatcher {
             return MatchResult(0f, templates.map { it.unassignedMatch() }, listOf(hints.noPerson()), 0)
         }
 
-        val evals = templates.map { t -> people.map { d -> PairEval(t, d, cfg) } }
+        val evals = templates.map { t -> people.map { d -> PairEval(t, d, guide?.scale ?: 1f) } }
         val cost = Array(templates.size) { i ->
             val t = templates[i]
             FloatArray(people.size) { j ->
@@ -202,24 +222,34 @@ object PoseMatcher {
         val assignment = Assignment.solve(cost, people.size)
         val assigned = templates.indices.map { i -> assignment[i].takeIf { it >= 0 }?.let { evals[i][it] } }
 
+        // Two people in a tight hug are often seen as one body. Whoever is hidden that way isn't asked for.
+        val expected = templates.indices.filter { i -> assigned[i] != null || !hiddenByNeighbour(i, templates, assigned) }
+
         val figures = assigned.mapIndexed { i, e -> e?.toFigureMatch() ?: templates[i].unassignedMatch() }
-        val score = (figures.sumOf { it.score.toDouble() } / figures.size).toFloat().coerceIn(0f, 1f)
-        val matched = score >= cfg.perfectScore && assigned.all { it != null }
-        val hintList = if (matched) listOf(hints.perfect()) else hints.build(assigned)
+        val score = (expected.sumOf { figures[it].score.toDouble() } / expected.size).toFloat().coerceIn(0f, 1f)
+        val matched = score >= cfg.perfectScore && expected.all { assigned[it] != null }
+        val hintList = if (matched) listOf(hints.perfect()) else hints.build(assigned, expected.size)
         return MatchResult(score, figures, hintList, people.size)
     }
+
+    private fun hiddenByNeighbour(figure: Int, templates: List<TemplateInfo>, assigned: List<PairEval?>): Boolean {
+        val t = templates[figure]
+        return templates.any { o ->
+            o.index != figure && assigned[o.index] != null && t.centre.distanceTo(o.centre) < OVERLAP_UNITS * (t.unit + o.unit) / 2f
+        }
+    }
+
+    /** Figures whose torsos are closer than this many torso lengths are regularly detected as one person. */
+    private const val OVERLAP_UNITS = 0.8f
 
     /** Normalised centre distance cap used by the assignment cost. */
     private const val MAX_ASSIGN_DISTANCE = 4f
 
     private fun sanitize(c: MatchConfig): MatchConfig {
         val defaults = MatchConfig()
-        val minVis = if (c.minVisibility.isFinite()) c.minVisibility.coerceIn(0f, 1f) else defaults.minVisibility
-        val perfect = if (c.perfectWithinDeg.isFinite() && c.perfectWithinDeg >= 0f) c.perfectWithinDeg.coerceAtMost(179f)
-        else defaults.perfectWithinDeg
-        val zero = if (c.zeroAtDeg.isFinite() && c.zeroAtDeg > perfect) c.zeroAtDeg.coerceAtMost(180f)
-        else maxOf(defaults.zeroAtDeg, perfect + 1f)
-        val perfectScore = if (c.perfectScore.isFinite()) c.perfectScore.coerceIn(0f, 1f) else defaults.perfectScore
-        return MatchConfig(minVis, perfect, zero, perfectScore)
+        return MatchConfig(
+            minVisibility = if (c.minVisibility.isFinite()) c.minVisibility.coerceIn(0.01f, 1f) else defaults.minVisibility,
+            perfectScore = if (c.perfectScore.isFinite()) c.perfectScore.coerceIn(0f, 1f) else defaults.perfectScore,
+        )
     }
 }

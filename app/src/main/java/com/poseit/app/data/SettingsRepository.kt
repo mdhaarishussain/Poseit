@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.poseit.app.pose.match.MatchThresholds
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.math.abs
@@ -15,7 +16,11 @@ import kotlin.math.abs
 enum class GuideStyle(val label: String) { OUTLINE("Outline"), PICTURE("See-through picture"), OFF("Off") }
 
 /** How closely you have to match before the photo is taken. [threshold] is a match score, 0..1. */
-enum class Strictness(val label: String, val threshold: Float) { EASY("Easy", 0.60f), NORMAL("Normal", 0.70f), STRICT("Strict", 0.82f) }
+enum class Strictness(val label: String, val threshold: Float) {
+    EASY("Easy", MatchThresholds.EASY),
+    NORMAL("Normal", MatchThresholds.NORMAL),
+    STRICT("Strict", MatchThresholds.STRICT),
+}
 
 enum class GridType(val label: String) { NONE("Off"), THIRDS("Rule of thirds"), GOLDEN("Golden ratio"), CENTER("Centre cross") }
 

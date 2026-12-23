@@ -13,7 +13,10 @@ class CaptureCoachTest {
         holdMillis = 700L,
         countdownSeconds = 3,
         cooldownMillis = 2500L,
+        holdMargin = 0.08f,
+        holdGraceMillis = 250L,
         abortMargin = 0.12f,
+        abortGraceMillis = 500L,
     )
 
     private fun countdown(s: CaptureState): CaptureState.Countdown {
@@ -47,29 +50,72 @@ class CaptureCoachTest {
         c.onCaptured(9000)
         assertEquals(CaptureState.Cooldown(0f), c.state)
         assertEquals(CaptureState.Cooldown(0.5f), c.update(0.95f, 10250))
-        // Cooldown over: holding again straight away because the score is still high.
-        assertEquals(CaptureState.Holding(0f), c.update(0.95f, 11500))
+        // Cooldown over, but the person is still in the same pose: no second photo until they have left it once.
+        assertEquals(CaptureState.Idle, c.update(0.95f, 11500))
+        assertEquals(CaptureState.Idle, c.update(0.95f, 60_000))
+        assertEquals(CaptureState.Idle, c.update(0.5f, 60_100))
+        assertEquals(CaptureState.Holding(0f), c.update(0.95f, 60_200))
     }
 
     @Test
-    fun holdRestartsWhenTheScoreDips() {
+    fun theHoldForgivesSmallAndShortDips() {
+        val c = CaptureCoach(settings)
+        c.update(0.81f, 0)
+        // A little below the threshold is nobody standing perfectly still.
+        assertTrue(c.update(0.73f, 300) is CaptureState.Holding)
+        // A deep dip for one or two frames is a trembling landmark.
+        assertTrue(c.update(0.4f, 400) is CaptureState.Holding)
+        assertTrue(c.update(0.4f, 600) is CaptureState.Holding)
+        assertTrue(c.update(0.79f, 640) is CaptureState.Holding)
+        countdown(c.update(0.79f, 700))
+    }
+
+    @Test
+    fun theCountdownNeverStartsInTheMiddleOfADip() {
         val c = CaptureCoach(settings)
         c.update(0.9f, 0)
         c.update(0.9f, 600)
-        assertEquals(CaptureState.Idle, c.update(0.79f, 650))
-        assertEquals(CaptureState.Holding(0f), c.update(0.9f, 700))
-        assertTrue(c.update(0.9f, 1300) is CaptureState.Holding)
-        assertTrue(c.update(0.9f, 1400) is CaptureState.Countdown)
+        assertEquals(CaptureState.Holding(1f), c.update(0.4f, 750))
+        countdown(c.update(0.9f, 780))
     }
 
     @Test
-    fun autoCountdownAbortsWhenScoreDropsTooFar() {
+    fun leavingThePoseEndsTheHold() {
+        val c = CaptureCoach(settings)
+        c.update(0.9f, 0)
+        c.update(0.5f, 200)
+        assertTrue(c.update(0.5f, 440) is CaptureState.Holding)
+        assertEquals(CaptureState.Idle, c.update(0.5f, 460))
+        // The next hold starts from zero and needs the full threshold.
+        assertEquals(CaptureState.Idle, c.update(0.79f, 500))
+        assertEquals(CaptureState.Holding(0f), c.update(0.8f, 600))
+        assertTrue(c.update(0.9f, 1200) is CaptureState.Holding)
+        countdown(c.update(0.9f, 1300))
+    }
+
+    @Test
+    fun autoCountdownAbortsOnlyWhenThePoseIsGivenUp() {
         val c = CaptureCoach(settings)
         c.update(0.9f, 0)
         countdown(c.update(0.9f, 700))
         countdown(c.update(0.69f, 1200)) // 0.69 >= 0.68: keep going
-        assertEquals(CaptureState.Idle, c.update(0.6f, 1500))
+        countdown(c.update(0.3f, 1300)) // gone for a moment
+        countdown(c.update(0.3f, 1700))
+        countdown(c.update(0.9f, 1750))
+        countdown(c.update(0.6f, 1800))
+        assertEquals(CaptureState.Idle, c.update(0.6f, 2300))
         assertEquals(CaptureState.Idle, c.update(0.6f, 5000))
+    }
+
+    @Test
+    fun resetAllowsAnotherPhotoOfTheSamePose() {
+        val c = CaptureCoach(settings.copy(countdownSeconds = 0))
+        c.update(0.9f, 0)
+        assertEquals(CaptureState.Capture, c.update(0.9f, 700))
+        c.onCaptured(800)
+        // The person looked at the photo and closed it: they may want another one of the same pose.
+        c.reset()
+        assertEquals(CaptureState.Holding(0f), c.update(0.9f, 900))
     }
 
     @Test
@@ -222,8 +268,13 @@ class CaptureCoachTest {
     @Test
     fun repeatedAutoCapturesRespectTheCooldown() {
         val c = CaptureCoach(settings)
-        val captures = drive(c, 0, 20_000, score = 1f)
-        assertTrue(captures.size >= 2)
+        // Standing in the pose for ever gives one photo; leaving it for a moment after each one gives more.
+        assertEquals(1, drive(c, 0, 20_000, score = 1f).size)
+        c.update(0.2f, 20_000)
+        val captures = drive(c, 20_100, 6_000, score = 1f).toMutableList()
+        c.update(0.2f, 26_200)
+        captures += drive(c, 26_300, 8_000, score = 1f)
+        assertEquals(2, captures.size)
         captures.zipWithNext { a, b ->
             assertTrue("gap ${b - a}", b - a >= settings.cooldownMillis + settings.holdMillis + settings.countdownSeconds * 1000L)
         }
@@ -263,7 +314,9 @@ class CaptureCoachTest {
         c.onCaptured(0)
         assertEquals(CaptureState.Cooldown(0f), c.state)
         assertTrue(c.update(1f, 1000) is CaptureState.Cooldown)
-        assertTrue(c.update(1f, 2600) is CaptureState.Holding)
+        assertEquals(CaptureState.Idle, c.update(1f, 2600))
+        c.update(0.3f, 2700)
+        assertTrue(c.update(1f, 2800) is CaptureState.Holding)
     }
 
     @Test

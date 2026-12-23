@@ -1,6 +1,7 @@
 package com.poseit.app.pose.scene
 
 import com.poseit.app.pose.Box
+import com.poseit.app.pose.Joint
 import com.poseit.app.pose.PoseTemplate
 import com.poseit.app.pose.Skeleton
 import com.poseit.app.pose.Vec2
@@ -96,6 +97,11 @@ object SceneMapping {
                 unit = figure.unit * mapper.unitScale,
             )
         }
+    }
+
+    /** Per figure, the joints inside the template's own frame: the part of the body the finished photo shows. */
+    fun jointsInFrame(template: PoseTemplate, mirrored: Boolean = false): List<Set<Joint>> = template.figures.map { figure ->
+        (if (mirrored) figure.mirrored() else figure).points.filterValues { it.x in 0f..1f && it.y in 0f..1f }.keys
     }
 
     private fun sanitizeAspect(aspect: Float): Float =

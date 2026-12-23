@@ -1,29 +1,37 @@
 package com.poseit.app.pose.coach
 
+import com.poseit.app.pose.match.MatchThresholds
+
 /**
  * Settings for hands-free capture.
  * @param autoCapture take the photo automatically when the pose matches
- * @param threshold match score (0..1) that counts as "matched"
- * @param holdMillis how long the score must stay >= threshold before the countdown starts
+ * @param threshold match score (0..1) that counts as "matched" and starts the hold
+ * @param holdMillis how long the pose has to be held before the countdown starts
  * @param countdownSeconds countdown length (0 = capture immediately after the hold)
  * @param cooldownMillis pause after a capture before auto-capture can trigger again
- * @param abortMargin during an AUTO countdown, if the score drops below threshold - abortMargin the countdown is
- *   cancelled (the manual self-timer is never cancelled)
+ * @param holdMargin once the hold has started, the score may be this much below the threshold: nobody stands perfectly
+ *   still, and landmarks tremble
+ * @param holdGraceMillis a deeper dip during the hold is forgiven when it is shorter than this
+ * @param abortMargin an AUTO countdown is cancelled only when the score stays below threshold - abortMargin for
+ *   [abortGraceMillis]: the pose has clearly been given up (the manual self-timer is never cancelled)
  */
 data class CoachSettings(
     val autoCapture: Boolean = true,
-    val threshold: Float = 0.80f,
+    val threshold: Float = MatchThresholds.NORMAL,
     val holdMillis: Long = 700L,
     val countdownSeconds: Int = 3,
     val cooldownMillis: Long = 2500L,
-    val abortMargin: Float = 0.12f,
+    val holdMargin: Float = 0.08f,
+    val holdGraceMillis: Long = 250L,
+    val abortMargin: Float = 0.2f,
+    val abortGraceMillis: Long = 500L,
 )
 
 sealed interface CaptureState {
     /** Waiting for a match. */
     data object Idle : CaptureState
 
-    /** Score is above threshold; [progress] 0..1 until the countdown starts. */
+    /** The pose matches and is being held; [progress] 0..1 until the countdown starts. */
     data class Holding(val progress: Float) : CaptureState
 
     /**
@@ -51,10 +59,10 @@ sealed interface CaptureState {
  * (or on a ~30 Hz ticker) with the latest match score.
  *
  * Timelines:
- * - AUTO: Idle -> Holding (score >= threshold continuously for holdMillis) -> Countdown(countdownSeconds) -> Capture
- *   (exactly once) -> Cooldown(0f) until [onCaptured] -> Cooldown(progress) for cooldownMillis -> Idle. The auto
- *   countdown is aborted (back to Idle) when the score drops below threshold - abortMargin; with countdownSeconds = 0
- *   the hold goes straight to Capture.
+ * - AUTO: Idle -> Holding (from the first score >= threshold; small or short dips don't end it) -> Countdown
+ *   -> Capture (exactly once) -> Cooldown(0f) until [onCaptured] -> Cooldown(progress) for cooldownMillis -> Idle. The auto
+ *   countdown is aborted (back to Idle) only when the pose is clearly given up; with countdownSeconds = 0 the hold
+ *   goes straight to Capture. After a photo the person has to leave the pose once before the next automatic one.
  * - MANUAL ([startTimer]): Countdown(manual) -> Capture -> [onCaptured] -> next interval Countdown (shot + 1) while
  *   shots remain (0 = unlimited) -> Cooldown when the session is over. The score is ignored and never aborts it.
  *
@@ -75,6 +83,12 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
     private var countdownManual = false
     private var cooldownStartMs = 0L
 
+    /** Since when the score has been too low for the hold or the countdown, or [NEVER]. */
+    private var lowSinceMs = NEVER
+
+    /** A photo of this pose was just taken: auto-capture waits until the person has left the pose. */
+    private var mustLeave = false
+
     private var sessionActive = false
     private var sessionShots = 1
     private var sessionInterval = 3
@@ -89,14 +103,25 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
         return current
     }
 
+    /** True when the score has been below [limit] for longer than [graceMillis]. */
+    private fun lost(score: Float, limit: Float, graceMillis: Long, now: Long): Boolean {
+        if (score >= limit) {
+            lowSinceMs = NEVER
+            return false
+        }
+        if (lowSinceMs == NEVER) lowSinceMs = now
+        return now - lowSinceMs >= graceMillis
+    }
+
     private fun step(score: Float, now: Long): CaptureState {
         val cfg = settings
+        if (mustLeave && phase != Phase.AWAITING_CAPTURE && score < cfg.threshold - cfg.holdMargin) mustLeave = false
         return when (phase) {
             // Capture was handed out; wait for the app to confirm so one match can never shoot twice.
             Phase.AWAITING_CAPTURE -> CaptureState.Cooldown(0f)
 
             Phase.COUNTDOWN -> {
-                if (!countdownManual && (!cfg.autoCapture || score < cfg.threshold - cfg.abortMargin)) {
+                if (!countdownManual && (!cfg.autoCapture || lost(score, cfg.threshold - cfg.abortMargin, cfg.abortGraceMillis, now))) {
                     goIdle()
                     return idleStep(score, now)
                 }
@@ -120,7 +145,7 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
             }
 
             Phase.HOLDING -> {
-                if (!cfg.autoCapture || score < cfg.threshold) {
+                if (!cfg.autoCapture || lost(score, cfg.threshold - cfg.holdMargin, cfg.holdGraceMillis, now)) {
                     goIdle()
                     CaptureState.Idle
                 } else {
@@ -134,8 +159,9 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
 
     private fun idleStep(score: Float, now: Long): CaptureState {
         val cfg = settings
-        if (!cfg.autoCapture || score < cfg.threshold) return CaptureState.Idle
+        if (!cfg.autoCapture || mustLeave || score < cfg.threshold) return CaptureState.Idle
         phase = Phase.HOLDING
+        lowSinceMs = NEVER
         holdStartMs = now
         return holdingStep(now)
     }
@@ -143,7 +169,8 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
     private fun holdingStep(now: Long): CaptureState {
         val cfg = settings
         val elapsed = (now - holdStartMs).coerceAtLeast(0L)
-        if (cfg.holdMillis > 0L && elapsed < cfg.holdMillis) {
+        // Never start the countdown in the middle of a dip.
+        if (cfg.holdMillis > 0L && (elapsed < cfg.holdMillis || lowSinceMs != NEVER)) {
             return CaptureState.Holding((elapsed.toFloat() / cfg.holdMillis).coerceIn(0f, 1f))
         }
         // Held long enough: start the auto countdown (or shoot straight away).
@@ -153,6 +180,7 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
 
     private fun startCountdown(now: Long, seconds: Int, manual: Boolean) {
         phase = Phase.COUNTDOWN
+        lowSinceMs = NEVER
         countdownStartMs = now
         countdownMs = seconds.coerceAtLeast(0) * 1000L
         countdownManual = manual
@@ -229,16 +257,22 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
             sessionActive = false
         }
         phase = Phase.COOLDOWN
+        mustLeave = true
         cooldownStartMs = nowMillis
         current = CaptureState.Cooldown(0f)
     }
 
-    /** Back to Idle (e.g. pose changed, screen paused). */
+    /** Back to Idle and ready for the next photo (e.g. pose changed, screen paused, the last photo was looked at). */
     fun reset() {
         sessionActive = false
         sessionShots = 1
         shotsTaken = 0
+        mustLeave = false
         goIdle()
         current = CaptureState.Idle
+    }
+
+    private companion object {
+        const val NEVER = Long.MIN_VALUE
     }
 }
