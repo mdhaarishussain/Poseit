@@ -57,6 +57,20 @@ class GuideRendererTest {
     }
 
     @Test
+    fun cameraOutlineIsThickAndNearlyEmpty() {
+        val m = mask { x, y -> x in 60 until 140 && y in 60 until 240 }
+        val px = GuideRenderer.render(m, width, height, GuideRenderer.CAMERA)!!
+        val row = 150 * width
+        assertEquals(13, alpha(px[row + 100])) // 5 % white
+        // 0.9 % of 300 px = 2.7 px of line, centred on the contour between x = 59 and x = 60.
+        assertEquals(0xFFFFFFFF.toInt(), px[row + 59])
+        assertEquals(0xFFFFFFFF.toInt(), px[row + 60])
+        assertTrue(alpha(px[row + 61]) > 60 && gray(px[row + 61]) == 255)
+        assertTrue("dark rim", alpha(px[row + 57]) > 60 && gray(px[row + 57]) < 60)
+        assertEquals(0, px[row + 50])
+    }
+
+    @Test
     fun noOutlineAlongTheImageBorder() {
         // A person cut off by the bottom of the frame.
         val m = mask { x, y -> x in 60 until 140 && y >= 200 }

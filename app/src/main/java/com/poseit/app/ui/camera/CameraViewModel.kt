@@ -2,13 +2,9 @@ package com.poseit.app.ui.camera
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Matrix
 import android.os.SystemClock
 import android.util.Log
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -28,7 +24,9 @@ import com.poseit.app.data.PhotoRepository
 import com.poseit.app.data.PoseRepository
 import com.poseit.app.data.SettingsRepository
 import com.poseit.app.detect.DetectionResult
+import com.poseit.app.detect.GuideImages
 import com.poseit.app.detect.PoseDetector
+import com.poseit.app.pose.Joint
 import com.poseit.app.pose.PoseTemplate
 import com.poseit.app.pose.Skeleton
 import com.poseit.app.pose.coach.CaptureCoach
@@ -36,6 +34,7 @@ import com.poseit.app.pose.coach.CaptureState
 import com.poseit.app.pose.coach.CoachSettings
 import com.poseit.app.pose.detect.LandmarkSmoother
 import com.poseit.app.pose.match.CoachHint
+import com.poseit.app.pose.match.GuideContext
 import com.poseit.app.pose.match.HintKind
 import com.poseit.app.pose.match.LightingAnalyzer
 import com.poseit.app.pose.match.LightingIssue
@@ -43,6 +42,8 @@ import com.poseit.app.pose.match.LumaGrid
 import com.poseit.app.pose.match.MatchConfig
 import com.poseit.app.pose.match.MatchResult
 import com.poseit.app.pose.match.PoseMatcher
+import com.poseit.app.pose.scene.GuideFit
+import com.poseit.app.pose.scene.GuideFollower
 import com.poseit.app.pose.scene.OverlayTransform
 import com.poseit.app.pose.scene.SceneMapping
 import com.poseit.app.voice.VoiceCoach
@@ -75,17 +76,15 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.File
+import kotlin.concurrent.thread
 import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.roundToInt
 
 /**
  * State holder of the live pose-guide camera.
  *
  * Owns the pose detector (recreated when the model or the number of people changes), the landmark smoother,
- * the matcher pipeline, the capture coach (auto-capture, self-timer, photoshoot), the voice coach and the
- * level sensor. Detection results are processed on a single-threaded pipeline dispatcher; everything the
+ * the matcher pipeline, the guide that follows the person, the capture coach (auto-capture, self-timer,
+ * photoshoot), the voice coach and the level sensor. Detection results are processed on a single-threaded pipeline dispatcher; everything the
  * screen draws per frame is published through dedicated high-frequency flows ([live], [transform],
  * [capture], [tilt]) so the screen can read them inside draw lambdas without recomposing.
  *
@@ -109,9 +108,11 @@ class CameraViewModel(
     private val coach = CaptureCoach()
     private val hintStabilizer = HintStabilizer()
     private val handRaise = HandRaiseDetector()
+    private val follower = GuideFollower()
+    private val guideImages = GuideImages(appContext)
 
     /** Serial dispatcher that owns the detection -> matching -> coaching pipeline (coach, smoother, stabilisers). */
-    private val pipeline = Dispatchers.Default.limitedParallelism(1)
+    internal val pipeline = Dispatchers.Default.limitedParallelism(1)
 
     /** viewModelScope that logs instead of crashing when something unexpected throws. */
     private val scope = CoroutineScope(
@@ -143,7 +144,7 @@ class CameraViewModel(
     val ui: StateFlow<CameraUiState> = _ui.asStateFlow()
 
     private val _transform = MutableStateFlow(OverlayTransform.IDENTITY)
-    /** User adjustment of the pose overlay. High frequency while dragging: read it in draw lambdas. */
+    /** Where the guide is. It follows the person ([CameraUiState.autoFit]) or stays where the user put it. High frequency: read it in draw lambdas. */
     val transform: StateFlow<OverlayTransform> = _transform.asStateFlow()
 
     private val _live = MutableStateFlow(LiveFrame.EMPTY)
@@ -164,12 +165,17 @@ class CameraViewModel(
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** Overall match in percent while somebody is matched against a pose, else null. */
-    val scorePercent: StateFlow<Int?> = _live
-        .map { frame ->
-            frame.match.takeIf { it.peopleDetected > 0 && it.figures.isNotEmpty() }
-                ?.let { (it.score * 100f).roundToInt().coerceIn(0, 100) }
+    /**
+     * How close the pose is to a photo, for the ring round the shutter: 100 = good enough, which it stays while the pose
+     * is being held. Null while nobody is matched against a pose.
+     */
+    val scorePercent: StateFlow<Int?> = combine(_live, settings, _capture) { frame, s, state ->
+        when {
+            frame.match.peopleDetected == 0 || frame.match.figures.isEmpty() -> null
+            state is CaptureState.Holding || state is CaptureState.Countdown && !state.manual -> 100
+            else -> percentOf(frame.match.score, s.strictness.threshold)
         }
+    }
         .distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
@@ -203,6 +209,10 @@ class CameraViewModel(
     @Volatile private var sceneLockRequested = false
     @Volatile private var latestScore = 0f
     @Volatile private var lastDetectionAt = Long.MIN_VALUE
+    @Volatile private var lastFrameAt = Long.MIN_VALUE
+
+    /** Raised to replace the detector although model and number of people stay the same. */
+    private val detectorRestarts = MutableStateFlow(0)
     @Volatile private var sceneCache: SceneCache? = null
     /** Photos saved by this screen; main thread. */
     private var photosSaved = 0
@@ -224,7 +234,11 @@ class CameraViewModel(
     private var sessionShot = 1
     private var sessionTotal = 1
     private var lastLightingIssue: LightingIssue? = null
-    private var lastDetectorErrorAt = Long.MIN_VALUE
+
+    /** Where the guide belongs for the people of the last frame; null while nobody is seen. */
+    private var guideTarget: OverlayTransform? = null
+    private var shownJoints: ShownJoints? = null
+    private var watchdogRestarted = false
 
     private var imageJob: Job? = null
 
@@ -237,6 +251,7 @@ class CameraViewModel(
         observeVoiceSetting()
         observeQuickSettings()
         observeCameraError()
+        observeAnalysis()
     }
 
     // ------------------------------------------------------------------ screen lifecycle
@@ -249,6 +264,8 @@ class CameraViewModel(
         if (value) {
             // The last photo may have been deleted in the gallery / viewer meanwhile.
             scope.launch { loadLastPhoto() }
+            // Whatever kept body tracking from working may be over (memory, another app using the processor).
+            if (_ui.value.detectorError != null) restartDetector()
         } else {
             sceneLockRequested = false
             safely { voice.stop() }
@@ -262,6 +279,7 @@ class CameraViewModel(
      */
     fun onFrame(bitmap: Bitmap, timestampMs: Long, aspect: SceneAspect) {
         if (!active.value) return
+        lastFrameAt = SystemClock.uptimeMillis()
         try {
             // Under the lock so a detector is never fed while (or after) it is being closed.
             synchronized(detectorLock) { detector?.detectLive(bitmap, timestampMs, aspect.ratio) }
@@ -412,7 +430,7 @@ class CameraViewModel(
         _transform.update(change)
     }
 
-    /** True: the guide follows the person again ("Fit to me"). */
+    /** True: the guide follows the person again ("Fit to me"). It glides there from where it is. */
     fun setAutoFit(on: Boolean) {
         _ui.update { it.copy(autoFit = on) }
     }
@@ -421,8 +439,16 @@ class CameraViewModel(
 
     // ------------------------------------------------------------------ after the shot
 
-    /** Keeps the photo and goes back to the preview. */
-    fun closeReview() = _ui.update { it.copy(review = null) }
+    /** Keeps the photo and goes back to the preview, ready for the next one. */
+    fun closeReview() {
+        _ui.update { it.copy(review = null) }
+        scope.launch(pipeline) {
+            if (captureInFlight) return@launch
+            safely { coach.reset() }
+            hintStabilizer.reset()
+            handRaise.reset()
+        }
+    }
 
     /** "Retake": deletes the photo just taken and goes back to the preview. */
     fun deleteReviewed() {
@@ -452,7 +478,7 @@ class CameraViewModel(
     /** Shutter button / volume key: stops a running session, else starts the timer or takes a photo now. */
     fun onShutterPressed() {
         scope.launch(pipeline) {
-            if (captureInFlight) return@launch
+            if (captureInFlight || _ui.value.review != null) return@launch
             val now = SystemClock.uptimeMillis()
             if (safely { coach.isSessionActive } == true) {
                 safely { coach.cancel() }
@@ -489,13 +515,14 @@ class CameraViewModel(
 
     override fun onCleared() {
         sceneLockRequested = false
-        synchronized(detectorLock) {
+        val old = synchronized(detectorLock) {
             cleared = true
             detectorJob?.cancel()
             detectorJob = null
-            detector?.let { safely { it.close() } }
-            detector = null
+            detector.also { detector = null }
         }
+        // Closing waits for the frame in work; the main thread shouldn't.
+        if (old != null) thread(name = "detector-close") { safely { old.close() } }
         safely { voice.close() }
         super.onCleared()
     }
@@ -541,12 +568,16 @@ class CameraViewModel(
             it.copy(
                 pose = pose,
                 poseMirrored = false,
-                guideOutline = null,
-                guidePicture = null,
+                guideOutline = pose?.let(guideImages::cached)?.outline,
+                guidePicture = pose?.let(guideImages::cached)?.picture,
                 templateRaisesHand = raisesHand,
             )
         }
-        _transform.value = OverlayTransform.IDENTITY
+        // A guide that follows the person stays with them; one the user placed belonged to the last pose.
+        if (!_ui.value.autoFit) {
+            _transform.value = OverlayTransform.IDENTITY
+            setAutoFit(true)
+        }
         latestScore = 0f
         _live.update { it.copy(match = MatchResult.EMPTY) }
         _coaching.update { it.copy(hint = null) }
@@ -555,6 +586,7 @@ class CameraViewModel(
             hintStabilizer.reset()
             handRaise.reset()
             lastCueKey = null
+            guideTarget = null
             if (!captureInFlight) _capture.value = CaptureState.Idle
             _session.value = null
         }
@@ -567,54 +599,18 @@ class CameraViewModel(
         imageJob = null
         if (pose == null) return
         imageJob = scope.launch {
-            val (picture, outline) = withContext(Dispatchers.IO) {
-                decodeGuideImage(pose.referenceImage) to decodeGuideImage(pose.outlineImage)
-            }
-            _ui.update { st -> if (st.pose !== pose) st else st.copy(guidePicture = picture, guideOutline = outline) }
+            val image = guideImages.load(pose)
+            _ui.update { st -> if (st.pose !== pose) st else st.copy(guidePicture = image.picture, guideOutline = image.outline) }
         }
-    }
-
-    /** Decodes a guide image (reference photo or outline PNG), downsampled and upright. Null if missing/broken. */
-    private fun decodeGuideImage(path: String?): ImageBitmap? {
-        if (path.isNullOrBlank()) return null
-        val file = File(path)
-        if (!file.isFile || !file.canRead()) {
-            Log.w(TAG, "Guide image missing: $path")
-            return null
-        }
-        return try {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(path, bounds)
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-            var sample = 1
-            while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_GUIDE_IMAGE_PX) sample *= 2
-            val decoded = BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
-            uprightByExif(path, decoded).asImageBitmap()
-        } catch (e: Exception) {
-            Log.w(TAG, "Could not decode guide image $path", e)
-            null
-        } catch (e: OutOfMemoryError) {
-            Log.w(TAG, "Guide image too large: $path", e)
-            null
-        }
-    }
-
-    private fun uprightByExif(path: String, bitmap: Bitmap): Bitmap {
-        val exif = safely { ExifInterface(path) } ?: return bitmap
-        val degrees = exif.rotationDegrees
-        val flipped = exif.isFlipped
-        if (degrees == 0 && !flipped) return bitmap
-        val matrix = Matrix().apply {
-            if (flipped) postScale(-1f, 1f)
-            if (degrees != 0) postRotate(degrees.toFloat())
-        }
-        return safely { Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true) } ?: bitmap
     }
 
     private fun clearLive() {
         latestScore = 0f
         _live.value = LiveFrame.EMPTY
-        scope.launch(pipeline) { safely { smoother.reset() } }
+        scope.launch(pipeline) {
+            safely { smoother.reset() }
+            guideTarget = null
+        }
     }
 
     // ------------------------------------------------------------------ detector lifecycle
@@ -624,9 +620,10 @@ class CameraViewModel(
             combine(
                 settingsRepository.settings.map { it.accurateModel }.catch { emit(false) },
                 _ui.filter { it.poseLoaded }.map { (it.pose?.personCount ?: 1).coerceIn(1, MAX_POSES) },
-            ) { accurate, maxPoses -> accurate to maxPoses }
+                detectorRestarts,
+            ) { accurate, maxPoses, restarts -> Triple(accurate, maxPoses, restarts) }
                 .distinctUntilChanged()
-                .collectLatest { (accurate, maxPoses) -> recreateDetector(accurate, maxPoses) }
+                .collectLatest { (accurate, maxPoses, _) -> recreateDetector(accurate, maxPoses) }
         }
     }
 
@@ -634,18 +631,35 @@ class CameraViewModel(
     private suspend fun recreateDetector(accurate: Boolean, maxPoses: Int) = withContext(Dispatchers.Default) {
         releaseDetector()
         _ui.update { it.copy(detectorReady = false) }
-        val created = try {
-            PoseDetector(appContext, accurate, maxPoses)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            Log.e(TAG, "Pose detector could not be created", e)
-            _ui.update { it.copy(detectorError = "Pose detection is unavailable. The camera still works.") }
-            _events.trySend(CameraEvent.Message("Pose detection couldn't start. You can still take photos."))
+        val created = createDetector(accurate, maxPoses)
+        if (created == null) {
+            _ui.update { it.copy(detectorError = NO_TRACKING) }
             return@withContext
         }
         if (!isActive || !installDetector(created)) safely { created.close() }
     }
+
+    /**
+     * The wanted detector, else the small model, which needs half the memory; each gets a second chance after a moment,
+     * since the first one may fail only because the app has just started.
+     */
+    private suspend fun createDetector(accurate: Boolean, maxPoses: Int): PoseDetector? {
+        for (model in listOf(accurate, false).distinct()) {
+            for (attempt in 1..2) {
+                try {
+                    return PoseDetector(appContext, model, maxPoses)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    Log.e(TAG, "Pose detector (accurate=$model, people=$maxPoses) could not be created, attempt $attempt", e)
+                    delay(DETECTOR_RETRY_MS)
+                }
+            }
+        }
+        return null
+    }
+
+    private fun restartDetector() = detectorRestarts.update { it + 1 }
 
     private fun installDetector(created: PoseDetector): Boolean {
         synchronized(detectorLock) {
@@ -672,31 +686,55 @@ class CameraViewModel(
                 }
             }
         }
-        _ui.update { it.copy(detectorReady = true, detectorError = null) }
+        _ui.update { it.copy(detectorReady = true, detectorError = if (camera.analysing.value) null else NO_TRACKING) }
         scope.launch(pipeline) { safely { smoother.reset() } }
         return true
     }
 
+    /** Closing waits for the frame in work, and for ever if the detector hangs: never under the lock the frames need. */
     private fun releaseDetector() {
-        synchronized(detectorLock) {
+        val old = synchronized(detectorLock) {
             detectorJob?.cancel()
             detectorJob = null
-            detector?.let { safely { it.close() } }
-            detector = null
+            detector.also { detector = null }
+        } ?: return
+        scope.launch(Dispatchers.IO) { safely { old.close() } }
+    }
+
+    /** Frames go in and nothing comes out: start the detector again once, then say so and leave the camera usable. */
+    private fun watchDetector(now: Long) {
+        val d = detector ?: return
+        val framesFlow = lastFrameAt != Long.MIN_VALUE && now - lastFrameAt < FRAMES_FLOW_MS
+        val silent = d.silentFor(now)
+        if (!framesFlow || silent < (if (d.hasAnswered) SILENT_MS else SILENT_AT_START_MS)) {
+            if (d.hasAnswered && silent == 0L && _ui.value.detectorError == NO_TRACKING) _ui.update { it.copy(detectorError = null) }
+            return
+        }
+        if (!watchdogRestarted) {
+            watchdogRestarted = true
+            Log.e(TAG, "No pose result for $silent ms, starting the detector again")
+            restartDetector()
+        } else if (_ui.value.detectorError == null) {
+            Log.e(TAG, "Still no pose result after a restart")
+            _ui.update { it.copy(detectorError = NO_TRACKING) }
         }
     }
 
-    private fun onDetectorError(message: String) {
-        Log.w(TAG, "Detector error: $message")
-        val now = SystemClock.uptimeMillis()
-        if (lastDetectorErrorAt != Long.MIN_VALUE && now - lastDetectorErrorAt < DETECTOR_ERROR_GAP_MS) return
-        lastDetectorErrorAt = now
-        _events.trySend(CameraEvent.Message("Pose detection stalled. Trying again."))
+    /** This phone's camera can't deliver frames to look at beside the preview ([PoseCamera.analysing]). */
+    private fun observeAnalysis() {
+        scope.launch {
+            camera.analysing.collect { on ->
+                _ui.update { if (!on) it.copy(detectorError = NO_TRACKING) else if (it.detectorReady) it.copy(detectorError = null) else it }
+            }
+        }
     }
+
+    private fun onDetectorError(message: String) = Log.w(TAG, "Detector error: $message")
 
     // ------------------------------------------------------------------ pipeline
 
-    private fun onDetection(result: DetectionResult) {
+    /** One answer of the detector, on the pipeline thread. */
+    internal fun onDetection(result: DetectionResult) {
         if (!active.value) return
         try {
             val now = SystemClock.uptimeMillis()
@@ -706,11 +744,13 @@ class CameraViewModel(
             val s = settings.value
             val people = safely { smoother.smooth(result.people, result.frameTimestampMs) } ?: result.people
             val pose = st.pose?.takeIf { st.hasPose }
+            guideTarget = if (pose != null) safely { GuideFit.fit(pose, st.poseMirrored, people, st.aspect.ratio) } else null
             val match = if (pose != null) matchPose(pose, people, st, s) else MatchResult.EMPTY
             latestScore = match.score
             lastDetectionAt = now
             _live.value = LiveFrame(people, people.map { it.visibleOnly() }, match, st.aspect)
-            updateHint(if (pose != null) match.hints.firstOrNull() else null, now, s)
+            if (st.review != null) return
+            updateHint(if (pose != null) match.hints else emptyList(), now, s)
             checkHandRaise(people, st, now)
         } catch (e: CancellationException) {
             throw e
@@ -720,7 +760,9 @@ class CameraViewModel(
     }
 
     private fun matchPose(pose: PoseTemplate, people: List<Skeleton>, st: CameraUiState, s: AppSettings): MatchResult {
-        val scene = templateScene(pose, _transform.value, st.poseMirrored, st.aspect)
+        // With a guide that follows, the pose is compared where the person is, not where the guide has got to by now.
+        val transform = guideTarget?.takeIf { st.autoFit } ?: _transform.value
+        val scene = templateScene(pose, transform, st.poseMirrored, st.aspect)
         if (scene.isEmpty()) return MatchResult.EMPTY
         // The lens actually bound: PoseCamera falls back to the other lens when the requested one doesn't exist.
         val lens = camera.lens.value
@@ -732,27 +774,47 @@ class CameraViewModel(
                 audience = st.audienceMode.resolve(lens),
                 config = MatchConfig(perfectScore = s.strictness.threshold),
                 mirroredView = lens == Lens.FRONT,
+                guide = if (st.autoFit) GuideContext(transform.scale, shownJoints(pose, st.poseMirrored)) else null,
             )
         } ?: MatchResult.EMPTY
     }
 
-    private fun updateHint(top: CoachHint?, now: Long, s: AppSettings) {
-        val shown = hintStabilizer.update(top, now)
+    private fun shownJoints(pose: PoseTemplate, mirrored: Boolean): List<Set<Joint>> {
+        shownJoints?.let { if (it.pose === pose && it.mirrored == mirrored) return it.joints }
+        return SceneMapping.jointsInFrame(pose, mirrored).also { shownJoints = ShownJoints(pose, mirrored, it) }
+    }
+
+    /** Moves the guide one step toward the person. Not while they hold the pose: a line that moves makes them move. */
+    private fun moveGuide(now: Long, st: CameraUiState, seen: Boolean) {
+        if (!st.autoFit) return
+        val state = _capture.value
+        val frozen = captureInFlight || st.review != null || state is CaptureState.Holding ||
+            state is CaptureState.Countdown && (!state.manual || state.secondsLeft <= 1)
+        val before = _transform.value
+        if (follower.current != before) follower.reset(before)
+        val next = follower.update(guideTarget?.takeIf { seen }, now, frozen)
+        // Not if the user has just grabbed it.
+        if (next != before) _transform.compareAndSet(before, next)
+    }
+
+    private fun updateHint(hints: List<CoachHint>, now: Long, s: AppSettings) {
+        val shown = hintStabilizer.update(hints, now)
         val current = _coaching.value.hint
-        if (current?.text != shown?.text || current?.kind != shown?.kind) _coaching.update { it.copy(hint = shown) }
+        if (current?.text != shown?.text || current?.kind != shown?.kind || current?.figureIndex != shown?.figureIndex) {
+            _coaching.update { it.copy(hint = shown) }
+        }
         speakHint(shown, now, s)
     }
 
-    /** Speaks the displayed hint; VoiceCoach itself rate-limits repeats. Silent during countdowns. */
+    /** Speaks the displayed hint; VoiceCoach itself rate-limits repeats. Silent during holds and countdowns. */
     private fun speakHint(hint: CoachHint?, now: Long, s: AppSettings) {
         if (hint == null || !s.voiceGuidance || captureInFlight) return
-        val state = _capture.value
-        if (state is CaptureState.Countdown || state is CaptureState.Capture) return
-        // "Hold it" would promise an auto-capture that can't happen until storage access is granted (Android <= 9).
-        if (hint.kind == HintKind.PERFECT && storageMissing) return
+        if (_capture.value != CaptureState.Idle) return
+        // "Hold still" is said when the hold starts (cueHold): here it would promise a photo that doesn't come.
+        if (hint.kind == HintKind.PERFECT) return
         if (lastSpokenAt != Long.MIN_VALUE && now - lastSpokenAt < SPEAK_POLL_MS) return
         lastSpokenAt = now
-        safely { voice.say(if (hint.kind == HintKind.PERFECT) PERFECT_SPEECH else hint.speech) }
+        safely { voice.say(hint.speech) }
     }
 
     private fun checkHandRaise(people: List<Skeleton>, st: CameraUiState, now: Long) {
@@ -760,7 +822,7 @@ class CameraViewModel(
             handRaise.reset()
             return
         }
-        val idle = !captureInFlight && !storageMissing &&
+        val idle = !captureInFlight && !storageMissing && st.review == null &&
             (safely { coach.state } ?: CaptureState.Idle) == CaptureState.Idle &&
             safely { coach.isSessionActive } != true
         if (handRaise.update(people, st.aspect.ratio, now, allowTrigger = idle)) {
@@ -800,19 +862,29 @@ class CameraViewModel(
         }
     }
 
-    /** One step of the capture state machine (pipeline thread). */
+    /** One step of the guide and of the capture state machine (pipeline thread). */
     private fun tick(now: Long) {
-        if (captureInFlight) return
         val st = _ui.value
         val s = settings.value
+        val age = if (lastDetectionAt == Long.MIN_VALUE) Long.MAX_VALUE else now - lastDetectionAt
+        watchDetector(now)
+        moveGuide(now, st, seen = age <= STALE_DETECTION_MS)
+        if (captureInFlight) return
+        if (st.review != null) {
+            _capture.value = CaptureState.Idle
+            hintStabilizer.reset()
+            if (_coaching.value.hint != null) _coaching.update { it.copy(hint = null) }
+            return
+        }
+        if (age > FORGET_DETECTION_MS && _live.value !== LiveFrame.EMPTY) forgetPeople(now, s)
         val desired = CoachSettings(
             autoCapture = s.autoCapture && st.hasPose && st.detectorReady && !storageMissing,
             threshold = s.strictness.threshold,
             countdownSeconds = s.countdownSeconds,
         )
         if (coach.settings != desired) coach.settings = desired
-        val fresh = lastDetectionAt != Long.MIN_VALUE && now - lastDetectionAt <= STALE_DETECTION_MS
-        val score = if (fresh && st.hasPose && now >= manualCooldownUntil) latestScore else 0f
+        val score = if (age <= STALE_DETECTION_MS && st.hasPose && now >= manualCooldownUntil) latestScore else 0f
+        val before = _capture.value
         val state = safely { coach.update(score, now) } ?: return
         _capture.value = state
         updateSession(state)
@@ -820,7 +892,17 @@ class CameraViewModel(
             beginCapture(viaCoach = true)
             return
         }
+        if (state is CaptureState.Holding && before !is CaptureState.Holding && s.voiceGuidance) safely { voice.say(HOLD_SPEECH, urgent = true) }
         cueCountdown(state, s)
+    }
+
+    /** No answer from the detector for a while: what is on screen about the person is no longer true. */
+    private fun forgetPeople(now: Long, s: AppSettings) {
+        latestScore = 0f
+        guideTarget = null
+        _live.value = LiveFrame.EMPTY
+        hintStabilizer.reset()
+        updateHint(emptyList(), now, s)
     }
 
     private fun updateSession(state: CaptureState) {
@@ -846,7 +928,9 @@ class CameraViewModel(
         if (key == lastCueKey) return
         lastCueKey = key
         when {
-            s.voiceGuidance && state.secondsLeft <= 5 && state.shot <= 1 -> safely { voice.say(state.secondsLeft.toString(), urgent = true) }
+            // The first number waits until "Hold still" has been said.
+            s.voiceGuidance && state.secondsLeft <= 5 && state.shot <= 1 ->
+                safely { voice.say(state.secondsLeft.toString(), urgent = true, interrupt = state.manual || state.progress > 0.2f) }
             s.voiceGuidance || s.shutterSound -> safely { voice.tick() }
         }
     }
@@ -860,6 +944,8 @@ class CameraViewModel(
         latestScore = 0f
         lastDetectionAt = Long.MIN_VALUE
         lastLightingIssue = null
+        guideTarget = null
+        watchdogRestarted = false
         if (!captureInFlight) _capture.value = CaptureState.Idle
         _session.value = null
         _live.value = LiveFrame.EMPTY
@@ -870,6 +956,9 @@ class CameraViewModel(
     private fun beginCapture(viaCoach: Boolean) {
         captureInFlight = true
         lastCueKey = null
+        // A photoshoot goes on by itself; any other photo is shown to be kept or taken again.
+        val single = !viaCoach || safely { coach.isSessionActive } != true || sessionTotal == 1
+        val percent = scorePercent.value
         scope.launch {
             var askedForStorage = false
             try {
@@ -878,7 +967,7 @@ class CameraViewModel(
                     storageMissing = true
                     _events.trySend(CameraEvent.RequestStoragePermission)
                 } else {
-                    takePhotoNow()
+                    takePhotoNow(single, percent)
                 }
             } finally {
                 withContext(NonCancellable + pipeline) {
@@ -893,7 +982,7 @@ class CameraViewModel(
         }
     }
 
-    private suspend fun takePhotoNow() {
+    private suspend fun takePhotoNow(review: Boolean, percent: Int?) {
         val s = settings.value
         _ui.update { it.copy(capturing = true) }
         try {
@@ -906,13 +995,14 @@ class CameraViewModel(
                 if (s.haptics) safely { voice.haptic() }
             }
             photosSaved++
-            _ui.update { it.copy(lastPhoto = uri) }
+            _ui.update { it.copy(lastPhoto = uri, review = if (review) PhotoReview(uri, percent) else null) }
             _events.trySend(CameraEvent.PhotoSaved(uri))
+            if (review && s.voiceGuidance) safely { voice.say(DONE_SPEECH, urgent = true) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             Log.e(TAG, "Capture failed", e)
-            _events.trySend(CameraEvent.Message("Couldn't save the photo. Try again."))
+            _events.trySend(CameraEvent.Message("That photo didn't work. Try again."))
         } finally {
             _ui.update { it.copy(capturing = false) }
         }
@@ -996,18 +1086,31 @@ class CameraViewModel(
         val figures: List<Skeleton>,
     )
 
+    private class ShownJoints(val pose: PoseTemplate, val mirrored: Boolean, val joints: List<Set<Joint>>)
+
     companion object {
         private const val TAG = "CameraViewModel"
         private const val MAX_POSES = 4
         private const val TICK_MS = 33L
         private const val STALE_DETECTION_MS = 600L
+        private const val FORGET_DETECTION_MS = 1500L
+        private const val DETECTOR_RETRY_MS = 600L
+
+        /** Frames newer than this are "flowing"; the detector may be silent this long, and longer for its first frame. */
+        private const val FRAMES_FLOW_MS = 1000L
+        private const val SILENT_MS = 3000L
+        private const val SILENT_AT_START_MS = 6000L
         private const val LUMA_INTERVAL_MS = 1000L
         private const val MANUAL_COOLDOWN_MS = 2500L
         private const val SPEAK_POLL_MS = 500L
-        private const val DETECTOR_ERROR_GAP_MS = 15_000L
-        private const val MAX_GUIDE_IMAGE_PX = 1280
         private const val LIVE_MIN_VISIBILITY = 0.5f
-        const val PERFECT_SPEECH = "Perfect. Hold it"
+        private const val HOLD_SPEECH = "Hold still"
+        private const val DONE_SPEECH = "Got it"
+        private const val NO_TRACKING = "Poseit can't follow your pose right now. You can still take photos."
+
+        /** [score] as a share of [threshold] in percent; 100 only when the threshold is reached. */
+        internal fun percentOf(score: Float, threshold: Float): Int =
+            if (threshold <= 0f) 100 else (score / threshold * 100f).toInt().coerceIn(0, 100)
 
         fun factory(context: Context, initialPoseId: String?, initialMirrored: Boolean = false): ViewModelProvider.Factory = viewModelFactory {
             initializer {

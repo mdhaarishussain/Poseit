@@ -29,17 +29,28 @@ internal object GuideRenderer {
     const val FILL_ALPHA = 0.25f
     const val HALO_ALPHA = 0.40f
 
+    /**
+     * @param stroke outline width as a fraction of the image height
+     * @param fill opacity of the inside
+     * @param haloAlpha opacity of the dark rim around the outline
+     */
+    class Style(val stroke: Float = STROKE_FRACTION, val fill: Float = FILL_ALPHA, val haloAlpha: Float = HALO_ALPHA)
+
+    /** The outline over the live camera picture: readable from three metres, and nothing in the way of the person. */
+    val CAMERA = Style(stroke = 0.009f, fill = 0.05f, haloAlpha = 0.5f)
+
     /** Blobs smaller than this fraction of the image are segmentation noise and are dropped. */
     const val MIN_BLOB_FRACTION = 0.001f
 
-    /** Colour of the fill far from the outline (non-premultiplied ARGB). */
+    /** Colour of the default fill far from the outline (non-premultiplied ARGB). */
     val FILL_COLOR: Int = argb(FILL_ALPHA, 1f)
 
     /**
      * @param mask row-major person mask, `width * height` entries
+     * @param style line and fill; the default suits a guide saved from a photo
      * @return non-premultiplied ARGB pixels (`width * height`), or null if the person covers < 1 % of the image
      */
-    fun render(mask: BooleanArray, width: Int, height: Int): IntArray? {
+    fun render(mask: BooleanArray, width: Int, height: Int, style: Style = Style()): IntArray? {
         require(width > 0 && height > 0) { "Empty mask" }
         val n = width * height
         require(mask.size >= n) { "Mask has ${mask.size} entries, expected $n" }
@@ -49,12 +60,12 @@ internal object GuideRenderer {
         removeSmallBlobs(smooth, width, height, max(1, (n * MIN_BLOB_FRACTION).roundToInt()))
         if (count(smooth, n) == 0) return null
 
-        val stroke = max(MIN_STROKE_PX, height * STROKE_FRACTION)
+        val stroke = max(MIN_STROKE_PX, height * style.stroke)
         val halo = max(1f, stroke * HALO_FRACTION)
         val half = stroke / 2f
         val reach = ceil(half + halo + 2f).toInt()
         val dist2 = squaredDistanceToEdge(smooth, width, height, reach)
-        return compose(smooth, dist2, n, half, halo)
+        return compose(smooth, dist2, n, half, halo, style)
     }
 
     /** Radius of the majority filter: ~1 px per 400 px of the short side (DeepLab masks are upsampled ~4x). */
@@ -187,13 +198,14 @@ internal object GuideRenderer {
         return dist2
     }
 
-    private fun compose(mask: BooleanArray, dist2: IntArray, n: Int, half: Float, halo: Float): IntArray {
+    private fun compose(mask: BooleanArray, dist2: IntArray, n: Int, half: Float, halo: Float, style: Style): IntArray {
         val out = IntArray(n)
+        val fill = argb(style.fill, 1f)
         for (i in 0 until n) {
             val inside = mask[i]
             val d2 = dist2[i]
             if (d2 == Int.MAX_VALUE) {
-                out[i] = if (inside) FILL_COLOR else 0
+                out[i] = if (inside) fill else 0
                 continue
             }
             // Signed distance to the silhouette contour, which runs half a pixel outside the edge pixels.
@@ -203,10 +215,10 @@ internal object GuideRenderer {
             val baseAlpha: Float
             val baseGray: Float
             if (inside) {
-                baseAlpha = FILL_ALPHA
+                baseAlpha = style.fill
                 baseGray = 1f
             } else {
-                baseAlpha = HALO_ALPHA * (half + halo + 0.5f - s).coerceIn(0f, 1f)
+                baseAlpha = style.haloAlpha * (half + halo + 0.5f - s).coerceIn(0f, 1f)
                 baseGray = 0f
             }
             // Opaque white stroke composited over the base (fill or halo).
