@@ -43,8 +43,9 @@ swap single pictures for more lifelike ones; the rendered one is then the refere
 | `hair.py` | strand hair grown for the final pose |
 | `solve.py` | 2D template to 3D pose: joint limits, floor, contacts, collisions |
 | `specs.py` | per pose: who, what the hands touch, which foot stands where, props |
-| `person3d.py`, `props.py`, `render.py`, `make.py` | posed meshes, props, light and camera, command line |
+| `person3d.py`, `props.py`, `render.py`, `make.py` | posed meshes (fingers open until they lie on what they touch, pocketed hands go under the cloth), props, light and camera, command line |
 | `sheet.py`, `check.py`, `report.py` | contact sheet, MediaPipe check, report |
+| `example.py` | the outlined picture of the "from a photo" screen, from a finished pose |
 
 On a machine without a display MediaPipe may ask for `libEGL`/`libGLESv2`; install them (`libegl1 libgles2`), the check itself runs on the CPU.
 

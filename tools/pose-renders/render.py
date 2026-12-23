@@ -89,6 +89,13 @@ def eye_mat(name, iris):
     return m
 
 
+def under_hat(P, hp):
+    """presses the hair above a hat's brim into the crown (same frame as props.hat)"""
+    e = (P.b.eyes["L"] + P.b.eyes["R"]) / 2; base = P.head(np.array([[0, e[1] + .080, e[2] + .056]]))[0]; up = P.head(np.array([[0, .16, 1.0]]))[0] - P.head(np.zeros((1, 3)))[0]; up /= np.linalg.norm(up); s = P.sc * 1.156
+    d = hp - base; h = d @ up; r = d - h[..., None] * up; n = np.linalg.norm(r, axis=-1); k = np.clip(h / (.006 * s) + 1.5, 0, 1)      # 0 below the brim, 1 above
+    r = r * (1 - k * (1 - np.minimum(1, .080 * s / np.maximum(n, 1e-6))))[..., None]; return base + r + np.minimum(h, .080 * s)[..., None] * up
+
+
 def add_person(P, look=None, hair_px=80, wind=None, hair=None, style=None, gravity=np.array([0, 0, -1.0]), plane=None):
     """P: person3d.Posed. hair_px: rough head width in pixels, sets strand count and thickness."""
     b, d, sp, n = P.b, P.d, P.b.spec, P.b.name; objs = []; sc = P.sc
@@ -98,8 +105,8 @@ def add_person(P, look=None, hair_px=80, wind=None, hair=None, style=None, gravi
     col = mix(col, warm, M["blush"] * .55); col = mix(col, warm, M["nose"] * .35); col = mix(col, sk * np.array([.86, .72, .68]), M["lid"] * .35); col = mix(col, lip, M["lips"] * .85)
     H = hair_mod.Head(b, b.F); capm = H.scalp(b.rest[:13380], -0.004) & (b.W[:13380, BI["head"]] + b.W[:13380, BI["neck"]] > .9)
     col[capm] = np.array(sp["hair"]) * 1.2 + (sk * .12 if sp["hairstyle"] in ("crop",) else 0)
-    used = np.unique([i for f in d["skinF"] for i in f]); rm = -np.ones(13380, int); rm[used] = np.arange(len(used))
-    objs.append(mesh(n + "_skin", P.skin[used], [[rm[i] for i in f] for f in d["skinF"]], mat(n + "_skin", rough=.52, spec=.38, attr="Col", sss=.35), subsurf=1, colors=col[used]))
+    skinF = [f for f in d["skinF"] if not any(P.hidden[i] for i in f)]; used = np.unique([i for f in skinF for i in f]); rm = -np.ones(13380, int); rm[used] = np.arange(len(used))
+    objs.append(mesh(n + "_skin", P.skin[used], [[rm[i] for i in f] for f in skinF], mat(n + "_skin", rough=.52, spec=.38, attr="Col", sss=.35), subsurf=1, colors=col[used]))
     cl = lambda k, c, **kw: mat(n + k, c, rough=.88, spec=.18, sheen=.12, **kw)
     kn = sp["top"] == "knit"
     objs.append(mesh(n + "_bottom", P.cloth["bottom"], d["bottom"]["F"], cl("_b", sp["bottom_color"], bump=(260, .12, "noise")), subsurf=1, thick=.0025 * sc))
@@ -116,6 +123,7 @@ def add_person(P, look=None, hair_px=80, wind=None, hair=None, style=None, gravi
     sty = style or sp["hairstyle"]; bv, bn = P.covered()
     base = {"crop": 15000, "short_quiff": 17000, "bob": 14000, "bun": 14000, "fan": 20000, "long_wavy": 16000}[sty]; k = float(np.clip(hair_px / 90, .75, 2.0)); cnt = int(base * k)
     hp, hr = hair_mod.grow(b, b.F, sty, P.head, bv, bn, cnt, wind=wind, detail=1.35 / k ** .8, gravity=gravity, fall=hair, plane=plane)
+    if P.fig.spec.get("hat"): hp = under_hat(P, hp)
     objs.append(strands(n + "_hair", hp, hr, hm))
     for o in objs: o["person"] = 1
     return objs

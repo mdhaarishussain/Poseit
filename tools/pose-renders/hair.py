@@ -79,7 +79,7 @@ def grow(b, F, style, to_world, body_pts, body_nrm, count, gravity=np.array([0, 
         return to_world(P.reshape(-1, 3)).reshape(P.shape), rad * sc
 
     if style == "bun" or style == "fan":
-        p, n = H.roots(count, rng); K = 14 if style == "bun" else 22; s = np.linspace(0, 1, K); hs = H.v[H.scalp_v | ((b.W[:13380, BI["head"]] > .9) & (H.v[:, 2] > H.ez - .05))]; ud = unit(hs - c); ut = cKDTree(ud); ur = np.linalg.norm(hs - c, axis=1)
+        p, n = H.roots(count, rng); K = 14 if style == "bun" else 30; s = np.linspace(0, 1, K); hs = H.v[H.scalp_v | ((b.W[:13380, BI["head"]] > .9) & (H.v[:, 2] > H.ez - .05))]; ud = unit(hs - c); ut = cKDTree(ud); ur = np.linalg.norm(hs - c, axis=1)
         clump = np.floor(np.degrees(np.arctan2(p[:, 0] - c[0], p[:, 2] - c[2])) / 5); lay = rng.random(count)
         if style == "bun":
             B = c + np.array([0, .064, .084]); ub = unit((B - c)[None])[0]; u0 = unit(p - c); om = np.arccos(np.clip(u0 @ ub, -1, 1)); so = np.maximum(np.sin(om), 1e-3)
@@ -91,18 +91,23 @@ def grow(b, F, style, to_world, body_pts, body_nrm, count, gravity=np.array([0, 
             m = int(count * .42); th0 = rng.uniform(0, 2 * np.pi, m); tilt = rng.normal(0, .55, m); C0 = B + ub * .024; a = unit(np.cross(ub, [1.0, 0, 0])[None])[0]; q = np.cross(ub, a); arc = th0[:, None] + s[None] * 2.3; rad_ = .034 + .010 * rng.random(m)
             ring = np.cos(arc)[..., None] * a + np.sin(arc)[..., None] * q; h = np.sin(tilt)[:, None] * (.8 + .2 * np.cos(arc * 2)); rb = np.cos(tilt)[:, None]
             Q = C0 + ring * (rad_[:, None] * rb)[..., None] + ub * (h * rad_[:, None])[..., None] * .85; P = np.concatenate([P, Q]); count = len(P)
-            for sg in (-1, 1):       # a loose lock in front of each ear
+            for sg in (1,) if fall == "tidy" else (-1, 1):       # a loose lock in front of each ear ("tidy": not on the side a partner leans against)
                 k = 75; r_ = np.array([sg * .071, c[1] - .030, H.ez + .018]) + rng.normal(0, 1, (k, 3)) * [.0012, .0050, .0060]; ln = rng.uniform(.085, .118, k); u = s[None] * ln[:, None]
                 q = np.stack([r_[:, :1] + sg * (.006 * np.sin(np.pi * np.clip(s / .7, 0, 1.25)))[None] + sg * .0025, r_[:, 1:2] - (.012 * np.sin(np.pi * s))[None], r_[:, 2:] - u], -1); q = q + rng.normal(0, .0009, (k, 1, 3)) * s[None, :, None] * 2; P = np.concatenate([P, q])
             count = len(P)
             return to_world(P.reshape(-1, 3)).reshape(P.shape), np.full((count, K), .00050 * detail) * sc * np.linspace(1, .8, K)[None]
         # fan: lying on the back, hair spread around the head on the ground plane
         pw = to_world(p); hc = to_world(np.array([[0, c[1], c[2] - .01]]))[0]; nrm = plane[1]; upw = vec(np.array([[0, 0, 1.0]]))[0]; upw = unit((upw - (upw @ nrm) * nrm)[None])[0]; rt = np.cross(upw, nrm)
-        d = pw - hc; x, z_ = d @ rt, d @ upw; y0 = (pw - plane[0]) @ nrm; an = np.arctan2(x, z_); a2 = np.sign(an) * np.minimum(np.abs(an) * .92, 2.05); r0 = np.hypot(x, z_)
-        L = (.185 + .018 * np.sin(clump * 1.7) + .085 * lay) * sc; bend = .30 * np.sin(a2 * 2.6 + .5); sm = np.clip(s / .42, 0, 1); sm = sm * sm * (3 - 2 * sm)
-        A_ = an[:, None] + (a2 - an)[:, None] * sm[None] + bend[:, None] * s[None] ** 1.6 * .55 + .035 * np.sin(s[None] * 9 + clump[:, None]) * s[None]
-        rim = .088 * sc; R1 = r0[:, None] + (np.maximum(rim, r0) - r0)[:, None] * np.clip(s / .3, 0, 1)[None] + L[:, None] * np.clip((s - .12) / .88, 0, 1)[None]
-        yy = y0[:, None] * (1 - sm[None]) + (.004 + .020 * lay[:, None]) * sc * sm[None] + .012 * sc * np.sin(np.pi * np.clip(s / .5, 0, 1))[None]
+        d = pw - hc; x, z_ = d @ rt, d @ upw; y0 = (pw - plane[0]) @ nrm; an = np.arctan2(x, z_); r0 = np.hypot(x, z_)
+        # an even fan whose strands draw together into soft locks near the tips; length and wave change slowly around the head
+        _, g = np.unique(np.floor(np.degrees(an) / 6.5) * 100 + np.floor(r0 / (.040 * sc)), return_inverse=True); ng = g.max() + 1; pick = lambda lo, hi: rng.uniform(lo, hi, ng)[g]
+        mid = (np.bincount(g, an) / np.bincount(g))[g]; own = np.clip(an * .94, -1.95, 1.95) + rng.normal(0, .035, count); to = np.clip(mid * .94, -1.95, 1.95) + pick(-.03, .03)
+        L = (.150 + .022 * np.sin(mid * 2.7 + .8) + pick(-.016, .022)) * sc * rng.uniform(.84, 1.0, count)
+        sm = np.clip(s / .42, 0, 1); sm = sm * sm * (3 - 2 * sm); rim = .088 * sc
+        R1 = r0[:, None] + (np.maximum(rim, r0) - r0)[:, None] * np.clip(s / .3, 0, 1)[None] + L[:, None] * np.clip((s - .12) / .88, 0, 1)[None]
+        wave = (.0065 * np.sin(R1 / (.020 * sc) + (mid * 2.2 + pick(0, 1.1))[:, None]) * s[None] + .034 * np.sin(mid * 1.9 + .6)[:, None] * s[None] ** 1.6) * sc
+        A_ = an[:, None] + (own - an)[:, None] * sm[None] + (to - own)[:, None] * (.62 * s ** 3)[None] + wave / R1
+        yy = y0[:, None] * (1 - sm[None]) + (pick(.004, .016)[:, None] + .006 * lay[:, None]) * sc * sm[None] * (1 - .4 * s[None]) + .010 * sc * np.sin(np.pi * np.clip(s / .5, 0, 1))[None]
         P = hc - ((hc - plane[0]) @ nrm) * nrm + (np.sin(A_) * R1)[..., None] * rt + (np.cos(A_) * R1)[..., None] * upw + yy[..., None] * nrm; P[:, 0] = pw
         return P, np.full((count, K), .00052 * detail) * sc * np.linspace(1, .35, K)[None]
 

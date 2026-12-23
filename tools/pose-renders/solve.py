@@ -182,7 +182,7 @@ class Markers:
         elif k == "hipf":   r = self.surf(torso, tz(0.24), [m, -0.55, 0]), "pelvis"
         elif k == "waist":  r = self.surf(torso, tz(0.42), [m, -0.15, 0]), "spine1"
         elif k == "side":   r = self.surf(torso, tz(0.62), [m, -0.2, 0]), "spine2"
-        elif k == "pocket": r = self.surf(torso, tz(-0.06), [m, -0.50, 0]), "pelvis"
+        elif k == "pocket": r = self.surf(torso, tz(-0.10), [m, -0.50, 0]), "pelvis"
         elif k == "back":   r = self.surf(torso, tz(0.75), [0.15 * m, 1, 0]), "chest"
         elif k == "lowback":r = self.surf(torso, tz(0.4), [0.2 * m, 1, 0]), "spine1"
         elif k == "buttock":r = self.surf(torso, tz(-0.08), [0.6 * m, 1, 0]), "pelvis"
@@ -235,7 +235,7 @@ class Markers:
             r = (mid, (mid - h) / np.linalg.norm(mid - h)), f"hand{s}"
         else:
             e = (b.eyes["L"] + b.eyes["R"]) / 2; c = np.array([0, e[1] + 0.075, e[2]])
-            q = {"chin": ([0, -1, -1.22], None), "underchin": ([0, -.95, -1.14], None), "jaw": ([m * .75, -.55, -.95], None), "cheek": ([m * .85, -.75, -.5], None), "jawside": ([m * .95, -.42, -.86], None),
+            q = {"chin": ([0, -1, -1.22], None), "underchin": ([0, -.95, -1.14], None), "jaw": ([m * .75, -.55, -.95], None), "cheek": ([m * .85, -.75, -.5], None), "cheekside": ([m * .98, -.52, -.42], None), "jawside": ([m * .95, -.42, -.86], None),
                  "temple": ([m, -.45, .15], None), "ear": ([m, 0.05, -.1], None), "hairside": ([m, 0.1, .5], None), "crown": ([m * .35, -.1, 1], None),
                  "top": ([0, -.15, 1], None), "backhead": ([0.0, 1, .1], None), "mouth": ([0, -1, -.56], None), "forehead": ([0, -1, .45], None),
                  "hairback": ([m * .5, 1, .35], None), "brow": ([m * .55, -1, .12], None), "cheekbone": ([m * .8, -.85, -.22], None)}[k][0]
