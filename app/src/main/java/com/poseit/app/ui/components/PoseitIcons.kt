@@ -31,6 +31,7 @@ object PoseitIcons {
     val CheckCircle = R.drawable.sym_check_circle
     val CheckCircleFill = R.drawable.sym_check_circle_fill
     val ChevronRight = R.drawable.sym_chevron_right
+    val Circle = R.drawable.sym_circle
     val Close = R.drawable.sym_close
     val ContentCopy = R.drawable.sym_content_copy
     val Contrast = R.drawable.sym_contrast
