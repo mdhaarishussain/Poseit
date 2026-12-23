@@ -64,7 +64,8 @@ fun PoseitTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -
 }
 
 /**
- * A screen that is dark whatever the phone's setting (camera, photo viewer): dark colours, dark system bars, and night mode reported to the bottom sheets and dialogs it opens.
+ * A screen that is dark whatever the phone's setting (camera, photo viewer): dark colours, dark system bars, and night
+ * mode reported to the bottom sheets and dialogs it opens.
  */
 @Composable
 fun PoseitDarkTheme(content: @Composable () -> Unit) {
