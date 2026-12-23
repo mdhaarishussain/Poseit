@@ -1,0 +1,21 @@
+01:17:06.806 E com.poseit.app: Not starting debugger since process cannot load the jdwp agent.
+01:18:42.866 E native  : E0000 00:00:1797988722.866084    3751 calculator_graph.cc:959] INTERNAL: CalculatorGraph::Run() failed: 
+01:18:42.866 E native  : Calculator::Open() for node "mediapipe_tasks_vision_pose_landmarker_poselandmarkergraph__mediapipe_tasks_vision_pose_detector_posedetectorgraph__mediapipe_tasks_core_inferencesubgraph__inferencecalculator__mediapipe_tasks_vision_pose_l
+01:18:42.866 E native  : === Source Location Trace: === 
+01:18:42.866 E native  : third_party/tensorflow/lite/delegates/gpu/gl/api2.cc:710   (x2)
+01:18:42.866 E native  : third_party/mediapipe/util/tflite/tflite_gpu_runner.cc:245   (x2)
+01:18:42.866 E native  : third_party/mediapipe/calculators/tensor/inference_calculator_gl_advanced.cc:294   (x3)
+01:18:42.866 E native  : third_party/mediapipe/framework/calculator_node.cc:603
+01:18:42.874 W PoseDetector: GPU delegate unavailable, using CPU
+01:18:42.874 W PoseDetector: com.google.mediapipe.framework.MediaPipeException: internal: CalculatorGraph::Run() failed: 
+01:18:42.874 W PoseDetector: Calculator::Open() for node "mediapipe_tasks_vision_pose_landmarker_poselandmarkergraph__mediapipe_tasks_vision_pose_detector_posedetectorgraph__mediapipe_tasks_core_inferencesubgraph__inferencecalculator__mediapipe_tasks_vision_po
+01:18:42.874 W PoseDetector: 	at com.google.mediapipe.framework.Graph.nativeWaitUntilGraphIdle(Native Method)
+01:18:42.874 W PoseDetector: 	at com.google.mediapipe.framework.Graph.waitUntilGraphIdle(r8-map-id-32ce11f31cd1dacf5bd3c77f423c6a110db0f5353da51335e6bb274fd3ea7c66:20)
+01:18:42.874 W PoseDetector: 	at com.google.mediapipe.tasks.core.TaskRunner.create(r8-map-id-32ce11f31cd1dacf5bd3c77f423c6a110db0f5353da51335e6bb274fd3ea7c66:61)
+01:18:42.874 W PoseDetector: 	at com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker.createFromOptions(r8-map-id-32ce11f31cd1dacf5bd3c77f423c6a110db0f5353da51335e6bb274fd3ea7c66:139)
+01:18:42.874 W PoseDetector: 	at b8.j.b(r8-map-id-32ce11f31cd1dacf5bd3c77f423c6a110db0f5353da51335e6bb274fd3ea7c66:90)
+01:18:42.874 W PoseDetector: 	at b8.j.<init>(r8-map-id-32ce11f31cd1dacf5bd3c77f423c6a110db0f5353da51335e6bb274fd3ea7c66:141)
+01:18:42.874 W PoseDetector: 	at c2.b5.p(r8-map-id-32ce11f31cd1dacf5bd3c77f423c6a110db0f5353da51335e6bb274fd3ea7c66:638)
+01:18:42.874 W PoseDetector: 	at f9.a.h(r8-map-id-32ce11f31cd1dacf5bd3c77f423c6a110db0f5353da51335e6bb274fd3ea7c66:9)
+01:18:42.874 W PoseDetector: 	at aa.i0.run(r8-map-id-32ce11f31cd1dacf5bd3c77f423c6a110db0f5353da51335e6bb274fd3ea7c66:115)
+01:18:42.874 W PoseDetector: 	at ha.a.run(r8-map-id-32ce11f31cd1dacf5bd3c77f423c6a110db0f5353da51335e6bb274fd3ea7c66:118)
