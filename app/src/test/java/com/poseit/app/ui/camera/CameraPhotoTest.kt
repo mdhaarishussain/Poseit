@@ -78,7 +78,7 @@ class CameraPhotoTest : CameraBench() {
         vm.flipLens()
         vm.setAspect(SceneAspect.RATIO_1_1)
         settle { false }
-        val again = newViewModel()
+        val again = restarted()
         settle { again.ui.value.poseLoaded }
         again.ui.value.run {
             assertEquals("fun_star_jump", pose?.id)
@@ -88,7 +88,7 @@ class CameraPhotoTest : CameraBench() {
         }
         vm.selectPose(null)
         settle { false }
-        val plain = newViewModel()
+        val plain = restarted()
         settle { plain.ui.value.poseLoaded }
         assertNull(plain.ui.value.pose)
         assertTrue(plain.ui.value.poseLoaded)

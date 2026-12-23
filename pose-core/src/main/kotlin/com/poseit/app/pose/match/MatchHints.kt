@@ -139,7 +139,7 @@ internal class HintBuilder(
         wholeBody(e)?.let { return listOf(hint(it, HintKind.POSE, WHOLE_BODY, BodyPart.TORSO, f)) }
         val out = mutableListOf<CoachHint>()
         for (left in listOf(true, false)) {
-            arm(e, left)?.let { (text, s, up) -> out += hint(text, HintKind.POSE, s, if (left) BodyPart.LEFT_ARM else BodyPart.RIGHT_ARM, f, up) }
+            arm(e, left)?.let { (text, s) -> out += hint(text, HintKind.POSE, s, if (left) BodyPart.LEFT_ARM else BodyPart.RIGHT_ARM, f, handIsHigh(e.template, left)) }
             leg(e, left)?.let { (text, s) -> out += hint(text, HintKind.POSE, s, if (left) BodyPart.LEFT_LEG else BodyPart.RIGHT_LEG, f) }
         }
         torso(e)?.let { (text, s) -> out += hint(text, HintKind.POSE, s, BodyPart.TORSO, f) }
@@ -183,9 +183,14 @@ internal class HintBuilder(
         maxOf(if (wrong > 1f - POSE_HINT_BELOW) wrong else 0f, if (undone > MIN_UNDONE) undone * 0.8f else 0f)
     }
 
-    private data class ArmAdvice(val text: String, val severity: Float, val up: Boolean)
+    /** The pose has this hand at the shoulders or higher. */
+    private fun handIsHigh(t: TemplateInfo, left: Boolean): Boolean {
+        val wrist = t.iso(if (left) Joint.LEFT_WRIST else Joint.RIGHT_WRIST) ?: return false
+        val shoulder = t.iso(if (left) Joint.LEFT_SHOULDER else Joint.RIGHT_SHOULDER) ?: return false
+        return wrist.y < shoulder.y + 0.2f * t.unit
+    }
 
-    private fun arm(e: PairEval, left: Boolean): ArmAdvice? {
+    private fun arm(e: PairEval, left: Boolean): Pair<String, Float>? {
         val upperSegment = if (left) Segment.LEFT_UPPER_ARM else Segment.RIGHT_UPPER_ARM
         val foreSegment = if (left) Segment.LEFT_FOREARM else Segment.RIGHT_FOREARM
         val side = Phrasing.side(left)
@@ -194,13 +199,13 @@ internal class HintBuilder(
         val fore = e.delta(foreSegment)
         if (foreSegment in e.template.required) {
             // Mostly a hanging arm below the edge of a portrait.
-            if ((e.detection.skeleton[wrist]?.y ?: 2f) > 1f) return ArmAdvice(destination(e, left)?.instruction(left) ?: "Raise your $side hand", HAND_OUT, up = true)
-            if (fore == null) return ArmAdvice("Show your $side hand", HAND_OUT, up = false)
+            if ((e.detection.skeleton[wrist]?.y ?: 2f) > 1f) return (destination(e, left)?.instruction(left) ?: "Raise your $side hand") to HAND_OUT
+            if (fore == null) return "Show your $side hand" to HAND_OUT
         }
         val severity = urgency(e, upperSegment, foreSegment)
         if (severity <= 0f) return null
         val single = upper ?: fore ?: return null
-        if (upper == null || fore == null) return ArmAdvice(lift(single, side, if (fore == null) "arm" else "hand", e, left), severity, single.up)
+        if (upper == null || fore == null) return lift(single, side, if (fore == null) "arm" else "hand", e, left) to severity
 
         val bendMissing = interiorAngle(-upper.have, Vec2.ZERO, fore.have) - interiorAngle(-upper.want, Vec2.ZERO, fore.want)
         val upperOff = (e.scoreOf(upperSegment) ?: 1f) < 0.8f || e.undone(upperSegment)
@@ -209,13 +214,14 @@ internal class HintBuilder(
         val hand = Delta(upper.want + fore.want, upper.have + fore.have)
         val away = hand.move.length
         val place = if (away > NEARLY) destination(e, left)?.takeIf { if (it.inTheAir) upperOff && away > FAR else foreOff || away > FAR } else null
-        return when {
-            place != null -> ArmAdvice(place.instruction(left), severity, hand.up)
-            foreOff && !upperOff && bendMissing > BEND_HINT_DEG -> ArmAdvice("Bend your $side elbow more", severity, hand.up)
-            foreOff && !upperOff && bendMissing < -BEND_HINT_DEG -> ArmAdvice("Straighten your $side arm", severity, hand.up)
-            foreOff || away > FAR -> ArmAdvice(nudge(hand, side, e, left), severity, hand.up)
-            else -> ArmAdvice(lift(upper, side, "elbow", e, left), severity, upper.up)
+        val text = when {
+            place != null -> place.instruction(left)
+            foreOff && !upperOff && bendMissing > BEND_HINT_DEG -> "Bend your $side elbow more"
+            foreOff && !upperOff && bendMissing < -BEND_HINT_DEG -> "Straighten your $side arm"
+            foreOff || away > FAR -> nudge(hand, side, e, left)
+            else -> lift(upper, side, "elbow", e, left)
         }
+        return text to severity
     }
 
     /** Where the hand belongs, or null when it is roughly there already or the place has no name. */
@@ -383,7 +389,6 @@ internal class HintBuilder(
     /** Where a limb's end should be and is, seen from its start, in torso lengths of each body. */
     private class Delta(val want: Vec2, val have: Vec2) {
         val move: Vec2 = want - have
-        val up: Boolean get() = move.y < -0.2f
     }
 
     private fun PairEval.delta(segment: Segment): Delta? =

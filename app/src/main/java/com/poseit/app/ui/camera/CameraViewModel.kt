@@ -121,6 +121,7 @@ class CameraViewModel(
     private val guideImages = GuideImages(appContext)
     private val stance = PhoneStance()
     private val pace = AnswerPace()
+    private val wrongPerson = WrongPersonWatch()
     private val accessibility = appContext.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
 
     /** Serial dispatcher that owns the detection -> matching -> coaching pipeline (coach, smoother, stabilisers). */
@@ -789,6 +790,9 @@ class CameraViewModel(
             val s = settings.value
             val people = safely { smoother.smooth(result.people, result.frameTimestampMs) } ?: result.people
             val pose = st.pose?.takeIf { st.hasPose }
+            if (st.pose?.personCount == 1 && _capture.value == CaptureState.Idle && wrongPerson.shouldLookAgain(people.firstOrNull(), st.aspect.ratio, now)) {
+                detector?.lookAgain()
+            }
             guideTarget = if (pose != null) safely { GuideFit.fit(pose, st.poseMirrored, people, st.aspect.ratio) } else null
             val match = if (pose != null) matchPose(pose, people, st, s) else MatchResult.EMPTY
             latestScore = match.score
@@ -951,7 +955,7 @@ class CameraViewModel(
         }
         if (age > pace.staleAfterMillis + FORGET_AFTER_MS && _live.value !== LiveFrame.EMPTY) forgetPeople(now, s)
         val desired = CoachSettings(
-            autoCapture = s.autoCapture && st.hasPose && st.detectorReady && !storageMissing && !paused && !stance.isOnItsSide(now),
+            autoCapture = s.autoCapture && st.hasPose && !storageMissing && !paused && !stance.isOnItsSide(now),
             threshold = s.strictness.threshold,
             countdownSeconds = s.countdownSeconds,
         )

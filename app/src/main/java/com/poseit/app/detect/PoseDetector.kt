@@ -96,7 +96,9 @@ class PoseDetector(context: Context, accurate: Boolean, maxPoses: Int) : Closeab
     @Volatile var hasAnswered = false
         private set
 
-    private class PendingFrame(val width: Int, val height: Int, val sceneAspect: Float)
+    private class PendingFrame(val width: Int, val height: Int, val sceneAspect: Float, val blank: Boolean)
+
+    @Volatile private var lookAgain = false
 
     init {
         landmarker = try {
@@ -110,6 +112,14 @@ class PoseDetector(context: Context, accurate: Boolean, maxPoses: Int) : Closeab
 
     /** How long (ms) frames have been going in without any result coming out; 0 while everything is fine. */
     fun silentFor(nowUptimeMs: Long): Long = unansweredSince.let { if (it == NEVER) 0L else (nowUptimeMs - it).coerceAtLeast(0L) }
+
+    /**
+     * Forgets whom it is following and looks who is there. MediaPipe has no call for that, but it searches again after a
+     * picture without people, so it is given an empty one in place of the next frame.
+     */
+    fun lookAgain() {
+        lookAgain = true
+    }
 
     /**
      * @param uprightBitmap ARGB_8888 frame already rotated upright, NOT mirrored
@@ -135,12 +145,14 @@ class PoseDetector(context: Context, accurate: Boolean, maxPoses: Int) : Closeab
                     inFlight.set(false)
                     return
                 }
-                val argb = argbCopyIfNeeded(uprightBitmap)
+                val blank = lookAgain
+                lookAgain = false
+                val argb = if (blank) Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888) else argbCopyIfNeeded(uprightBitmap)
                 input = argb
                 inFlightSince = now
                 lastSentTimestamp = timestampMs
                 if (pendingFrames.size >= MAX_PENDING) pendingFrames.clear()
-                pendingFrames[timestampMs] = PendingFrame(width, height, aspect)
+                pendingFrames[timestampMs] = PendingFrame(width, height, aspect, blank)
                 if (unansweredSince == NEVER) unansweredSince = now
                 // MediaPipe copies the pixels into its own buffer before detectAsync returns, so the caller may
                 // reuse the bitmap right after this call.
@@ -179,7 +191,7 @@ class PoseDetector(context: Context, accurate: Boolean, maxPoses: Int) : Closeab
             val frame = pendingFrames.remove(timestamp)
             if (pendingFrames.isNotEmpty()) pendingFrames.keys.removeAll { it < timestamp }
             if (timestamp >= lastSentTimestamp) inFlight.set(false)
-            if (closed.get() || frame == null) return
+            if (closed.get() || frame == null || frame.blank) return
             val people = toSkeletons(result, frame.width, frame.height, frame.sceneAspect)
             _results.tryEmit(DetectionResult(people, timestamp, frame.sceneAspect))
         } catch (e: Throwable) {

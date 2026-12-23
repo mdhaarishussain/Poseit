@@ -8,7 +8,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class PhoneStanceTest {
 
     private val stance = PhoneStance()
@@ -50,7 +55,7 @@ class PhoneStanceTest {
     @Test
     fun `the camera stays on for the photo when the screen goes`() {
         val screen = object : LifecycleOwner {
-            override val lifecycle = LifecycleRegistry.createUnsafe(this)
+            override val lifecycle = LifecycleRegistry(this)
         }
         screen.lifecycle.currentState = Lifecycle.State.RESUMED
         val camera = CameraLifecycle(screen)

@@ -112,6 +112,7 @@ class PoseMatcherTest {
         // Template arm down, person has it up -> lower.
         val lower = match(figure { }, detected(figure { rightArm(-165f, -170f) }))
         assertEquals("Right arm down", lower.firstPose()!!.text)
+        assertFalse(lower.firstPose()!!.raisesArm)
         // Arm should be out to the side; person keeps it by the body -> move it out.
         val out = match(figure { leftArm(50f) }, detected(figure { leftArm(5f) }))
         assertEquals("Left hand out at waist height", out.firstPose()!!.text)

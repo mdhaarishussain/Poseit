@@ -65,11 +65,8 @@ internal class PermissionState(private val context: Context, val permission: Str
     var deniedForGood by mutableStateOf(false)
         private set
 
-    /** Not the name it had until 1.2.0, which was also set for a yes. */
-    private val key = "$permission refused"
-
     /** The user was asked and said no; forgotten with their next yes. */
-    val askedBefore: Boolean get() = prefs.getBoolean(key, false)
+    val askedBefore: Boolean get() = prefs.getBoolean(permission, false)
 
     /** The question was closed without an answer, or never shown. */
     private var unanswered = false
@@ -80,7 +77,7 @@ internal class PermissionState(private val context: Context, val permission: Str
         // After a first no Android lets an app ask once more. If it doesn't, there was no answer; twice in a row means that
         // the question can't be asked at all.
         if (!isGranted) {
-            if (canAskAgain() || unanswered) prefs.edit { putBoolean(key, true) }
+            if (canAskAgain() || unanswered) prefs.edit { putBoolean(permission, true) }
             unanswered = true
         }
         update(isGranted)
@@ -88,7 +85,7 @@ internal class PermissionState(private val context: Context, val permission: Str
 
     private fun update(isGranted: Boolean) {
         granted = isGranted
-        if (isGranted && askedBefore) prefs.edit { remove(key) }
+        if (isGranted && askedBefore) prefs.edit { remove(permission) }
         deniedForGood = !isGranted && askedBefore && !canAskAgain()
     }
 

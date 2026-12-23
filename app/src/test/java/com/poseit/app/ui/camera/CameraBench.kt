@@ -6,6 +6,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.poseit.app.PoseitApp
 import com.poseit.app.camera.Photographer
+import com.poseit.app.data.AppSettings
 import com.poseit.app.detect.DetectionResult
 import com.poseit.app.pose.PoseCategory
 import com.poseit.app.pose.Skeleton
@@ -37,9 +38,17 @@ abstract class CameraBench {
     /** Takes the photos in place of the camera; null = the real one, which doesn't work here. */
     protected var photographer: Photographer? = null
     protected val savedState = SavedStateHandle()
-    protected val vm by lazy { newViewModel() }
+    protected val vm by lazy { newViewModel(savedState) }
 
-    protected fun newViewModel() = CameraViewModel(
+    init {
+        // Other tests of the same process may have changed them.
+        runBlocking { app.container.settingsRepository.update { AppSettings() } }
+    }
+
+    /** As after the app was stopped behind another one: only what was in the saved state is left. */
+    protected fun restarted() = newViewModel(SavedStateHandle(savedState.keys().associateWith { savedState[it] }))
+
+    private fun newViewModel(savedState: SavedStateHandle) = CameraViewModel(
         app, app.container.settingsRepository, app.container.poseRepository, app.container.photoRepository, template.id,
         photographer = photographer, savedState = savedState,
     )

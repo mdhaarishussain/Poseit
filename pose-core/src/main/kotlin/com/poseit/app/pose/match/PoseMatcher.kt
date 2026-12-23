@@ -100,7 +100,7 @@ enum class HintKind { NO_PERSON, MISSING_PERSON, FRAMING, VISIBILITY, POSE, PERF
  * @param speech what the voice coach says (defaults to text)
  * @param severity 0..1, how far off this is (used for sorting / colouring)
  * @param figureIndex which template figure it refers to (multi-person poses), or null
- * @param raisesArm whoever follows it lifts a hand or elbow, which must not count as "raise a hand to start"
+ * @param raisesArm whoever follows it lifts a hand to the shoulders or higher, which mustn't count as "raise a hand to start"
  */
 data class CoachHint(
     val text: String,

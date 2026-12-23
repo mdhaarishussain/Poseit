@@ -37,10 +37,10 @@ class LightingAnalyzerTest {
         val r = LightingAnalyzer.analyze(grid(background = 120, faceLuma = 40), face)
         assertEquals(LightingIssue.FACE_TOO_DARK, r.issue)
         assertEquals(40f, r.faceLuma!!, 0.01f)
-        assertEquals("Your face is in shadow. Turn toward the light", r.hint!!.text)
+        assertEquals("Your face is in shadow. Turn towards the light", r.hint!!.text)
         assertEquals(HintKind.FRAMING, r.hint!!.kind)
         val p = LightingAnalyzer.analyze(grid(background = 120, faceLuma = 40), face, FramingAudience.PHOTOGRAPHER)
-        assertEquals("Their face is in shadow. Turn them toward the light", p.hint!!.text)
+        assertEquals("Their face is in shadow. Turn them towards the light", p.hint!!.text)
     }
 
     @Test
