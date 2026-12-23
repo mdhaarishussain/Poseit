@@ -1,0 +1,31 @@
+01:03:48.474 E com.poseit.app: Not starting debugger since process cannot load the jdwp agent.
+01:04:26.192 W PoseDetector: GPU delegate unavailable, using CPU
+01:04:26.192 W PoseDetector: java.lang.ExceptionInInitializerError
+01:04:26.192 W PoseDetector: 	at com.google.mediapipe.tasks.core.TaskRunner.create(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:16)
+01:04:26.192 W PoseDetector: 	at com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker.createFromOptions(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:139)
+01:04:26.192 W PoseDetector: 	at i8.i.b(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:90)
+01:04:26.192 W PoseDetector: 	at i8.i.<init>(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:141)
+01:04:26.192 W PoseDetector: 	at c2.b5.p(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:150)
+01:04:26.192 W PoseDetector: 	at m9.a.f(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:9)
+01:04:26.192 W PoseDetector: 	at ha.g0.run(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:115)
+01:04:26.192 W PoseDetector: 	at oa.a.run(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:118)
+01:04:26.192 W PoseDetector: Caused by: java.lang.IllegalStateException: no caller found on the stack for: s7.c
+01:04:26.192 W PoseDetector: 	at s7.c.b(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:73)
+01:04:26.192 W PoseDetector: 	at com.google.mediapipe.framework.Graph.<clinit>(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:1)
+01:04:26.192 W PoseDetector: 	... 8 more
+01:04:26.192 E CameraViewModel: Pose detector could not be created
+01:04:26.192 E CameraViewModel: java.lang.IllegalStateException: Pose detection isn't supported on this device
+01:04:26.192 E CameraViewModel: 	at i8.i.<init>(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:180)   (x3)
+01:04:26.192 E CameraViewModel: 	at c2.b5.p(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:150)
+01:04:26.192 E CameraViewModel: 	at m9.a.f(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:9)
+01:04:26.192 E CameraViewModel: 	at ha.g0.run(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:115)
+01:04:26.192 E CameraViewModel: 	at oa.a.run(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:118)
+01:04:26.192 E CameraViewModel: Caused by: java.lang.NoClassDefFoundError: com.google.mediapipe.framework.Graph
+01:04:26.192 E CameraViewModel: 	at com.google.mediapipe.tasks.core.TaskRunner.create(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:16)   (x2)
+01:04:26.192 E CameraViewModel: 	at com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker.createFromOptions(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:139)   (x2)
+01:04:26.192 E CameraViewModel: 	at i8.i.b(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:90)   (x2)
+01:04:26.192 E CameraViewModel: 	... 4 more   (x3)
+01:04:26.192 E CameraViewModel: Caused by: java.lang.ExceptionInInitializerError
+01:04:26.192 E CameraViewModel: Caused by: java.lang.IllegalStateException: no caller found on the stack for: s7.c
+01:04:26.192 E CameraViewModel: 	at s7.c.b(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:73)
+01:04:26.192 E CameraViewModel: 	at com.google.mediapipe.framework.Graph.<clinit>(r8-map-id-682061761bdb7ea8d575d7cd7dcc268e482c892a87b639bc4c23a57bb4f7d1e8:1)
