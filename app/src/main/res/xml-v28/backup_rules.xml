@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 9 to 11. The photos behind the user's own poses (refs) only go straight to a new phone. -->
+<full-backup-content>
+    <include domain="file" path="custom_poses.json" />
+    <include domain="file" path="datastore/" />
+    <include domain="file" path="refs/" requireFlags="deviceToDeviceTransfer" />
+</full-backup-content>

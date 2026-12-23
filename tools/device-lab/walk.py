@@ -223,6 +223,16 @@ def photo_count(change):
     return do
 
 
+def offline(p):
+    """What Android knows of the installed app: Poseit promises that nothing leaves the phone."""
+    said = p.shell(f"dumpsys package {PACKAGE}", 30)
+    asks = sorted(set(re.findall(r"android\.permission\.(\w+)", said)))
+    online = [x for x in asks if x in ("INTERNET", "ACCESS_NETWORK_STATE")] + re.findall(r"\S*datatransport\S*", said)
+    if online or "CAMERA" not in asks:
+        raise AssertionError(f"asks for {', '.join(asks) or 'nothing at all'}; {', '.join(online)}")
+    return "asks for " + ", ".join(asks)
+
+
 def note_count(p):
     p.count = len(p.photos())
     return f"photos on the phone: {p.count}"
@@ -298,6 +308,7 @@ def intro(w):
 def main(w):
     p = w.p
     intro(w)
+    w.step("It has no way to go online", offline)
     w.step("Scroll the poses", lambda p: [p.swipe(.5, .75, .5, .3) for _ in range(3)] and None)
     w.step("Back to the top", top_of_list)
     w.step("A category", "Sitting", pause(1))

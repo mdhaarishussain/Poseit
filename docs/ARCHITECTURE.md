@@ -110,8 +110,11 @@ private folder with the pose. The drawn figure (`PoseFigure`) stands in only for
 
 Settings, favourites and recent poses are in DataStore, your own poses in `custom_poses.json` in the app's private
 folder, photos in the phone's gallery under `Pictures/Poseit`. The app has no server and its own code never goes online.
-MediaPipe's library adds the internet permission to the built app, for its own anonymous usage statistics. Android's
-own backup, if the user has it on, includes the app's private folder (`allowBackup` in the manifest).
+MediaPipe brings Google's `datatransport` library, which asks for the internet permission and sends usage statistics; the
+manifest removes the permission and that library's services, and it then drops what MediaPipe hands it. `PrivacyTest`
+and the device lab fail if a library ever brings the permission back. Android's own backup, if the user has it on,
+includes poses, favourites and settings; the photos behind own poses (`refs/`) only go straight to a new phone
+(`res/xml/data_extraction_rules.xml`, and `backup_rules.xml` before Android 12).
 
 ## Tests
 

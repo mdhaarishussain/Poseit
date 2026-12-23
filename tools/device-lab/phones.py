@@ -21,7 +21,9 @@ PHONES = [
     # Every screen with the APK people get, on the newest Android.
     dict(name="shipped-main", scenario="main", api="37.2", screen=M32, apk="shipped.apk", translated="1", asked=True),
     dict(name="main-api26", scenario="main", api=26, screen=M32, apk="x86.apk"),
+    dict(name="main-api28", scenario="main", api=28, screen=M32, apk="x86.apk"),
     dict(name="main-api30", scenario="main", api=30, screen=M32, apk="x86.apk"),
+    dict(name="main-api36", scenario="main", api=36, screen=M32, apk="x86.apk"),
 ]
 
 said = re.search(r"\[lab([^\]]*)\]", os.environ.get("MESSAGE", ""))

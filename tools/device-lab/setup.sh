@@ -8,7 +8,7 @@ echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sud
 sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; sleep 1
 sudo chmod 666 /dev/kvm
 which ffmpeg > /dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg) > /dev/null 2>&1
-pip install -q --break-system-packages pillow "uiautomator2>=3.2,<4"
+pip install -q --break-system-packages pillow==13.0.0 uiautomator2==3.15.2
 IMG="system-images;android-$API;$KIND;x86_64"
 yes 2>/dev/null | timeout 60 sdkmanager --licenses > /dev/null 2>&1 || true
 for try in 1 2 3; do  # a download that breaks off ("Premature EOF") works the next time
