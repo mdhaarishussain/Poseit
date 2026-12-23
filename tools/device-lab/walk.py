@@ -512,11 +512,24 @@ def shipped(w):
     to_camera(w)
     w.step("The camera shows a picture", live_camera)
     w.step("Body tracking started", tracking_started)
+    w.step("It follows the person", follows, limit=120, optional=True)
     w.step("Shutter", note_count, SHUTTER, pause(5), photo_count(+1), limit=60, photo=True)
     w.step("The photo", pull_photo)
     w.step("Front camera", lambda p: p.tap_if("Keep", 3) and None, "Switch camera", pause(4), live_camera)
     w.step("Leave the camera", "Close camera", back_to("=Saved", 5), "=Saved", "My poses", see="From a photo")
     w.step("It finds the person in a photo", create_from_photo(200), limit=230)
+
+
+def follows(p):
+    """A hint that only a person in view can cause. Translated code may need long for that, so this is not a must."""
+    t0 = time.time()
+    while time.time() - t0 < 90:
+        p.look()
+        n = p.match("Raise your|Bend your|Hold still|Turn |Step back|Lower your|Straighten|Keep this one")
+        if n:
+            return f"{n.words[0]}, after {time.time() - t0:.0f} s"
+        time.sleep(1)
+    raise AssertionError("no hint within 90 s")
 
 
 def tracking_started(p):

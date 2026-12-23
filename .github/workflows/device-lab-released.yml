@@ -163,3 +163,36 @@ jobs:
           LAB_LABEL="new slow" OUT=$PWD/lab-out/new bash tools/device-lab/run.sh long /tmp/new/new.apk || true
       - if: always()
         run: bash tools/device-lab/publish.sh "compare"
+
+  # Does live body tracking answer with the MediaPipe version the app has, and with the next one, in ARM code?
+  versions:
+    if: contains(github.event.head_commit.message, '[versions]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/lab-trial
+          path: new
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Two APKs with ARM code
+        working-directory: new
+        run: |
+          mkdir -p /tmp/v
+          ./gradlew :app:assembleRelease --console=plain -q; cp app/build/outputs/apk/release/*.apk /tmp/v/0.10.26.1.apk
+          sed -i -E 's/^mediapipe = .*/mediapipe = "0.10.29"/' gradle/libs.versions.toml
+          ./gradlew :app:assembleRelease --console=plain -q; cp app/build/outputs/apk/release/*.apk /tmp/v/0.10.29.apk
+          rm -rf app/build
+      - run: bash tools/device-lab/setup.sh 34
+      - name: Both
+        run: |
+          for v in 0.10.26.1 0.10.29; do
+            LAB_LABEL="ARM, MediaPipe $v" OUT=$PWD/lab-out/$v bash tools/device-lab/run.sh shipped /tmp/v/$v.apk || true
+          done
+      - if: always()
+        run: bash tools/device-lab/publish.sh "versions"
