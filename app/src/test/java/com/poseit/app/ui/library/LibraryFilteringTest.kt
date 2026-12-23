@@ -64,6 +64,13 @@ class LibraryFilteringTest {
     }
 
     @Test
+    fun `a search finds every pose, whatever category or filters are on`() {
+        val sitting = LibraryFilter(query = "wall", category = PoseCategory.SITTING, people = PeopleFilter.TWO, place = PoseTag.CAFE, mood = PoseTag.ROMANTIC)
+        assertEquals(listOf("wall"), ids(sitting))
+        assertEquals("only spaces are no search", listOf("cafe"), ids(LibraryFilter(query = "  ", category = PoseCategory.SITTING)))
+    }
+
+    @Test
     fun `filters combine`() {
         assertEquals(listOf("couple", "group"), ids(LibraryFilter(place = PoseTag.BEACH)))
         assertEquals(listOf("group"), ids(LibraryFilter(place = PoseTag.BEACH, people = PeopleFilter.GROUP)))
@@ -128,6 +135,7 @@ class LibraryFilteringTest {
             assertEquals(6, poses.distinctBy { it.id }.size)
             assertEquals("different kinds of pose", 6, poses.map { it.category }.distinct().size)
             assertTrue("upright and built in", poses.none { it.isWide || it.isCustom })
+            assertTrue("clear pictures", poses.none { it.id in setOf("floor_overhead_lie", "couple_cheek_kiss", "couple_side_hug", "port_collar_adjust") })
             assertEquals("easy ones first", poses.map { it.difficulty }.sorted(), poses.map { it.difficulty })
         }
     }

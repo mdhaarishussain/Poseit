@@ -21,7 +21,7 @@ object PortraitPoses {
             description = "A thoughtful classic: one arm folded across the waist props up the other elbow, and the " +
                 "knuckles rest lightly under the chin. It frames the face and gives the hands a natural job."
             tips(
-                "Turn your shoulders about 30° away from the camera",
+                "Turn your shoulders a little to one side, not square to the camera",
                 "Fold one arm across your waist and rest the other elbow on that hand",
                 "Let your chin touch your knuckles lightly, without pushing your face up",
                 "Look into the lens with a soft, closed-mouth smile",
@@ -44,7 +44,7 @@ object PortraitPoses {
             tips(
                 "Rest your palms lightly along your jaw, fingers relaxed, without squashing your cheeks",
                 "Bring your elbows in front of your body, close together",
-                "Tilt your head slightly toward one shoulder",
+                "Tilt your head slightly towards one shoulder",
                 "Keep your shoulders down and relaxed",
             )
             tags(PoseTag.PLAYFUL, PoseTag.ELEGANT, PoseTag.HOME, PoseTag.NATURE)
@@ -62,7 +62,7 @@ object PortraitPoses {
             description = "Lifting one arm to run the fingers through the hair opens up the body and adds movement " +
                 "and attitude. A favourite for fashion and outdoor portraits."
             tips(
-                "Lift your near arm and slide your fingers into your hair at the crown",
+                "Lift the arm closer to the camera and slide your fingers into your hair at the crown",
                 "Keep the raised elbow pointing out to the side, not at the camera",
                 "Let the other arm hang loosely",
                 "Lift your chin just a touch and relax your mouth",
@@ -83,8 +83,8 @@ object PortraitPoses {
             description = "Turning your back to the camera and glancing over your shoulder creates a graceful neck " +
                 "line and an inviting, candid feel. Works anywhere with a nice background."
             tips(
-                "Turn your back to the camera, then turn your head over your near shoulder",
-                "Lift that shoulder a little toward your chin",
+                "Turn your back to the camera, then look back over the shoulder closer to it",
+                "Lift that shoulder a little towards your chin",
                 "Look into the lens with your chin slightly down",
                 "Keep your arms soft and relaxed",
             )
@@ -103,7 +103,7 @@ object PortraitPoses {
         },
         pose("port_arms_crossed_smile", "Crossed-arm smile", PoseCategory.PORTRAIT) {
             description = "Folded arms with a warm smile read as confident and approachable at the same time. The " +
-                "smile keeps it friendly, the angled body keeps it slim."
+                "smile keeps it friendly, and turning a little sideways keeps it relaxed."
             tips(
                 "Turn your body slightly away and fold your arms loosely",
                 "Tuck one hand under the opposite arm instead of gripping",
@@ -126,10 +126,10 @@ object PortraitPoses {
             description = "Leaning forward over a table with the chin resting on the knuckles feels relaxed and " +
                 "intimate. Perfect for café, restaurant and desk shots."
             tips(
-                "Sit at a table and lean your upper body slightly toward the camera",
+                "Sit at a table and lean your upper body slightly towards the camera",
                 "Put one elbow on the table and rest your chin on your knuckles",
                 "Lay the other forearm flat on the table",
-                "Tilt your head a little toward the supporting hand",
+                "Tilt your head a little towards the supporting hand",
             )
             tags(PoseTag.CASUAL, PoseTag.CANDID, PoseTag.CAFE, PoseTag.HOME)
             camera(CameraHeight.EYE, ShotType.HALF_BODY, note = "Shoot from across the table at eye level.")
@@ -153,7 +153,7 @@ object PortraitPoses {
                 "Keep your elbows soft and close to your body",
             )
             tags(PoseTag.CANDID, PoseTag.CASUAL, PoseTag.CAFE, PoseTag.HOME, PoseTag.NATURE)
-            camera(CameraHeight.EYE, ShotType.HALF_BODY, note = "Leave empty space in the direction the subject is looking.")
+            camera(CameraHeight.EYE, ShotType.HALF_BODY, note = "Leave empty space in the direction they are looking.")
             difficulty = 1
             figure(cx = 0.467f, top = 0.1f, bodyHeight = 1.7f) {
                 facing = 30f
@@ -169,7 +169,7 @@ object PortraitPoses {
                 "shirts, jackets and coats."
             tips(
                 "Turn your shoulders a little away from the camera",
-                "Pinch the edge of your collar with your far hand, elbow out",
+                "Pinch the edge of your collar with the hand away from the camera, elbow out",
                 "Slide the other hand into your pocket",
                 "Drop your chin slightly and look straight into the lens",
             )
@@ -186,12 +186,12 @@ object PortraitPoses {
             }
         },
         pose("port_shoulder_touch", "Shoulder touch", PoseCategory.PORTRAIT) {
-            description = "One hand resting on the opposite shoulder with the head tilted toward it creates soft " +
+            description = "One hand resting on the opposite shoulder with the head tilted towards it creates soft " +
                 "lines across the body. Elegant and gentle."
             tips(
-                "Turn your body about 30° away from the camera",
-                "Reach your near hand across and rest it on your far shoulder",
-                "Tilt your head toward that hand",
+                "Turn your body a little to one side, not square to the camera",
+                "Reach the hand closer to the camera across and rest it on your other shoulder",
+                "Tilt your head towards that hand",
                 "Look back at the camera with your chin slightly down",
             )
             tags(PoseTag.ELEGANT, PoseTag.ROMANTIC, PoseTag.HOME, PoseTag.NATURE)

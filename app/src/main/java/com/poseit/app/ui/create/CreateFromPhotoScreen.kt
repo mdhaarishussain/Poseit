@@ -189,7 +189,8 @@ private fun Choose() = BoxWithConstraints(Modifier.fillMaxSize()) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) {
-        Example((height * 0.58f).coerceIn(200.dp, 332.dp), Modifier.padding(bottom = 24.dp))
+        // The tilted corner of the picture at the back reaches a little above it.
+        Example((height * 0.58f).coerceIn(200.dp, 332.dp), Modifier.padding(top = 12.dp, bottom = 24.dp))
         Text(
             "Copy a pose from a photo",
             Modifier.semantics { heading() },
@@ -209,12 +210,13 @@ private fun Choose() = BoxWithConstraints(Modifier.fillMaxSize()) {
 /** What this screen does, without words: a photo, and the same photo with the person found in it. */
 @Composable
 private fun Example(height: Dp, modifier: Modifier = Modifier) {
-    val pose = remember { BuiltInPoses.byId("walk_hat_hold") }
+    val pose = remember { BuiltInPoses.byId("fun_twirl") }
     val card = DpSize(height * 0.8f * 0.75f, height * 0.8f)
     val shape = MaterialTheme.shapes.extraLarge
     Box(modifier.size(card.width * 1.55f, height)) {
         if (pose != null) {
-            PoseImage(pose, Modifier.align(Alignment.TopStart).size(card).graphicsLayer { rotationZ = -5f }, shape = shape, label = null)
+            // The other way round, so that the person shows beside the picture in front.
+            PoseImage(pose, Modifier.align(Alignment.TopStart).size(card).graphicsLayer { rotationZ = -5f }, shape = shape, mirrored = true, label = null)
         }
         // The same picture with everything but the person dimmed, as PhotoStage shows it.
         Image(

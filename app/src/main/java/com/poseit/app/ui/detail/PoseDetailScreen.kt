@@ -23,12 +23,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -51,7 +51,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -84,13 +83,14 @@ import com.poseit.app.ui.components.Loading
 import com.poseit.app.ui.components.MainButton
 import com.poseit.app.ui.components.PoseCard
 import com.poseit.app.ui.components.PoseitIcons
+import com.poseit.app.ui.components.PopupMenu
 import com.poseit.app.ui.components.SectionTitle
+import com.poseit.app.ui.components.ShowMessage
 import com.poseit.app.ui.components.Sym
 import com.poseit.app.ui.library.isCustom
 import com.poseit.app.ui.library.isWide
 import com.poseit.app.ui.library.rowAspect
 import com.poseit.app.ui.theme.Dimens
-import kotlinx.coroutines.launch
 
 /**
  * The page of a pose: its picture, how to do it, where to put the phone, and the way into the camera.
@@ -120,14 +120,7 @@ fun PoseDetailScreen(
     LaunchedEffect(deleted) { if (deleted) onDeleted() }
 
     val snackbar = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    LaunchedEffect(message) {
-        if (message != null) {
-            // Shown in its own scope: clearing the message restarts this effect, which must not cut the snackbar off.
-            onMessageShown()
-            scope.launch { snackbar.showSnackbar(message) }
-        }
-    }
+    ShowMessage(message, snackbar, onMessageShown)
 
     when (val s = state) {
         is PoseDetailUiState.Ready -> PosePage(
@@ -184,12 +177,14 @@ internal fun PosePage(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val scroll = rememberScrollState()
     var pictureHeight by remember { mutableIntStateOf(0) }
+    val pictures = rememberPagerState { if (photo == null) 1 else 2 }
 
     Scaffold(
         topBar = {
             PoseTopBar(pose, scroll, pictureHeight, onBack) { pictureGone ->
-                if (!pictureGone) FlipButton(mirrored, { mirrored = it })
-                FavoriteButton(state.isFavorite, onToggleFavorite, Modifier.padding(horizontal = 4.dp))
+                // Only the picture flips. The photo can't: its credit lists every change made to it.
+                if (!pictureGone && pictures.currentPage == 0) FlipButton(mirrored, { mirrored = it })
+                FavoriteButton(pose.name, state.isFavorite, onToggleFavorite, Modifier.padding(horizontal = 4.dp))
                 PoseMenu(pose, onEdit, onDelete = { confirmDelete = true })
             }
         },
@@ -215,6 +210,7 @@ internal fun PosePage(
                 PosePictures(
                     pose = pose,
                     photo = photo,
+                    pager = pictures,
                     mirrored = mirrored,
                     room = room,
                     modifier = Modifier.onSizeChanged { pictureHeight = it.height },
@@ -327,7 +323,7 @@ private fun PoseMenu(pose: PoseTemplate, onEdit: () -> Unit, onDelete: () -> Uni
             shapes = IconButtonDefaults.shapes(),
             colors = IconButtonDefaults.filledTonalIconButtonColors(onPicture(), MaterialTheme.colorScheme.onSurface),
         ) { Sym(PoseitIcons.MoreVert, "More") }
-        DropdownMenu(open, onDismissRequest = { open = false }) {
+        PopupMenu(open, onDismiss = { open = false }) {
             if (pose.isCustom) {
                 DropdownMenuItem({ Text("Edit") }, { choose(onEdit) }, leadingIcon = { Sym(PoseitIcons.Edit, null) })
                 DropdownMenuItem({ Text("Delete") }, { choose(onDelete) }, leadingIcon = { Sym(PoseitIcons.Delete, null) })

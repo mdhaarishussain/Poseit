@@ -56,7 +56,7 @@ object GroupPoses {
                 "turned in. It gives the group depth and a strong, team-poster look."
             tips(
                 "Middle person: step forward and fold your arms",
-                "Side people: stand a step behind, turned toward the middle",
+                "Side people: stand a step behind, turned towards the middle",
                 "Everyone shift your weight onto your back leg",
                 "Look straight into the camera with a confident smile",
             )
@@ -99,7 +99,7 @@ object GroupPoses {
                 "Repeat a few times: somebody always jumps late",
             )
             tags(PoseTag.PLAYFUL, PoseTag.CANDID, PoseTag.BEACH, PoseTag.NATURE, PoseTag.TRAVEL)
-            camera(CameraHeight.KNEE, ShotType.FULL_BODY, landscape = true, note = "Shoot low in burst mode while everyone is in the air.")
+            camera(CameraHeight.KNEE, ShotType.FULL_BODY, landscape = true, note = "Get down low. Photoshoot, in the timer menu, takes several photos, so one has everyone in the air.")
             difficulty = 2
             figure(cx = 0.22f, bottom = 0.86f, bodyHeight = 0.64f) {
                 headPitch = 8f
@@ -127,16 +127,16 @@ object GroupPoses {
             }
         },
         pose("group_walk_line", "Walking line", PoseCategory.GROUP) {
-            description = "Four friends walking toward the camera, chatting and laughing, look natural and " +
+            description = "Four friends walking towards the camera, chatting and laughing, look natural and " +
                 "cinematic. The street-style squad shot."
             tips(
-                "Walk side by side toward the camera at a slow pace",
+                "Walk side by side towards the camera at a slow pace",
                 "Talk and laugh with the person next to you",
                 "Give your hands something to do: pockets, a coffee, a jacket",
                 "Keep the line loose rather than perfectly straight",
             )
             tags(PoseTag.CANDID, PoseTag.COOL, PoseTag.CITY, PoseTag.TRAVEL)
-            camera(CameraHeight.WAIST, ShotType.FULL_BODY, landscape = true, note = "Walk backwards in front of them and shoot in bursts.")
+            camera(CameraHeight.WAIST, ShotType.FULL_BODY, landscape = true, note = "Walk backwards in front of them and take several photos.")
             difficulty = 1
             figure(cx = 0.18f, bottom = 0.94f, bodyHeight = 0.8f) {
                 facing = 15f
@@ -177,7 +177,7 @@ object GroupPoses {
             tips(
                 "Sit side by side on steps, a bench or a low wall",
                 "Everyone pick a different leg pose so it doesn't look stiff",
-                "Lean slightly toward the middle",
+                "Lean slightly towards the middle",
                 "Keep your hands relaxed on your knees or lap",
             )
             tags(PoseTag.CASUAL, PoseTag.CANDID, PoseTag.STAIRS, PoseTag.CITY, PoseTag.NATURE)
@@ -218,7 +218,7 @@ object GroupPoses {
                 "One person sits on a step or box, one crouches in front, one stands",
                 "Keep the three heads at clearly different heights",
                 "Stay close so the group reads as one shape",
-                "Everyone angle slightly toward the centre",
+                "Everyone angle slightly towards the centre",
             )
             tags(PoseTag.COOL, PoseTag.CONFIDENT, PoseTag.CITY, PoseTag.STAIRS, PoseTag.WALL)
             camera(CameraHeight.WAIST, ShotType.FULL_BODY, landscape = true, note = "Shoot from waist height and keep the horizon level.")
@@ -257,7 +257,7 @@ object GroupPoses {
                 "Middle person: face the camera and fold your arms",
                 "Outer people: turn sideways and lean your back against the middle person's shoulder",
                 "Everyone fold your arms",
-                "Outer people: turn your heads toward the camera",
+                "Outer people: turn your heads towards the camera",
             )
             tags(PoseTag.COOL, PoseTag.CONFIDENT, PoseTag.CITY, PoseTag.WALL, PoseTag.OFFICE)
             camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "A plain wall or graffiti background makes this pop.")

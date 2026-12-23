@@ -2,14 +2,13 @@ package com.poseit.app.ui.editor
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -50,7 +49,9 @@ import com.poseit.app.appContainer
 import com.poseit.app.data.PoseSamples
 import com.poseit.app.ui.components.BackButton
 import com.poseit.app.ui.components.Loading
+import com.poseit.app.ui.components.MainButton
 import com.poseit.app.ui.components.PoseitIcons
+import com.poseit.app.ui.components.PopupMenu
 import com.poseit.app.ui.components.Sym
 import com.poseit.app.ui.create.LeaveDialog
 import com.poseit.app.ui.theme.Dimens
@@ -101,19 +102,16 @@ fun PoseEditorScreen(basePoseId: String?, onBack: () -> Unit, onSaved: (id: Stri
             TopAppBar(
                 title = { Text(viewModel.base?.name ?: "Draw a pose", maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { BackButton({ if (changed) leaving = true else onBack() }) },
-                actions = {
-                    Button(
-                        { naming = true },
-                        shapes = ButtonDefaults.shapes(),
-                        modifier = Modifier.padding(start = 8.dp, end = 12.dp),
-                        enabled = !viewModel.loading,
-                    ) { Text("Save") }
-                },
             )
         },
         bottomBar = {
-            Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(Dimens.screen), contentAlignment = Alignment.Center) {
+            Column(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(start = Dimens.screen, end = Dimens.screen, top = 8.dp, bottom = Dimens.screen),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
                 Tools(viewModel, showPicture.takeIf { pictureSource != null }, { showPicture = it })
+                MainButton("Save", { naming = true }, enabled = !viewModel.loading)
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
@@ -199,7 +197,7 @@ private fun ToolMenu(icon: Int, label: String, items: @Composable (close: () -> 
     var open by remember { mutableStateOf(false) }
     Box {
         Tool(icon, label, { open = true })
-        DropdownMenu(open, { open = false }) { items { open = false } }
+        PopupMenu(open, { open = false }, gap = (-16).dp) { items { open = false } }
     }
 }
 

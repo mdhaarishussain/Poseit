@@ -14,14 +14,15 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sign
 import kotlin.math.sqrt
 
 /** What a drag in the editor manipulates. */
 sealed interface DragTarget {
     /**
      * A body joint. Limb joints rotate their bone around the parent joint (forward kinematics, descendants follow
-     * rigidly). Shoulders tilt the shoulder line around the neck (both arms follow), hips tilt the hip line around
-     * the hip centre (both legs follow).
+     * rigidly). Shoulders tilt the shoulder line around the neck (both arms follow). Hips move the body over its feet,
+     * which stay where they are, and the knees bend.
      */
     data class JointTarget(val joint: Joint) : DragTarget
 
@@ -58,7 +59,6 @@ object SkeletonEditing {
     /** Shoulders + arms + face: everything above the pelvis. */
     private val UPPER_BODY: Set<Joint> = (ARM_LEFT + ARM_RIGHT + Joint.FACE).toSet()
     private val ARMS: Set<Joint> = (ARM_LEFT + ARM_RIGHT).toSet()
-    private val LEGS: Set<Joint> = (LEG_LEFT + LEG_RIGHT).toSet()
 
     /** Joints further down the chain than [joint] (elbow -> wrist, hand), empty for chain ends and the face. */
     fun descendants(joint: Joint): List<Joint> {
@@ -98,6 +98,24 @@ object SkeletonEditing {
         return out
     }
 
+    /**
+     * The [handles] to show and grab when a finger reaches [reach] far (isotropic): those in the picture, and a hand or
+     * foot only where it is clear of its wrist or ankle. On someone small it is not, until the view is zoomed in.
+     */
+    fun reachableHandles(skeleton: Skeleton, aspect: Float, reach: Float): List<EditorHandle> {
+        val all = handles(skeleton, aspect)
+        fun clear(handle: EditorHandle): Boolean {
+            val joint = (handle.target as? DragTarget.JointTarget)?.joint?.takeIf { it in HANDS_AND_FEET } ?: return true
+            val parent = all.firstOrNull { it.target == DragTarget.JointTarget(parentOf(joint) ?: return true) } ?: return true
+            return parent.position.distanceTo(handle.position) >= reach * 0.6f
+        }
+        return all.filter { picture(aspect).contains(it.position, margin = 0.01f) && clear(it) }
+    }
+
+    private fun picture(aspect: Float) = Box(0f, 0f, aspect, 1f)
+
+    private val HANDS_AND_FEET = setOf(Joint.LEFT_HAND, Joint.RIGHT_HAND, Joint.LEFT_FOOT, Joint.RIGHT_FOOT)
+
     /** Centre of the drawn head (isotropic), matching the renderer. */
     fun headCenter(skeleton: Skeleton, aspect: Float): Vec2? {
         val iso = skeleton.toIsotropic(aspect)
@@ -107,15 +125,17 @@ object SkeletonEditing {
 
     /**
      * What a touch at [touch] (isotropic) grabs on [skeleton], given a handle radius [handleRadius] (isotropic).
-     * Handles win (closest first); otherwise the body itself: a limb bone grabs its far joint, the torso moves the
+     * [reachableHandles] win (closest first); otherwise the body itself: a limb bone grabs its far joint, the torso moves the
      * figure, the head rotates the head. Null when the touch misses the figure.
      */
     fun hitTest(skeleton: Skeleton, aspect: Float, touch: Vec2, handleRadius: Float): DragTarget? {
-        handles(skeleton, aspect)
+        reachableHandles(skeleton, aspect, handleRadius)
             .map { it to it.position.distanceTo(touch) }
             .filter { it.second <= handleRadius }
             .minByOrNull { it.second }
             ?.let { return it.first.target }
+        // What lies outside the picture isn't drawn.
+        if (!picture(aspect).contains(touch, margin = handleRadius * 0.35f)) return null
         return bodyHit(skeleton, aspect, touch, slop = handleRadius * 0.35f)
     }
 
@@ -216,15 +236,7 @@ object SkeletonEditing {
                     rotate(iso, joints, pivot, fingerStart, fingerNow)
                 }
             }
-            Joint.LEFT_HIP, Joint.RIGHT_HIP -> {
-                val pivot = if (Joint.LEFT_HIP in iso && Joint.RIGHT_HIP in iso) hipCenterIso(iso) else null
-                val joints = LEGS.filter { it in iso }
-                return if (pivot == null) {
-                    translate(iso, delta, listOf(joint) + descendants(joint))
-                } else {
-                    rotate(iso, joints, pivot, fingerStart, fingerNow)
-                }
-            }
+            Joint.LEFT_HIP, Joint.RIGHT_HIP -> return moveHips(iso, delta)
             else -> Unit
         }
         val subtree = listOf(joint) + descendants(joint).filter { it in iso }
@@ -234,6 +246,65 @@ object SkeletonEditing {
         val pivot = parent?.let { iso[it] } ?: return translate(iso, delta, subtree)
         return rotate(iso, subtree, pivot, fingerStart, fingerNow)
     }
+
+    /**
+     * Moves the hips by [delta] and the upper body with them. The feet stay where they are, so the knees bend, and the
+     * hips get no further from them than the legs are long.
+     */
+    private fun moveHips(iso: Map<Joint, Vec2>, delta: Vec2): Map<Joint, Vec2> {
+        val legs = listOf(LEG_LEFT, LEG_RIGHT).filter { it[0] in iso }
+        val planted = legs.mapNotNull { (hip, knee, ankle) ->
+            val h = iso.getValue(hip)
+            val a = iso[ankle] ?: return@mapNotNull null
+            val k = iso[knee]
+            PlantedLeg(h, a, length = if (k != null) h.distanceTo(k) + k.distanceTo(a) else h.distanceTo(a))
+        }
+        // Back into the circle each leg allows; a few turns settle between the two.
+        var d = delta
+        repeat(8) {
+            for (leg in planted) {
+                val fromFoot = leg.hip + d - leg.ankle
+                if (fromFoot.length > leg.length) d -= fromFoot * (1f - leg.length / fromFoot.length)
+            }
+        }
+        val centre = hipCenterIso(iso) ?: return iso
+        val moved = translate(iso, d, UPPER_BODY + Joint.LEFT_HIP + Joint.RIGHT_HIP).toMutableMap()
+        for ((hip, knee, ankle, foot) in legs) {
+            val h = iso.getValue(hip)
+            val k = iso[knee]
+            val a = iso[ankle]
+            if (a == null) {
+                // The photo ends above the foot: what there is of the leg comes along.
+                for (joint in listOf(knee, foot)) iso[joint]?.let { moved[joint] = it + d }
+            } else if (k != null) {
+                moved[knee] = bentKnee(h + d, a, h.distanceTo(k), k.distanceTo(a), side = kneeSide(h, k, a, centre))
+            }
+        }
+        return moved
+    }
+
+    private class PlantedLeg(val hip: Vec2, val ankle: Vec2, val length: Float)
+
+    /** On which side of the line from hip to ankle the knee is (1 or -1); outwards from the body for a straight leg. */
+    private fun kneeSide(hip: Vec2, knee: Vec2, ankle: Vec2, bodyCentre: Vec2): Float {
+        val line = ankle - hip
+        val bend = line.cross(knee - hip)
+        val outward = line.cross(hip - bodyCentre)
+        return if (abs(bend) > 0.02f * line.dot(line) || outward == 0f) sign(bend) else sign(outward)
+    }
+
+    /** Where the knee goes between [hip] and [ankle], [thigh] from the one and [shin] from the other. */
+    private fun bentKnee(hip: Vec2, ankle: Vec2, thigh: Float, shin: Float, side: Float): Vec2 {
+        val line = ankle - hip
+        val distance = line.length
+        if (distance < 1e-4f) return hip + Vec2(0f, thigh)
+        val along = ((thigh * thigh - shin * shin + distance * distance) / (2f * distance)).coerceIn(-thigh, thigh)
+        val aside = sqrt(max(0f, thigh * thigh - along * along))
+        val u = line / distance
+        return hip + u * along + Vec2(-u.y, u.x) * (aside * side)
+    }
+
+    private fun Vec2.cross(o: Vec2) = x * o.y - y * o.x
 
     /** Rotates [joints] around [pivot] by the angle the finger swept around it. */
     private fun rotate(iso: Map<Joint, Vec2>, joints: Collection<Joint>, pivot: Vec2, fingerStart: Vec2, fingerNow: Vec2): Map<Joint, Vec2> {

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
@@ -24,10 +23,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -54,36 +51,31 @@ import kotlinx.coroutines.launch
  * The pose's picture and, where there is one, a photo of someone real doing it, to swipe to. The photo always has its
  * credit under it (docs/POSE_PHOTOS.md).
  *
- * @param mirrored shows the picture the other way round. Never the photo: its credit lists every change made to it
+ * @param pager which of the two shows
+ * @param mirrored shows the picture the other way round, never the photo
  * @param room how tall the pictures may be, everything included
  */
 @Composable
-internal fun PosePictures(pose: PoseTemplate, photo: PosePhoto?, mirrored: Boolean, room: Dp, modifier: Modifier = Modifier) {
-    val pager = rememberPagerState { if (photo == null) 1 else 2 }
-    var shownMirrored by remember { mutableStateOf(mirrored) }
-    LaunchedEffect(mirrored) {
-        // Flipping while the photo shows: go to the picture that flips.
-        if (mirrored != shownMirrored && pager.currentPage != 0) pager.animateScrollToPage(0)
-        shownMirrored = mirrored
-    }
+internal fun PosePictures(pose: PoseTemplate, photo: PosePhoto?, pager: PagerState, mirrored: Boolean, room: Dp, modifier: Modifier = Modifier) {
     val width = LocalConfiguration.current.screenWidthDp.dp
     val full = width / pose.frameAspect
     val space = if (photo == null) room else room - CAPTION
-    // Edge to edge, a sliver cropped at most. A wide picture, and any on a short phone, whole and as a card instead:
-    // nobody loses head or feet.
+    // Edge to edge, a sliver cropped at most. On a short phone whole in the middle of a panel, with space beside it for the
+    // back and menu buttons, and a wide picture as a card: nobody loses head or feet.
     val edgeToEdge = !pose.isWide && space >= full * 0.92f
     val height = when {
         edgeToEdge -> minOf(full, space)
         pose.isWide -> (width - Dimens.screen * 2) / pose.frameAspect
-        else -> space.coerceAtLeast(MIN_HEIGHT)
+        else -> minOf(space, (width - BUTTON_SPACE * 2) / pose.frameAspect).coerceAtLeast(MIN_HEIGHT)
     }
-    val frame = if (edgeToEdge) {
-        Modifier.fillMaxSize().clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-    } else {
-        Modifier.height(height).aspectRatio(pose.frameAspect).clip(MaterialTheme.shapes.extraLarge)
+    val frame = when {
+        edgeToEdge -> Modifier.fillMaxSize()
+        pose.isWide -> Modifier.height(height).aspectRatio(pose.frameAspect).clip(MaterialTheme.shapes.extraLarge)
+        else -> Modifier.height(height).aspectRatio(pose.frameAspect)
     }
+    val panel = if (pose.isWide) Modifier else Modifier.clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
     Column(modifier) {
-        HorizontalPager(pager, Modifier.fillMaxWidth().height(height), key = { it }) { page ->
+        HorizontalPager(pager, Modifier.fillMaxWidth().height(height).then(panel), key = { it }) { page ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (page == 0) {
                     val flip by animateFloatAsState(if (mirrored) -1f else 1f, MaterialTheme.motionScheme.slowEffectsSpec(), label = "flip")
@@ -99,6 +91,9 @@ internal fun PosePictures(pose: PoseTemplate, photo: PosePhoto?, mirrored: Boole
 
 private val CAPTION = 52.dp
 private val MIN_HEIGHT = 240.dp
+
+/** The width of a button in the top bar with the edge beside it. */
+private val BUTTON_SPACE = 56.dp
 
 /** Under the pictures: the way to the photo, or whose photo it is; and which of the two shows. */
 @Composable

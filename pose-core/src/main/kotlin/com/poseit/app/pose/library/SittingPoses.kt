@@ -18,12 +18,12 @@ object SittingPoses {
                 "camera lengthens the legs and looks polished."
             tips(
                 "Sit on the front half of the chair with your back straight",
-                "Cross your near leg over the other at the knee and point your toes",
+                "Cross the leg closer to the camera over the other at the knee and point your toes",
                 "Angle your knees away from the camera",
                 "Rest both hands lightly on your top knee",
             )
             tags(PoseTag.ELEGANT, PoseTag.SLIMMING, PoseTag.CAFE, PoseTag.OFFICE)
-            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Shoot from the side the knees point toward so the legs look long.")
+            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Shoot from the side the knees point towards so the legs look long.")
             difficulty = 1
             figure(cx = 0.5f, bottom = 0.92f, bodyHeight = 0.9f) {
                 facing = 45f
@@ -46,7 +46,7 @@ object SittingPoses {
                 "Lift your chin and look at the camera",
             )
             tags(PoseTag.CASUAL, PoseTag.COOL, PoseTag.CITY, PoseTag.NATURE)
-            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Get down to the subject's eye level instead of shooting from above.")
+            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Get down to their eye level instead of shooting from above.")
             difficulty = 1
             figure(cx = 0.5f, bottom = 0.92f, bodyHeight = 1.1f) {
                 facing = 80f
@@ -63,10 +63,10 @@ object SittingPoses {
             description = "Sitting on steps with one foot up a step and an arm draped over the knee makes a " +
                 "relaxed, effortless triangle shape."
             tips(
-                "Sit on a step and place your near foot one step higher",
-                "Drape your near forearm over the raised knee",
+                "Sit on a step and put the foot closer to the camera one step higher",
+                "Drape your forearm over the raised knee",
                 "Put your other hand on the step behind you",
-                "Turn your head toward the camera",
+                "Turn your head towards the camera",
             )
             tags(PoseTag.CASUAL, PoseTag.COOL, PoseTag.STAIRS, PoseTag.CITY)
             camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Shoot from slightly below the step so the raised knee doesn't hide the body.")
@@ -88,7 +88,7 @@ object SittingPoses {
             tips(
                 "Keep your knees and ankles together",
                 "Swing both legs to one side and tuck your feet back",
-                "Turn your shoulders toward the camera and sit up tall",
+                "Turn your shoulders towards the camera and sit up tall",
                 "Stack your hands on your lap",
             )
             tags(PoseTag.ELEGANT, PoseTag.ROMANTIC, PoseTag.NATURE, PoseTag.CAFE)
@@ -110,9 +110,9 @@ object SittingPoses {
                 "One leg long and one knee up keeps the shape interesting."
             tips(
                 "Sit sideways on a wide step with your back against the wall",
-                "Stretch your far leg along the step and bend your near knee",
-                "Rest your near forearm on the raised knee",
-                "Turn your face toward the camera",
+                "Stretch one leg along the step and bend the other, the one closer to the camera",
+                "Rest your forearm on the raised knee",
+                "Turn your face towards the camera",
             )
             tags(PoseTag.CASUAL, PoseTag.CANDID, PoseTag.STAIRS, PoseTag.HOME)
             camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Shoot from a few steps below to include the staircase lines.")
@@ -156,11 +156,11 @@ object SittingPoses {
             tips(
                 "Sit sideways in an armchair with your back against one armrest",
                 "Drape your legs over the other armrest and let your feet hang",
-                "Tuck your near hand behind your head",
+                "Tuck the hand closer to the camera behind your head",
                 "Rest your other hand on your stomach and look at the camera",
             )
             tags(PoseTag.CASUAL, PoseTag.PLAYFUL, PoseTag.HOME, PoseTag.CAFE)
-            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Shoot from the front of the chair so the whole body lies across the frame.")
+            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Shoot from the front of the chair so the whole body is in the picture.")
             difficulty = 1
             figure(cx = 0.5f, bottom = 0.8f, bodyHeight = 0.88f) {
                 facing = 70f
@@ -180,7 +180,7 @@ object SittingPoses {
                 "Turn the chair around and sit astride it",
                 "Fold your forearms on top of the backrest",
                 "Let your knees point out to the sides with feet flat",
-                "Lean in slightly toward the camera",
+                "Lean in slightly towards the camera",
             )
             tags(PoseTag.COOL, PoseTag.CONFIDENT, PoseTag.HOME, PoseTag.OFFICE)
             camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Shoot straight on at chest height to keep the chair symmetrical.")
@@ -205,7 +205,7 @@ object SittingPoses {
                 "Sit back and relax your shoulders",
             )
             tags(PoseTag.CONFIDENT, PoseTag.CASUAL, PoseTag.NATURE, PoseTag.CITY)
-            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Shoot slightly off-centre so the raised knee points across the frame.")
+            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Shoot slightly off-centre so the raised knee points to the side, not at the camera.")
             difficulty = 1
             figure(cx = 0.5f, bottom = 0.92f, bodyHeight = 0.86f) {
                 facing = 20f
@@ -218,10 +218,10 @@ object SittingPoses {
         },
         pose("sit_high_perch", "High perch", PoseCategory.SITTING) {
             description = "Perched on a bar stool or high wall with one foot on the rung and one leg reaching " +
-                "the ground: tall, balanced and leggy."
+                "the ground: tall, balanced and at ease."
             tips(
                 "Sit on the front edge of a high stool or wall",
-                "Put one foot on the rung and stretch the other leg toward the floor",
+                "Put one foot on the rung and stretch the other leg towards the floor",
                 "Rest one hand on your knee and the other on the seat",
                 "Keep your back straight and shoulders relaxed",
             )

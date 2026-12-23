@@ -48,17 +48,18 @@ scores to the user; "match" is fine. A button says what happens: "Try this pose"
 "Choose a pose". Camera access is asked for when the camera first opens, not here.
 
 **Poses** (home) Large title, search and settings in the top bar. A big carousel of a few poses for today (easy ones for a
-new user), a small row of the ones used recently once there are any, a row of category chips that stays at the top, then
-the two-column grid of pictures; wide ones take both columns. Filters for people, place and mood sit behind one filter
-button. Floating camera button.
+new user), a small row of the ones used recently from the third on (not on a short phone), a row of category chips that
+stays at the top, then the two-column grid of pictures; wide ones take both columns. Filters for people, place and mood
+sit behind one filter button; a search ignores them and the category. Floating camera button, an icon as soon as the list
+moves. It never lies on the chips or a heart, which is why the hearts are at the start of the pictures.
 
 **Saved** Your favourites and your own poses (two tabs or sections), and the ways to add your own: from a photo, or
 drawn.
 
 **Photos** The photos taken with Poseit, a dense grid by day; tap for the viewer (zoom, share, delete).
 
-**Pose page** The picture, as large as fits, edge to edge at the top (a wide one, and any on a short phone, as a card, so
-that nobody loses head or feet); swipe for the real photo. Name, one sentence, "How to do it" as numbered steps, "Where
+**Pose page** The picture, as large as fits, edge to edge at the top (a wide one as a card, any on a short phone whole on a
+panel, so that nobody loses head or feet); swipe for the real photo. Name, one sentence, "How to do it" as numbered steps, "Where
 to put the phone" (height, distance, orientation) with icons, a few poses like it. "Try this pose" stays at the bottom.
 Flip and save on the picture; edit, copy and delete in the menu.
 

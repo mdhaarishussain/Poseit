@@ -42,7 +42,7 @@ object LeaningPoses {
             tips(
                 "Lean your back and shoulders against the wall",
                 "Bend one knee and press that foot flat against the wall",
-                "Slip your far hand into your pocket and let the other arm hang",
+                "Slip the hand away from the camera into your pocket and let the other arm hang",
                 "Look off to the side for a candid feel",
             )
             tags(PoseTag.COOL, PoseTag.CANDID, PoseTag.WALL, PoseTag.CITY)
@@ -60,8 +60,8 @@ object LeaningPoses {
             }
         },
         pose("lean_hand_on_wall", "Hand on the wall", PoseCategory.LEANING) {
-            description = "One palm flat on the wall at head height pulls the body into a long, open line and " +
-                "shows off the waist."
+            description = "One palm flat on the wall at head height stretches the body into a long, open line that " +
+                "looks easy and sure of itself."
             tips(
                 "Stand an arm's length from the wall, side-on",
                 "Place your palm flat on the wall at head height",
@@ -69,7 +69,7 @@ object LeaningPoses {
                 "Look at the camera over your raised arm",
             )
             tags(PoseTag.CONFIDENT, PoseTag.ELEGANT, PoseTag.WALL, PoseTag.TRAVEL)
-            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Frame from the open side so the raised arm frames the face.")
+            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Stand on their open side, so the raised arm frames the face.")
             difficulty = 2
             figure(cx = 0.5f, bottom = 0.95f, bodyHeight = 0.84f) {
                 facing = -20f
@@ -82,13 +82,13 @@ object LeaningPoses {
             }
         },
         pose("lean_railing_forward", "Railing lean", PoseCategory.LEANING) {
-            description = "Forearms resting on a railing, body angled toward the view, face turned back: the " +
+            description = "Forearms resting on a railing, body angled towards the view, face turned back: the " +
                 "classic travel shot at a viewpoint or on a bridge."
             tips(
                 "Rest both forearms on the railing in front of you",
                 "Step your feet back a little and lean forward from the hips",
-                "Cross your near foot behind you on its toes",
-                "Turn your head back over your shoulder toward the camera",
+                "Cross the foot closer to the camera behind you, on its toes",
+                "Turn your head back over your shoulder towards the camera",
             )
             tags(PoseTag.CANDID, PoseTag.ROMANTIC, PoseTag.TRAVEL, PoseTag.CITY)
             camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Shoot from behind and to the side to include the view.")
@@ -106,7 +106,7 @@ object LeaningPoses {
         },
         pose("lean_crossed_legs", "Cross-legged lean", PoseCategory.LEANING) {
             description = "Leaning back against a wall with the ankles crossed and hands in pockets: the " +
-                "ultimate laid-back pose that slims and lengthens the legs."
+                "ultimate laid-back pose, with one long line from head to toe."
             tips(
                 "Lean your upper back against the wall",
                 "Walk your feet forward and cross your front foot over the other",
@@ -114,7 +114,7 @@ object LeaningPoses {
                 "Put your hands in your pockets and relax your shoulders",
             )
             tags(PoseTag.CASUAL, PoseTag.SLIMMING, PoseTag.WALL, PoseTag.CITY)
-            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "A three-quarter angle shows the lean best; avoid shooting straight on.")
+            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Shoot from a little to one side. From straight ahead nobody sees the lean.")
             difficulty = 1
             figure(cx = 0.5f, bottom = 0.95f, bodyHeight = 0.84f) {
                 facing = 40f
@@ -131,13 +131,13 @@ object LeaningPoses {
             description = "One hand high on the door frame and the other on the hip turns any doorway into a " +
                 "frame for a bold, fashion-style shot."
             tips(
-                "Stand in a doorway and lean toward one side of the frame",
+                "Stand in a doorway and lean towards one side of the frame",
                 "Reach up and rest that hand high on the frame",
                 "Put your other hand on your hip",
                 "Push your hip away from the frame",
             )
             tags(PoseTag.CONFIDENT, PoseTag.ELEGANT, PoseTag.WALL, PoseTag.HOME)
-            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Centre the door frame so its lines frame the subject.")
+            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Keep the door frame straight and in the middle of the picture.")
             difficulty = 2
             figure(cx = 0.5f, bottom = 0.95f, bodyHeight = 0.78f) {
                 facing = 10f
@@ -160,7 +160,7 @@ object LeaningPoses {
                 "Kick your outer leg out with the toes pointed",
             )
             tags(PoseTag.PLAYFUL, PoseTag.CANDID, PoseTag.CITY, PoseTag.TRAVEL)
-            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Use burst mode and catch the moment of the swing.")
+            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Take several photos to catch the moment of the swing.")
             difficulty = 3
             figure(cx = 0.5f, bottom = 0.94f, bodyHeight = 0.8f) {
                 facing = -10f
@@ -206,7 +206,7 @@ object LeaningPoses {
                 "Lift your chest and look into the lens",
             )
             tags(PoseTag.CONFIDENT, PoseTag.COOL, PoseTag.TRAVEL, PoseTag.PARTY)
-            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Keep the horizon behind the subject level.")
+            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Keep the horizon behind them level.")
             difficulty = 1
             figure(cx = 0.5f, bottom = 0.95f, bodyHeight = 0.84f) {
                 facing = 8f

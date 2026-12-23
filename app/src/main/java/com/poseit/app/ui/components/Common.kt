@@ -22,6 +22,7 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -47,7 +48,8 @@ fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier) =
     IconButton(onClick, shapes = IconButtonDefaults.shapes(), modifier = modifier) { Sym(PoseitIcons.ArrowBack, "Back") }
 
 /**
- * A screen or list with nothing in it, or that failed: one icon, what happened, what to do, and usually one button.
+ * A screen or list with nothing in it, or that failed: one icon, what happened, what to do, and usually one button. On a
+ * short phone or with large text the icon makes room for the button.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -58,16 +60,19 @@ fun EmptyState(
     modifier: Modifier = Modifier,
     action: @Composable (() -> Unit)? = null,
 ) {
+    val short = usableHeight() / LocalDensity.current.fontScale < 600.dp
     Column(
-        modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
+        modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = if (short) 24.dp else 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Surface(
-            Modifier.padding(bottom = 12.dp).size(96.dp),
-            shape = MaterialShapes.Cookie9Sided.toShape(),
-            color = MaterialTheme.colorScheme.secondaryContainer,
-        ) { Sym(icon, null, Modifier.padding(28.dp)) }
+        if (!short) {
+            Surface(
+                Modifier.padding(bottom = 12.dp).size(96.dp),
+                shape = MaterialShapes.Cookie9Sided.toShape(),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+            ) { Sym(icon, null, Modifier.padding(28.dp)) }
+        }
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         Text(
             body,

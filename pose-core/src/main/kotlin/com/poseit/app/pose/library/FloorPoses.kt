@@ -23,7 +23,7 @@ object FloorPoses {
                 "Keep your back long and look straight into the lens",
             )
             tags(PoseTag.COOL, PoseTag.CONFIDENT, PoseTag.CITY, PoseTag.WALL)
-            camera(CameraHeight.KNEE, ShotType.FULL_BODY, note = "Get down to knee height so the subject isn't swallowed by the frame.")
+            camera(CameraHeight.KNEE, ShotType.FULL_BODY, note = "Get down to knee height, or they look small in the picture.")
             difficulty = 1
             figure(cx = 0.5f, bottom = 0.9f, bodyHeight = 1.05f) {
                 facing = 15f
@@ -59,16 +59,16 @@ object FloorPoses {
             }
         },
         pose("floor_one_knee", "One knee down", PoseCategory.FLOOR) {
-            description = "Kneeling on one knee with a forearm on the other is strong and steady, and lowers " +
-                "the subject without looking small."
+            description = "Kneeling on one knee with a forearm on the other is strong and steady: low " +
+                "down, but full of presence."
             tips(
                 "Kneel on your back knee with your front foot flat",
                 "Rest your forearm across your front knee",
                 "Keep your back straight and chest open",
-                "Turn your face toward the camera",
+                "Turn your face towards the camera",
             )
             tags(PoseTag.CONFIDENT, PoseTag.COOL, PoseTag.NATURE, PoseTag.CITY)
-            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Shoot from the side of the front knee for a clean silhouette.")
+            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Shoot from the side of the front knee so the shape is easy to see.")
             difficulty = 1
             figure(cx = 0.5f, bottom = 0.9f, bodyHeight = 0.98f) {
                 facing = 55f
@@ -91,7 +91,7 @@ object FloorPoses {
                 "Tilt your head slightly and smile",
             )
             tags(PoseTag.CASUAL, PoseTag.CANDID, PoseTag.NATURE, PoseTag.HOME)
-            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Shoot from just above the subject's eye level, angled slightly down.")
+            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Shoot from just above their eye level, angled slightly down.")
             difficulty = 1
             figure(cx = 0.5f, bottom = 0.86f, bodyHeight = 1.0f) {
                 facing = 10f
@@ -103,8 +103,8 @@ object FloorPoses {
             }
         },
         pose("floor_side_lie", "Side lie on elbow", PoseCategory.FLOOR) {
-            description = "Lying on your side propped on one elbow, head in hand, top knee bent: relaxed, " +
-                "flattering curves for the beach, a picnic blanket or a bed."
+            description = "Lying on your side propped on one elbow, head in hand, top knee bent: relaxed " +
+                "and elegant on the beach, a picnic blanket or a bed."
             tips(
                 "Lie on your side facing the camera and prop yourself up on your elbow",
                 "Rest your head lightly in that hand",
@@ -134,7 +134,7 @@ object FloorPoses {
                 "Smile at the camera",
             )
             tags(PoseTag.PLAYFUL, PoseTag.ROMANTIC, PoseTag.BEACH, PoseTag.HOME)
-            camera(CameraHeight.GROUND, ShotType.FULL_BODY, note = "Lie down yourself and shoot from the subject's eye level.")
+            camera(CameraHeight.GROUND, ShotType.FULL_BODY, note = "Lie down yourself and shoot from their eye level.")
             difficulty = 1
             figure(cx = 0.5f, bottom = 0.78f, bodyHeight = 0.8f) {
                 facing = 90f
@@ -153,8 +153,8 @@ object FloorPoses {
             tips(
                 "Sit with your legs stretched out in front of you",
                 "Lean back onto your hands placed behind your hips",
-                "Bend your near knee and keep the other leg long",
-                "Tip your face up toward the light",
+                "Bend the knee closer to the camera and keep the other leg long",
+                "Tip your face up towards the light",
             )
             tags(PoseTag.CASUAL, PoseTag.CANDID, PoseTag.BEACH, PoseTag.NATURE)
             camera(CameraHeight.KNEE, ShotType.FULL_BODY, note = "Shoot from the feet end at a slight angle so the legs look long.")
@@ -181,7 +181,7 @@ object FloorPoses {
                 "Look straight up at the camera",
             )
             tags(PoseTag.ROMANTIC, PoseTag.ELEGANT, PoseTag.NATURE, PoseTag.HOME)
-            camera(CameraHeight.HIGH, ShotType.FULL_BODY, note = "Stand over the subject (safely on a chair if needed) and shoot straight down.")
+            camera(CameraHeight.HIGH, ShotType.FULL_BODY, note = "Stand over them (safely on a chair if needed) and shoot straight down.")
             difficulty = 1
             figure(cx = 0.5f, bottom = 0.95f, bodyHeight = 0.82f) {
                 facing = 0f
@@ -202,7 +202,7 @@ object FloorPoses {
                 "Tilt your head slightly and soften your eyes",
             )
             tags(PoseTag.ELEGANT, PoseTag.ROMANTIC, PoseTag.BEACH, PoseTag.HOME)
-            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Shoot from a three-quarter angle at the subject's chest height.")
+            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Shoot from a little to one side, at the height of their chest.")
             difficulty = 1
             figure(cx = 0.5f, bottom = 0.86f, bodyHeight = 1.0f) {
                 facing = 45f

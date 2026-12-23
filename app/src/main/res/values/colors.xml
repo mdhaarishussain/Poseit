@@ -2,5 +2,5 @@
 <resources>
     <!-- Needed before Compose draws (launch window, launcher icon). Keep in sync with ui/theme/Color.kt. -->
     <color name="canvas">#FFFFF8F5</color>
-    <color name="ic_launcher_background">#FFDB340D</color>
+    <color name="ic_launcher_background">#FFC92D08</color>
 </resources>

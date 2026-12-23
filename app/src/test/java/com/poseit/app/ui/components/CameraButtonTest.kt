@@ -34,7 +34,7 @@ class CameraButtonTest {
     @get:Rule
     val compose = createComposeRule()
 
-    /** Screen readers say "Camera" once, whether the button shows the word or only its icon. */
+    /** Screen readers say "Camera" once, whether the button shows the word (at the top of the list) or only its icon. */
     @Test
     fun hasOneLabel_wideAndShrunk() {
         compose.setContent {
@@ -42,7 +42,7 @@ class CameraButtonTest {
                 Column {
                     val grid = rememberLazyGridState()
                     LazyVerticalGrid(GridCells.Fixed(2), Modifier.height(300.dp), grid) { items(40) { Box(Modifier.size(100.dp)) } }
-                    CameraButton(grid) {}
+                    CameraButton(grid, {})
                 }
             }
         }
@@ -56,8 +56,15 @@ class CameraButtonTest {
         compose.waitForIdle()
         assertTrue("shrinks while scrolling down", button.getUnclippedBoundsInRoot().width < wide)
         assertEquals(listOf("Camera"), spoken())
-        compose.onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() }
+        repeat(2) { compose.onNode(hasScrollToIndexAction()).performTouchInput { swipeDown() } }
         compose.waitForIdle()
         assertEquals(wide, button.getUnclippedBoundsInRoot().width)
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h640dp-xhdpi")
+    fun isOnlyAnIcon_onAShortPhone() {
+        compose.setContent { PoseitTheme { CameraButton(rememberLazyGridState(), {}) } }
+        assertEquals(56.dp, compose.onNode(hasClickAction()).getUnclippedBoundsInRoot().width)
     }
 }

@@ -9,7 +9,7 @@ import com.poseit.app.pose.dsl.pose
 
 /**
  * Energetic, playful poses: jumps, spins, kicks and celebrations. Jumping figures sit a little above the bottom
- * edge to suggest air under the feet; the photographer should use burst mode.
+ * edge to suggest air under the feet; the photographer should take several photos.
  */
 object FunPoses {
     val all: List<PoseTemplate> = listOf(
@@ -22,7 +22,7 @@ object FunPoses {
                 "Lift your chin and smile at the top of the jump",
             )
             tags(PoseTag.PLAYFUL, PoseTag.BEACH, PoseTag.NATURE, PoseTag.TRAVEL)
-            camera(CameraHeight.KNEE, ShotType.FULL_BODY, note = "Shoot low in burst mode. A low angle makes the jump look higher.")
+            camera(CameraHeight.KNEE, ShotType.FULL_BODY, note = "Get down low, which makes the jump look higher. Photoshoot, in the timer menu, takes several photos.")
             difficulty = 2
             figure(cx = 0.5f, bottom = 0.92f, bodyHeight = 0.74f) {
                 headPitch = 8f
@@ -37,12 +37,12 @@ object FunPoses {
                 "the tuck easy to read."
             tips(
                 "Turn slightly sideways to the camera",
-                "Jump and pull both knees up toward your chest",
+                "Jump and pull both knees up towards your chest",
                 "Throw your arms up high",
                 "Jump several times: the camera only needs one perfect moment",
             )
             tags(PoseTag.PLAYFUL, PoseTag.BEACH, PoseTag.NATURE, PoseTag.CITY)
-            camera(CameraHeight.KNEE, ShotType.FULL_BODY, note = "Use burst mode and a fast shutter so the jump stays sharp.")
+            camera(CameraHeight.KNEE, ShotType.FULL_BODY, note = "Take several photos in bright light, so that one is sharp and at the top of the jump.")
             difficulty = 3
             figure(cx = 0.5f, bottom = 0.8f, bodyHeight = 0.8f) {
                 facing = 60f
@@ -64,7 +64,7 @@ object FunPoses {
                 "Tilt your head back and laugh",
             )
             tags(PoseTag.PLAYFUL, PoseTag.ELEGANT, PoseTag.NATURE, PoseTag.BEACH, PoseTag.CITY)
-            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Shoot a burst while the subject spins and keep the best frame.")
+            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Take several photos while they spin and keep the best one.")
             difficulty = 2
             figure(cx = 0.5f, bottom = 0.95f, bodyHeight = 0.76f) {
                 facing = 30f
