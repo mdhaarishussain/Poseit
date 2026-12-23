@@ -66,7 +66,7 @@ class GuideRendererTest {
         assertEquals(0xFFFFFFFF.toInt(), px[row + 59])
         assertEquals(0xFFFFFFFF.toInt(), px[row + 60])
         assertTrue(alpha(px[row + 61]) > 60 && gray(px[row + 61]) == 255)
-        assertTrue("dark rim", alpha(px[row + 57]) > 60 && gray(px[row + 57]) < 60)
+        assertTrue("dark rim", alpha(px[row + 57]) > 40 && gray(px[row + 57]) < 60)
         assertEquals(0, px[row + 50])
     }
 

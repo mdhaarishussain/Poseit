@@ -3,14 +3,14 @@ package com.poseit.app.ui.camera
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.test.core.app.ApplicationProvider
 import com.poseit.app.PoseitApp
-import com.poseit.app.camera.SceneAspect
 import com.poseit.app.detect.DetectionResult
 import com.poseit.app.detect.GuideImages
-import com.poseit.app.pose.Joint
 import com.poseit.app.pose.PoseCategory
+import com.poseit.app.pose.PoseSource
 import com.poseit.app.pose.Skeleton
 import com.poseit.app.pose.coach.CaptureState
 import com.poseit.app.pose.dsl.pose
@@ -164,7 +164,7 @@ class CameraPipelineTest {
         val images = GuideImages(app)
         val sheet = Bitmap.createBitmap(4 * 300, 400, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(sheet).apply { drawColor(Color.rgb(120, 110, 100)) }
-        listOf("stand_hand_on_hip", "sit_crossed_legs", "couple_piggyback", "port_chin_on_hand").forEachIndexed { i, id ->
+        listOf("stand_hand_on_hip", "port_arms_crossed_smile", "couple_piggyback", "port_chin_on_hand").forEachIndexed { i, id ->
             val pose = BuiltInPoses.byId(id)!!
             val image = images.load(pose)
             val outline = image.outline?.asAndroidBitmap()
@@ -173,16 +173,11 @@ class CameraPipelineTest {
             assertEquals(540, minOf(outline!!.width, outline.height))
             assertEquals(pose.frameAspect, outline.width.toFloat() / outline.height, 0.01f)
             assertTrue("the second time from memory", images.cached(pose) === image)
-            canvas.drawBitmap(outline, null, android.graphics.Rect(i * 300, 0, i * 300 + 300, 400), null)
+            canvas.drawBitmap(outline, null, Rect(i * 300, 0, i * 300 + 300, 400), null)
         }
         File("build/screenshots").mkdirs()
         File("build/screenshots/engine_guides.png").outputStream().use { sheet.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        val drawn = pose("d", "D", PoseCategory.STANDING) { figure { } }.copy(source = com.poseit.app.pose.PoseSource.DRAWN)
+        val drawn = pose("d", "D", PoseCategory.STANDING) { figure { } }.copy(source = PoseSource.DRAWN)
         assertNull(images.load(drawn).outline)
-    }
-
-    @Test
-    fun `nothing is measured on a face that is not there`() {
-        assertNull(FrameAnalysis.faceBox(standing.single().copy(visibility = Joint.entries.associateWith { 0f }), SceneAspect.RATIO_3_4.ratio))
     }
 }

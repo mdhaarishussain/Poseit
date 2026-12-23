@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.exifinterface.media.ExifInterface
 import com.poseit.app.data.PoseSamples
+import com.poseit.app.pose.Joint
 import com.poseit.app.pose.PoseSource
 import com.poseit.app.pose.PoseTemplate
 import kotlinx.coroutines.CancellationException
@@ -54,7 +55,7 @@ class GuideImages(context: Context) {
         return withContext(Dispatchers.Default) {
             guarded("Could not draw the guide of ${pose.id}") {
                 val picture = cutout.scaledTo(WIDTH)
-                GuideImage(outline = outlineOf(picture)?.asImageBitmap(), picture = picture.asImageBitmap())
+                GuideImage(outline = outlineOf(picture, pose)?.asImageBitmap(), picture = picture.asImageBitmap())
             } ?: GuideImage(null, cutout.asImageBitmap())
         }
     }
@@ -71,13 +72,17 @@ class GuideImages(context: Context) {
         return Bitmap.createScaledBitmap(this, (this.width * factor).roundToInt(), (height * factor).roundToInt(), true)
     }
 
-    private fun outlineOf(cutout: Bitmap): Bitmap? {
+    private fun outlineOf(cutout: Bitmap, pose: PoseTemplate): Bitmap? {
         val w = cutout.width
         val h = cutout.height
         val pixels = IntArray(w * h)
         cutout.getPixels(pixels, 0, w, 0, 0, w, h)
         val mask = BooleanArray(pixels.size) { pixels[it] ushr 24 > SOLID_ALPHA }
-        val line = GuideRenderer.render(mask, w, h, GuideRenderer.CAMERA) ?: return null
+        // The picture has the pose's own frame, so its joints say where the faces are.
+        val faces = pose.figures.mapNotNull { f ->
+            f[Joint.NOSE]?.let { InnerLines.Blank(it.x * w, it.y * h, FACE_RADIUS * f.estimatedUnit(pose.frameAspect) * h) }
+        }
+        val line = GuideRenderer.render(mask, w, h, GuideRenderer.CAMERA, InnerLines.find(pixels, mask, w, h, faces)) ?: return null
         return Bitmap.createBitmap(line, w, h, Bitmap.Config.ARGB_8888)
     }
 
@@ -126,5 +131,8 @@ class GuideImages(context: Context) {
         const val WIDTH = 540
         const val MAX_OWN_PX = 1280
         const val SOLID_ALPHA = 127
+
+        /** In torso lengths, from the nose: eyes, mouth and most of the hairline. */
+        const val FACE_RADIUS = 0.17f
     }
 }

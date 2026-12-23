@@ -29,6 +29,12 @@ internal object GuideRenderer {
     const val FILL_ALPHA = 0.25f
     const val HALO_ALPHA = 0.40f
 
+    /** Lines inside the figure, relative to the outline: thinner and quieter, so the outline stays what to stand in. */
+    private const val INNER_WIDTH = 0.5f
+    private const val INNER_ALPHA = 0.8f
+    private const val INNER_HALO_PX = 1.5f
+    private const val INNER_HALO_ALPHA = 0.35f
+
     /**
      * @param stroke outline width as a fraction of the image height
      * @param fill opacity of the inside
@@ -48,9 +54,10 @@ internal object GuideRenderer {
     /**
      * @param mask row-major person mask, `width * height` entries
      * @param style line and fill; the default suits a guide saved from a photo
+     * @param inner lines inside the figure ([InnerLines]), drawn at half the width of the outline
      * @return non-premultiplied ARGB pixels (`width * height`), or null if the person covers < 1 % of the image
      */
-    fun render(mask: BooleanArray, width: Int, height: Int, style: Style = Style()): IntArray? {
+    fun render(mask: BooleanArray, width: Int, height: Int, style: Style = Style(), inner: BooleanArray? = null): IntArray? {
         require(width > 0 && height > 0) { "Empty mask" }
         val n = width * height
         require(mask.size >= n) { "Mask has ${mask.size} entries, expected $n" }
@@ -65,7 +72,9 @@ internal object GuideRenderer {
         val half = stroke / 2f
         val reach = ceil(half + halo + 2f).toInt()
         val dist2 = squaredDistanceToEdge(smooth, width, height, reach)
-        return compose(smooth, dist2, n, half, halo, style)
+        val out = compose(smooth, dist2, n, half, halo, style)
+        if (inner != null) drawInner(out, inner, width, height, half * INNER_WIDTH)
+        return out
     }
 
     /** Radius of the majority filter: ~1 px per 400 px of the short side (DeepLab masks are upsampled ~4x). */
@@ -231,6 +240,38 @@ internal object GuideRenderer {
             out[i] = argb(alpha, premultiplied / alpha)
         }
         return out
+    }
+
+    /** A thin white line with a faint dark rim over what is there already. */
+    private fun drawInner(out: IntArray, inner: BooleanArray, width: Int, height: Int, half: Float) {
+        val reach = ceil(half + INNER_HALO_PX + 1f).toInt()
+        // Distance to the nearest line pixel, only near lines.
+        val near = HashMap<Int, Int>()
+        for (y in 0 until height) for (x in 0 until width) {
+            if (!inner[y * width + x]) continue
+            for (dy in -reach..reach) for (dx in -reach..reach) {
+                val nx = x + dx
+                val ny = y + dy
+                if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue
+                val j = ny * width + nx
+                val d2 = dx * dx + dy * dy
+                val known = near[j]
+                if (known == null || d2 < known) near[j] = d2
+            }
+        }
+        for ((i, d2) in near) {
+            val d = sqrt(d2.toFloat())
+            val line = (half + 0.5f - d).coerceIn(0f, 1f) * INNER_ALPHA
+            val rim = (half + INNER_HALO_PX + 0.5f - d).coerceIn(0f, 1f) * INNER_HALO_ALPHA
+            val below = (out[i] ushr 24) / 255f
+            val gray = (out[i] and 0xFF) / 255f
+            // Rim over what is there, then the line over both (alpha and premultiplied gray).
+            var alpha = rim + below * (1f - rim)
+            var light = gray * below * (1f - rim)
+            alpha = line + alpha * (1f - line)
+            light = line + light * (1f - line)
+            out[i] = if (alpha < 1f / 255f) 0 else argb(alpha, light / alpha)
+        }
     }
 
     private fun count(mask: BooleanArray, n: Int): Int {
