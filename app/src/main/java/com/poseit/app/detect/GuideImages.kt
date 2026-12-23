@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.exifinterface.media.ExifInterface
 import com.poseit.app.data.PoseSamples
+import com.poseit.app.data.guidePhoto
 import com.poseit.app.pose.Joint
 import com.poseit.app.pose.PoseSource
 import com.poseit.app.pose.PoseTemplate
@@ -61,7 +62,7 @@ class GuideImages(context: Context) {
     }
 
     private suspend fun own(pose: PoseTemplate): GuideImage = withContext(Dispatchers.IO) {
-        GuideImage(outline = decode(pose.outlineImage), picture = decode(pose.referenceImage))
+        GuideImage(outline = decode(pose.outlineImage), picture = decode(pose.guidePhoto))
     }
 
     /** About 540 px across: sharp enough for a line over a moving picture, and cheap to scale with every frame. */

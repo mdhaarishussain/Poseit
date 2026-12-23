@@ -89,8 +89,9 @@ and Android 12 and older before it may show photos from an earlier installation.
 
 Two things to know:
 
-- The app has no internet permission, so Android refuses it every connection. MediaPipe, the Google library that finds
-  your body in the picture, would add that permission to send usage statistics; Poseit takes it out again.
+- From version 1.3.0 the app has no internet permission, so Android refuses it every connection. MediaPipe, the Google
+  library that finds your body in the picture, would add that permission to send usage statistics; Poseit takes it out
+  again.
 - If you let Android back up your apps to your Google account, Poseit's settings, your favourites and your own poses are
   part of that backup. The photos you made poses from are not. They only move when you copy your apps straight to a new
   phone.

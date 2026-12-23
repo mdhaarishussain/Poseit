@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.poseit.app.camera.DeviceTilt
 import com.poseit.app.data.GridType
 import com.poseit.app.data.GuideStyle
+import com.poseit.app.data.guidePhoto
 import com.poseit.app.pose.BodyPart
 import com.poseit.app.pose.Joint
 import com.poseit.app.pose.PoseSource
@@ -171,7 +172,7 @@ internal fun GuideOverlay(state: CameraScreenState, frames: CameraFrames, action
 
 /** Whether a bitmap for this guide exists or is still on its way; if not, the pose's figure is drawn instead. */
 private fun PoseTemplate.hasGuideImage(guide: GuideStyle): Boolean =
-    source == PoseSource.BUILT_IN || (if (guide == GuideStyle.PICTURE) referenceImage else outlineImage) != null
+    source == PoseSource.BUILT_IN || (if (guide == GuideStyle.PICTURE) guidePhoto else outlineImage) != null
 
 /**
  * The guide lies in the frame the pose was made for, fitted into the preview, then turned, scaled and moved by

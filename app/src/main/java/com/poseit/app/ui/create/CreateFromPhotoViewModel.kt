@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.poseit.app.data.PoseRepository
@@ -19,6 +20,7 @@ import com.poseit.app.pose.io.CustomPoseFactory
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -64,25 +66,53 @@ internal const val POSE_NAME_MAX_LENGTH = 40
  * Pick a photo -> decode it upright -> find up to 4 people in it (MediaPipe, accurate model) -> let the user choose who
  * to keep and name the pose -> save the reference JPEG, the outline PNG and the custom template.
  *
+ * The photo (as a copy in the cache folder, since the picker's permission to read it may end), who was chosen, the name
+ * and the choices also go into [savedState], so they are still there when the phone closed the app in the background.
+ *
  * @param findPeople see [PhotoPeople.find]; replaced in tests, which have no native libraries
  */
 class CreateFromPhotoViewModel internal constructor(
     context: Context,
     private val poseRepository: PoseRepository,
     private val findPeople: (Bitmap) -> List<PhotoPerson>?,
+    private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
-    constructor(context: Context, poseRepository: PoseRepository) :
-        this(context, poseRepository, { PhotoPeople.find(context.applicationContext, it, MAX_PEOPLE) })
+    constructor(context: Context, poseRepository: PoseRepository, savedState: SavedStateHandle) :
+        this(context, poseRepository, { PhotoPeople.find(context.applicationContext, it, MAX_PEOPLE) }, savedState)
 
     private val appContext = context.applicationContext
 
     internal var state by mutableStateOf(CreateUiState())
         private set
 
-    var name by mutableStateOf("")
-    var category by mutableStateOf(PoseCategory.CUSTOM)
-    var tags by mutableStateOf<Set<PoseTag>>(emptySet())
+    private var nameState by mutableStateOf(savedState.get<String>(KEY_NAME).orEmpty())
+    var name: String
+        get() = nameState
+        set(value) {
+            nameState = value
+            savedState[KEY_NAME] = value
+        }
+
+    private var categoryState by mutableStateOf(
+        savedState.get<String>(KEY_CATEGORY)?.let { stored -> PoseCategory.entries.firstOrNull { it.name == stored } } ?: PoseCategory.CUSTOM,
+    )
+    var category: PoseCategory
+        get() = categoryState
+        set(value) {
+            categoryState = value
+            savedState[KEY_CATEGORY] = value.name
+        }
+
+    private var tagsState by mutableStateOf(
+        savedState.get<ArrayList<String>>(KEY_TAGS).orEmpty().mapNotNull { stored -> PoseTag.entries.firstOrNull { it.name == stored } }.toSet(),
+    )
+    var tags: Set<PoseTag>
+        get() = tagsState
+        set(value) {
+            tagsState = value
+            savedState[KEY_TAGS] = ArrayList(value.map { it.name })
+        }
 
     /** The name a pose gets when the field is left empty. */
     var suggestedName by mutableStateOf("")
@@ -94,10 +124,45 @@ class CreateFromPhotoViewModel internal constructor(
     private var analyzeJob: Job? = null
     private var cutoutJob: Job? = null
 
-    fun onPhotoPicked(uri: Uri) = analyze {
-        state = CreateUiState(step = CreateStep.OPENING)
-        withContext(Dispatchers.IO) { PhotoLoader.loadUpright(appContext, uri, MAX_SIDE) }
+    init {
+        savedState.get<String>(KEY_PHOTO)?.let { copy ->
+            analyze {
+                state = CreateUiState(step = CreateStep.OPENING)
+                val photo = withContext(Dispatchers.IO) { PhotoLoader.loadUpright(appContext, Uri.fromFile(File(copy)), MAX_SIDE) }
+                if (photo == null) {
+                    // The phone has emptied the cache since: back to choosing a photo, which also cancels this.
+                    reset()
+                    awaitCancellation()
+                }
+                photo
+            }
+        }
     }
+
+    fun onPhotoPicked(uri: Uri) {
+        forgetPhoto()
+        analyze {
+            state = CreateUiState(step = CreateStep.OPENING)
+            val photo = withContext(Dispatchers.IO) { PhotoLoader.loadUpright(appContext, uri, MAX_SIDE) }
+            if (photo != null) savedState[KEY_PHOTO] = withContext(Dispatchers.IO) { copyToCache(photo) }
+            photo
+        }
+    }
+
+    private fun copyToCache(photo: Bitmap): String? {
+        val folder = File(appContext.cacheDir, "create")
+        // Left behind when the phone closed the app and nobody came back.
+        folder.listFiles().orEmpty().forEach { it.delete() }
+        val copy = File(folder, "${UUID.randomUUID()}.jpg")
+        return copy.path.takeIf { PhotoLoader.write(photo, copy, Bitmap.CompressFormat.JPEG, COPY_QUALITY) }
+    }
+
+    private fun forgetPhoto() {
+        savedState.remove<String>(KEY_PHOTO)?.let { File(it).delete() }
+        savedState.remove<IntArray>(KEY_SELECTED)
+    }
+
+    override fun onCleared() = forgetPhoto()
 
     /** Looks at the same photo again, after body tracking failed. */
     fun retry() {
@@ -127,10 +192,13 @@ class CreateFromPhotoViewModel internal constructor(
                 state = CreateUiState(step = CreateStep.PROBLEM, problem = problem, photo = photo)
                 return@launch
             }
-            val cutout = withContext(Dispatchers.Default) { cutout(photo, people) }
+            // The choice from before the app was closed, or everyone.
+            val chosen = savedState.get<IntArray>(KEY_SELECTED)?.filter { it in people.indices }.orEmpty().ifEmpty { people.indices }.toSet()
+            val cutout = withContext(Dispatchers.Default) { cutout(photo, people.filterIndexed { i, _ -> i in chosen }) }
+            poseRepository.loadedCustomPoses()
             suggestedName = nextDefaultName()
             if (name.isBlank()) name = suggestedName
-            state = CreateUiState(step = CreateStep.REVIEW, photo = photo, people = people, selected = people.indices.toSet(), cutout = cutout)
+            state = CreateUiState(step = CreateStep.REVIEW, photo = photo, people = people, selected = chosen, cutout = cutout)
         }
     }
 
@@ -138,6 +206,7 @@ class CreateFromPhotoViewModel internal constructor(
     fun reset() {
         analyzeJob?.cancel()
         cutoutJob?.cancel()
+        forgetPhoto()
         state = CreateUiState()
     }
 
@@ -148,6 +217,7 @@ class CreateFromPhotoViewModel internal constructor(
         val next = if (index in s.selected) s.selected - index else s.selected + index
         // At least one person has to stay selected.
         if (next.isEmpty()) return
+        savedState[KEY_SELECTED] = next.toIntArray()
         val changed = s.copy(selected = next)
         state = changed
         cutoutJob?.cancel()
@@ -239,6 +309,12 @@ class CreateFromPhotoViewModel internal constructor(
         const val MAX_PEOPLE = 4
         private const val MAX_SIDE = 1600
         private const val JPEG_QUALITY = 90
+        private const val COPY_QUALITY = 95
+        private const val KEY_PHOTO = "create.photo"
+        private const val KEY_SELECTED = "create.selected"
+        private const val KEY_NAME = "create.name"
+        private const val KEY_CATEGORY = "create.category"
+        private const val KEY_TAGS = "create.tags"
         private const val TAG = "CreateFromPhoto"
     }
 }

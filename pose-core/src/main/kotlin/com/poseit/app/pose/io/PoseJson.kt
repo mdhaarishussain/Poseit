@@ -40,25 +40,30 @@ object PoseJson {
     fun encode(poses: List<PoseTemplate>): String =
         json.encodeToString(PoseFile.serializer(), PoseFile(FORMAT_VERSION, poses.map(::sanitize)))
 
+    /** The [poses] a file holds, and whether that is all of it: not [complete] means it is damaged or from a newer version. */
+    data class Content(val poses: List<PoseTemplate>, val complete: Boolean)
+
     /** Returns an empty list for blank/corrupt input. */
-    fun decode(json: String): List<PoseTemplate> {
-        if (json.isBlank()) return emptyList()
+    fun decode(json: String): List<PoseTemplate> = read(json).poses
+
+    /** Like [decode], but tells a file without poses from one whose poses can't be read. */
+    fun read(json: String): Content {
+        if (json.isEmpty()) return Content(emptyList(), complete = true)
         // Untrusted file content: any parse failure means "no poses", never a crash.
         val root = try {
             this.json.parseToJsonElement(json)
         } catch (e: RuntimeException) {
-            return emptyList()
+            return UNREADABLE
         } catch (e: StackOverflowError) {
-            return emptyList()
+            return UNREADABLE
         }
         val entries: List<JsonElement> = when (root) {
-            is JsonObject -> root["poses"] as? JsonArray ?: return emptyList()
+            is JsonObject -> root["poses"] as? JsonArray ?: return UNREADABLE
             is JsonArray -> root
-            else -> return emptyList()
+            else -> return UNREADABLE
         }
-        return entries
-            .mapNotNull(::decodeEntry)
-            .distinctBy { it.id }
+        val poses = entries.mapNotNull(::decodeEntry)
+        return Content(poses.distinctBy { it.id }, complete = poses.size == entries.size)
     }
 
     private fun decodeEntry(element: JsonElement): PoseTemplate? {
@@ -88,6 +93,7 @@ object PoseJson {
     }
 
     private const val DEFAULT_ASPECT = 3f / 4f
+    private val UNREADABLE = Content(emptyList(), complete = false)
 }
 
 object CustomPoseFactory {

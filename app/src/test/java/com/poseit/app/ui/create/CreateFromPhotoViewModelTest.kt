@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Looper
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.poseit.app.PoseitApp
 import com.poseit.app.pose.Joint
@@ -35,7 +36,8 @@ class CreateFromPhotoViewModelTest {
 
     private val app: PoseitApp get() = ApplicationProvider.getApplicationContext()
 
-    private fun viewModel(find: (Bitmap) -> List<PhotoPerson>?) = CreateFromPhotoViewModel(app, app.container.poseRepository, find)
+    private fun viewModel(kept: SavedStateHandle = SavedStateHandle(), find: (Bitmap) -> List<PhotoPerson>?) =
+        CreateFromPhotoViewModel(app, app.container.poseRepository, find, kept)
 
     private fun uriOf(photo: Bitmap): Uri {
         val bytes = ByteArrayOutputStream().also { photo.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
@@ -69,7 +71,7 @@ class CreateFromPhotoViewModelTest {
     }
 
     private fun problem(find: (Bitmap) -> List<PhotoPerson>?): CreateFromPhotoViewModel {
-        val viewModel = viewModel(find)
+        val viewModel = viewModel(find = find)
         viewModel.onPhotoPicked(uriOf(Bitmap.createBitmap(30, 40, Bitmap.Config.ARGB_8888)))
         waitUntil("the problem") { viewModel.state.step == CreateStep.PROBLEM }
         return viewModel
@@ -145,5 +147,47 @@ class CreateFromPhotoViewModelTest {
         viewModel.retry()
         waitUntil("the review") { viewModel.state.step == CreateStep.REVIEW }
         assertFalse(viewModel.state.saving)
+    }
+
+    /** The phone closes the app in the background: a new view model gets what the old one kept, and nothing else. */
+    @Test
+    fun photoChoiceAndName_surviveTheAppBeingClosed() {
+        val kept = SavedStateHandle()
+        val before = viewModel(kept) { PhotoPeopleFixture.people(PhotoPeopleFixture.COUPLE) }
+        before.onPhotoPicked(uriOf(PhotoPeopleFixture.photo(app, PhotoPeopleFixture.COUPLE)))
+        waitUntil("the review") { before.state.step == CreateStep.REVIEW }
+        before.togglePerson(0)
+        before.name = "On the bridge"
+        before.category = PoseCategory.WALKING
+        before.tags = setOf(PoseTag.CITY)
+
+        val after = viewModel(kept) { PhotoPeopleFixture.people(PhotoPeopleFixture.COUPLE) }
+        waitUntil("the review again") { after.state.step == CreateStep.REVIEW }
+        assertEquals(before.state.photo!!.width to before.state.photo!!.height, after.state.photo!!.width to after.state.photo!!.height)
+        assertEquals(setOf(1), after.state.selected)
+        assertEquals("On the bridge", after.name)
+        assertEquals(PoseCategory.WALKING, after.category)
+        assertEquals(setOf(PoseTag.CITY), after.tags)
+        assertEquals(1, after.saved().personCount)
+    }
+
+    @Test
+    fun withoutItsPhoto_itStartsAgain_andLeavingForgetsThePhoto() {
+        val kept = SavedStateHandle()
+        val before = viewModel(kept) { emptyList() }
+        before.onPhotoPicked(uriOf(Bitmap.createBitmap(30, 40, Bitmap.Config.ARGB_8888)))
+        waitUntil("the problem") { before.state.step == CreateStep.PROBLEM }
+        val copies = File(app.cacheDir, "create")
+        assertEquals(1, copies.list()!!.size)
+        copies.deleteRecursively()
+
+        val after = viewModel(kept) { emptyList() }
+        waitUntil("the start") { after.state.step == CreateStep.CHOOSE }
+        assertNull(after.state.problem)
+
+        after.onPhotoPicked(uriOf(Bitmap.createBitmap(30, 40, Bitmap.Config.ARGB_8888)))
+        waitUntil("the problem") { after.state.step == CreateStep.PROBLEM }
+        after.reset()
+        assertEquals(0, copies.list()!!.size)
     }
 }
