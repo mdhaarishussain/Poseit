@@ -39,6 +39,9 @@ jobs:
         run: ./gradlew :app:compileDebugKotlin --console=plain -q
       - name: Tests and screen pictures
         run: ./gradlew :pose-core:test :app:testDebugUnitTest --continue --console=plain -q
+      - name: Failed tests
+        if: always()
+        run: python3 tools/device-lab/failures.py
       - name: Keep the pictures
         if: always()
         run: |
