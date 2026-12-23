@@ -9,12 +9,11 @@
 #   shipped   the APK as people get it (ARM code, translated): starts, camera, body tracking created, a photo
 #   released  version 1.2.0 through its own screens, for comparison
 #
-# SLOW=1 makes the phone's processor about as slow as a Galaxy M32 5G (slow.sh). BACK_SCENE and FRONT_SCENE choose
+# SLOW=1 slows the phone's processor down to about a Galaxy M32 5G (slow.sh). BACK_SCENE and FRONT_SCENE choose
 # what the cameras see. By hand on a Linux machine with KVM: setup.sh 33 && run.sh main app-release.apk
 SCENARIO=$1; APK=$2
 . "$(dirname "$0")/env.sh"
 export OUT=${OUT:-$PWD/lab-out}; mkdir -p "$OUT"
-[ "$SLOW" = 1 ] && export CORES=2
 if [ "$(T=5 a shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != 1 ]; then
   bash "$LAB/boot.sh" "${BACK_SCENE:-$LAB/scenes/hand_on_hip.mp4}" "${FRONT_SCENE:-$LAB/scenes/selfie_peace.mp4}" || exit 2
 fi

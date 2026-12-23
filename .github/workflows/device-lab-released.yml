@@ -131,6 +131,10 @@ jobs:
     if: contains(github.event.head_commit.message, '[baseline]')
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ name: fast }, { name: slow, slow: 1 }]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -160,8 +164,8 @@ jobs:
           mkdir -p /tmp/apk; cp app/build/outputs/apk/release/app-release.apk /tmp/apk/base.apk
       - run: bash tools/device-lab/setup.sh 34
       - env:
-          SLOW: 1
-          LAB_LABEL: 1.2.0 baseline
+          SLOW: ${{ matrix.slow }}
+          LAB_LABEL: 1.2.0 baseline ${{ matrix.name }}
         run: bash tools/device-lab/run.sh released /tmp/apk/base.apk
       - if: always()
-        run: bash tools/device-lab/publish.sh "released-baseline"
+        run: bash tools/device-lab/publish.sh "released-baseline-${{ matrix.name }}"

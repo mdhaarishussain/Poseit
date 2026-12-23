@@ -535,7 +535,7 @@ def released(w):
     w.step("Asks for the camera", "Get started", see=PERMISSION)
     w.step("Home", PERMISSION, see="Search poses", wait=15)
     w.step("Home, further down", lambda p: p.swipe(.5, .75, .5, .3), pause(1))
-    w.step("Search", lambda p: [p.swipe(.5, .3, .5, .85, 200) for _ in range(3)] and None, "Search poses", type_("hand on hip"), see="Hand on hip")
+    w.step("Search", top_of_list, tap_scroll("Search poses", top=True), type_("hand on hip"), see="Hand on hip")
     w.step("Pose page", hide_keyboard, "=Hand on hip", see="Try this pose")
     w.step("Pose page, further down", lambda p: p.swipe(.5, .7, .5, .3), pause(1))
     w.step("Try this pose", "Try this pose", see=SHUTTER, wait=20)
