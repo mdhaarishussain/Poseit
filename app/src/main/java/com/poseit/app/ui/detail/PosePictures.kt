@@ -105,7 +105,7 @@ private fun Caption(pager: PagerState, photo: PosePhoto, mirrored: Boolean) {
     val scope = rememberCoroutineScope()
     var showCredit by rememberSaveable { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = CAPTION).padding(start = 4.dp, end = 20.dp),
+        Modifier.fillMaxWidth().heightIn(min = CAPTION).padding(end = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
