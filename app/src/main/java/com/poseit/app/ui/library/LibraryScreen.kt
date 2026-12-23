@@ -185,11 +185,12 @@ internal fun LibraryContent(
             poseItems(poses, state.favorites, onOpenPose, onToggleFavorite)
             if (poses.isEmpty()) {
                 fullWidth("empty") {
+                    val filtered = filter.category != null || filter.sheetCount > 0
                     EmptyState(
                         icon = PoseitIcons.Search,
                         title = "No poses match",
                         body = if (filter.query.isBlank()) "Try it with fewer filters." else "Nothing found for “${filter.query.trim()}”. Try another word.",
-                        action = { Button(onClearFilters, shapes = ButtonDefaults.shapes()) { Text(if (filter.category != null || filter.sheetCount > 0) "Clear filters" else "Clear search") } },
+                        action = { Button(onClearFilters, shapes = ButtonDefaults.shapes()) { Text(if (filtered) "Clear filters" else "Clear search") } },
                     )
                 }
             }
@@ -221,8 +222,8 @@ private fun LibraryTopBar(scroll: TopAppBarScrollBehavior, onSearch: () -> Unit,
 @Composable
 private fun TodayCarousel(poses: List<PoseTemplate>, onOpenPose: (String) -> Unit) {
     // Three quarters as wide as tall, so the large one shows everybody from head to feet. Lower on a short phone, where
-    // the chips below should still be on the first screen.
-    val height = if (LocalConfiguration.current.screenHeightDp < 700) 208.dp else 272.dp
+    // the chips below should be on the first screen too, clear of the camera button.
+    val height = if (LocalConfiguration.current.screenHeightDp < 700) 172.dp else 272.dp
     HorizontalMultiBrowseCarousel(
         state = rememberCarouselState { poses.size },
         preferredItemWidth = height * 3 / 4,

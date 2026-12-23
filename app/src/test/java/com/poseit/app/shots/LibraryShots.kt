@@ -2,12 +2,18 @@ package com.poseit.app.shots
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -29,6 +35,7 @@ import com.poseit.app.ui.library.LibraryUiState
 import com.poseit.app.ui.library.PeopleFilter
 import com.poseit.app.ui.library.SavedContent
 import com.poseit.app.ui.library.SavedPart
+import com.poseit.app.ui.library.SavedScreen
 import com.poseit.app.ui.library.SavedUiState
 import com.poseit.app.ui.theme.PoseitTheme
 import org.junit.Assert.assertEquals
@@ -86,7 +93,11 @@ class LibraryShots : Shots() {
     @Test fun scrolled() = shot("library_scrolled", before = { systemBars(); scrollDown(2) }) { Library(state()) }
     @Test fun scrolledDark() = shot("library_scrolled", dark = true, before = { systemBars(); scrollDown(3) }) { Library(state()) }
 
-    @Test fun category() = shot("library_category", before = { systemBars() }) { Library(state(LibraryFilter(category = PoseCategory.SITTING))) }
+    /** Tapping a category brings its poses up, with the chips right above them. */
+    @Test fun category() = shot("library_category", before = { systemBars(); compose.onNodeWithText("Sitting").performClick() }) {
+        var filter by remember { mutableStateOf(LibraryFilter()) }
+        LibraryContent(state(filter), "", {}, { filter = it }, {}, {}, {}, {}, {}, bottomBar = { MainNavBar(MainTab.POSES) {} })
+    }
 
     @Test fun searchResults() = shot("library_search", before = { systemBars() }) { Library(state(LibraryFilter(query = "wall"))) }
     @Test fun noResults() = shot("library_no_results", before = { systemBars() }) { Library(state(LibraryFilter(query = "volcano"))) }
@@ -115,6 +126,27 @@ class LibraryShots : Shots() {
     }
 
     private fun savedState() = SavedUiState(loading = false, favorites = BuiltInPoses.all.filter { it.id in favorites }, mine = mine)
+
+    /** The real screens: a heart on Poses puts the pose into Saved; taking it off there can be undone. */
+    @Test
+    fun heartSavesAndUndoes() {
+        var saved by mutableStateOf(false)
+        compose.setContent {
+            PoseitTheme { if (saved) SavedScreen({}, {}, {}, {}, {}) else LibraryScreen({}, {}, {}) }
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Hand on hip").fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithContentDescription("Save pose").onFirst().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Remove from saved").fetchSemanticsNodes().isNotEmpty() }
+        saved = true
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Remove from saved").fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithContentDescription("Remove from saved").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("No favourites yet").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithContentDescription("Remove from saved").fetchSemanticsNodes().size == 1 }
+        // Leave nothing behind for the other tests.
+        compose.onNodeWithContentDescription("Remove from saved").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("No favourites yet").fetchSemanticsNodes().isNotEmpty() }
+    }
 
     /** The real screen with its view model: search as you type, open a pose, close the search. */
     @Test
