@@ -1,0 +1,4 @@
+02:37:28.970 E com.poseit.app: Not starting debugger since process cannot load the jdwp agent.
+02:37:53.989 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::0@1@com.poseit.app>   (x2)
+02:38:12.325 E CameraViewModel: No pose result for 6006 ms, starting the detector again
+02:38:23.145 E CameraViewModel: Still no pose result after a restart   (x5)
