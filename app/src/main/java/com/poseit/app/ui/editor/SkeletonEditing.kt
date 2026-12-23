@@ -28,10 +28,10 @@ sealed interface DragTarget {
     /** The head: face points rotate around the neck (shoulder centre). */
     data object Head : DragTarget
 
-    /** The "hips" handle: the upper body (shoulders, arms, head) rotates around the hip centre. */
+    /** The chest: the upper body (shoulders, arms, head) rotates around the hip centre. */
     data object Lean : DragTarget
 
-    /** The torso: the whole figure moves. */
+    /** The belly, or anywhere on the torso: the whole figure moves. */
     data object Move : DragTarget
 }
 
@@ -51,8 +51,9 @@ object SkeletonEditing {
     private val LEG_RIGHT = listOf(Joint.RIGHT_HIP, Joint.RIGHT_KNEE, Joint.RIGHT_ANKLE, Joint.RIGHT_FOOT)
     private val CHAINS = listOf(ARM_LEFT, ARM_RIGHT, LEG_LEFT, LEG_RIGHT)
 
-    /** Distance of the hips (lean) handle below the hip centre, in body units. */
-    private const val LEAN_HANDLE_OFFSET = 0.42f
+    /** Where the lean and move handles sit on the line from the neck (0) to the hip centre (1), clear of the joints. */
+    private const val LEAN_HANDLE = 0.2f
+    private const val MOVE_HANDLE = 0.66f
 
     /** Shoulders + arms + face: everything above the pelvis. */
     private val UPPER_BODY: Set<Joint> = (ARM_LEFT + ARM_RIGHT + Joint.FACE).toSet()
@@ -79,7 +80,7 @@ object SkeletonEditing {
 
     // ---- handles / hit testing -------------------------------------------------------------------------------
 
-    /** Handles to draw for [skeleton]: every body joint, one head handle and the hips (lean) handle. */
+    /** Handles to draw for [skeleton]: every body joint, the head, the chest (lean) and the belly (move). */
     fun handles(skeleton: Skeleton, aspect: Float): List<EditorHandle> {
         val iso = skeleton.toIsotropic(aspect)
         val out = mutableListOf<EditorHandle>()
@@ -91,9 +92,8 @@ object SkeletonEditing {
         val hip = hipCenterIso(iso)
         val neck = neckIso(iso)
         if (hip != null && neck != null) {
-            // Sits a little below the pelvis, along the spine, so it doesn't cover the two hip joints.
-            val down = (hip - neck).normalized().takeIf { it.length > 0.5f } ?: Vec2(0f, 1f)
-            out += EditorHandle(DragTarget.Lean, hip + down * (skeleton.estimatedUnit(aspect) * LEAN_HANDLE_OFFSET))
+            out += EditorHandle(DragTarget.Lean, Vec2.lerp(neck, hip, LEAN_HANDLE))
+            out += EditorHandle(DragTarget.Move, Vec2.lerp(neck, hip, MOVE_HANDLE))
         }
         return out
     }
@@ -194,7 +194,7 @@ object SkeletonEditing {
                 if (pivot == null || neck == null) {
                     iso
                 } else {
-                    // The handle sits on the pivot, so steer the neck by the finger's movement (a virtual lever).
+                    // The neck follows the finger's movement, wherever on the torso it went down.
                     rotate(iso, UPPER_BODY.filter { it in iso }, pivot, neck, neck + (fingerNow - fingerStart))
                 }
             }
@@ -279,7 +279,7 @@ object SkeletonEditing {
     }
 
     /**
-     * A relaxed standing mannequin authored with the pose DSL.
+     * Someone standing relaxed, authored with the pose DSL.
      * @param unit body unit (frame heights) to match other figures; 0 = default size
      * @param bottom where the feet stand (0..1 of the frame height)
      */
@@ -297,8 +297,8 @@ object SkeletonEditing {
     }
 
     /**
-     * Where to put an extra person: the widest horizontal gap between existing figures (frame-normalised x), and
-     * their common floor line.
+     * Where to put an extra person: in the widest horizontal gap between the others and the edges of the frame
+     * (frame-normalised x), standing on their common floor line.
      */
     fun placementForNewFigure(figures: List<Skeleton>, aspect: Float): Skeleton {
         val reference = figures.firstOrNull()
@@ -311,7 +311,13 @@ object SkeletonEditing {
             val gap = edges[i + 1] - edges[i]
             if (gap > bestGap) {
                 bestGap = gap
-                bestX = (edges[i] + edges[i + 1]) / 2f
+                // Beside the others rather than half in front of them; in the middle between two.
+                bestX = when {
+                    centres.isEmpty() -> 0.5f
+                    i == 0 -> edges[0] + gap * 0.35f
+                    i == edges.size - 2 -> edges[i + 1] - gap * 0.35f
+                    else -> (edges[i] + edges[i + 1]) / 2f
+                }
             }
         }
         val floor = figures
