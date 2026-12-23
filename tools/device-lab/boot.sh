@@ -1,6 +1,6 @@
 #!/bin/bash
 # boot.sh <back camera scene> [front camera scene]: starts the emulator with those pictures or videos as what its
-# cameras see. CORES=2 gives it two processor cores. Gives up after four minutes, or at once if the emulator ends.
+# cameras see. CORES sets its processor cores (4). Gives up after four minutes, or at once if the emulator ends.
 . "$(dirname "$0")/env.sh"
 OUT=${OUT:-$PWD/lab-out}; mkdir -p "$OUT" /tmp/scenes
 # A phone held upright sees the left 9/16 of a 4:3 landscape picture (measured with emulator 37), upright and, on the
