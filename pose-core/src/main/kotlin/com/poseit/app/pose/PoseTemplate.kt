@@ -97,7 +97,7 @@ enum class CameraHeight(val label: String, val advice: String) {
     KNEE("Knee height", "Hold the phone around knee height, tilted slightly up."),
     WAIST("Waist height", "Hold the phone at waist height and keep it vertical."),
     CHEST("Chest height", "Hold the phone at chest height, straight on."),
-    EYE("Eye level", "Hold the phone at the subject's eye level."),
+    EYE("Eye level", "Hold the phone level with the person's eyes."),
     HIGH("Above head", "Hold the phone a little above head height, angled down."),
 }
 

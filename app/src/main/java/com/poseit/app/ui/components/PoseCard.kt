@@ -27,6 +27,7 @@ import com.poseit.app.pose.PoseTemplate
 /**
  * A pose in a grid or carousel: its picture, 3:4, and its name. Set the width with [modifier].
  *
+ * @param aspect width over height of the picture: the pose's own for one that is wider than tall
  * @param detail a short second line, only where it helps to choose
  * @param onFavorite shows the heart on the picture; null leaves it out
  */
@@ -35,6 +36,7 @@ fun PoseCard(
     pose: PoseTemplate,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    aspect: Float = 3f / 4f,
     detail: String? = null,
     favorite: Boolean = false,
     onFavorite: (() -> Unit)? = null,
@@ -53,12 +55,12 @@ fun PoseCard(
                     onLongClick = onLongClick?.let { { haptics.performHapticFeedback(HapticFeedbackType.LongPress); it() } },
                 ),
         ) {
-            PoseImage(pose, Modifier.fillMaxWidth().aspectRatio(3f / 4f), shape = MaterialTheme.shapes.large, label = null)
+            PoseImage(pose, Modifier.fillMaxWidth().aspectRatio(aspect), shape = MaterialTheme.shapes.large, label = null)
             Text(
                 pose.name,
                 Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = if (detail == null) 8.dp else 0.dp),
                 style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (detail != null) {

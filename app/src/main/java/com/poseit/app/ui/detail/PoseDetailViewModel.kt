@@ -1,12 +1,13 @@
 package com.poseit.app.ui.detail
 
 import android.util.Log
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.poseit.app.data.PoseRepository
 import com.poseit.app.pose.PoseTemplate
+import com.poseit.app.ui.library.LibraryFiltering
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -16,24 +17,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
-import java.io.File
-
-/** A pose plus which of its optional images exist on this device. */
-data class PoseDetails(
-    val pose: PoseTemplate,
-    val photoPath: String?,
-    val outlinePath: String?,
-)
 
 sealed interface PoseDetailUiState {
     data object Loading : PoseDetailUiState
     data object NotFound : PoseDetailUiState
-    data class Ready(val details: PoseDetails, val isFavorite: Boolean) : PoseDetailUiState
+
+    @Immutable
+    data class Ready(val pose: PoseTemplate, val isFavorite: Boolean, val similar: List<PoseTemplate>) : PoseDetailUiState
 }
 
 class PoseDetailViewModel(
@@ -42,22 +36,18 @@ class PoseDetailViewModel(
 ) : ViewModel() {
 
     private val _deleted = MutableStateFlow(false)
+
     /** Becomes true once the (custom) pose has been deleted; the screen then navigates back. */
     val deleted: StateFlow<Boolean> = _deleted.asStateFlow()
     private var deleting = false
 
+    /** The pose and the ones like it; null when there is no such pose. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val details: Flow<PoseDetails?> = repository.poseFlow(poseId)
+    private val pose: Flow<Pair<PoseTemplate, List<PoseTemplate>>?> = repository.poseFlow(poseId)
         .distinctUntilChanged()
         .transformLatest { pose ->
             if (pose != null) {
-                emit(
-                    PoseDetails(
-                        pose = pose,
-                        photoPath = pose.referenceImage?.takeIf(::isReadableFile),
-                        outlinePath = pose.outlineImage?.takeIf(::isReadableFile),
-                    ),
-                )
+                emit(pose to LibraryFiltering.similar(pose, repository.builtIn))
             } else {
                 // Custom poses are read from disk asynchronously: give the repository a moment before
                 // declaring the pose missing, so the screen doesn't flash "not found".
@@ -65,10 +55,9 @@ class PoseDetailViewModel(
                 emit(null)
             }
         }
-        .flowOn(Dispatchers.IO)
 
-    val state: StateFlow<PoseDetailUiState> = combine(details, repository.favorites.map { poseId in it }) { d, fav ->
-        if (d == null) PoseDetailUiState.NotFound else PoseDetailUiState.Ready(d, fav)
+    val state: StateFlow<PoseDetailUiState> = combine(pose, repository.favorites.map { poseId in it }) { found, favorite ->
+        if (found == null) PoseDetailUiState.NotFound else PoseDetailUiState.Ready(found.first, favorite, found.second)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PoseDetailUiState.Loading)
 
     fun toggleFavorite() {
@@ -98,8 +87,6 @@ class PoseDetailViewModel(
             }
         }
     }
-
-    private fun isReadableFile(path: String): Boolean = runCatching { File(path).let { it.isFile && it.canRead() } }.getOrDefault(false)
 
     private companion object {
         const val TAG = "PoseDetailViewModel"
