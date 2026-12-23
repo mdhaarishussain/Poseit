@@ -3,7 +3,6 @@
 Scenarios: main, denied, long, small, shipped (the app on this branch) and released (version 1.2.0, for comparison).
 Every step has a time limit and a picture; a failed step doesn't stop the walk. The result is summary.md.
 """
-import json
 import os
 import re
 import signal
@@ -84,7 +83,7 @@ class Walk:
         return "the emulated camera of this Android drops the first photo after every start" if "Prev timestamp 0" in log else ""
 
     def alive(self):
-        return self.guard(lambda: bool(self.p.pid()), 25, True) or NAME == "none"
+        return self.guard(lambda: bool(self.p.pid()), 25, True)
 
     def shot(self, title):
         name = f"{self.n:02d}-" + re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
@@ -112,7 +111,6 @@ class Walk:
             lines += ["", "Controls that are hard to hit or have no words:", ""]
             lines += [f"- {k} (first in {v})" for k, v in self.awkward.items()]
         open(f"{OUT}/summary.md", "w").write("\n".join(lines) + "\n")
-        json.dump(self.rows, open(f"{OUT}/steps.json", "w"))
         sheet([r[4] for r in self.rows if r[4]])
         return bad
 

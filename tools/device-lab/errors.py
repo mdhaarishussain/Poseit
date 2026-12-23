@@ -9,7 +9,7 @@ pids |= {l.split()[2] for l in lines if f"Process: {PACKAGE}" in l and len(l.spl
 seen = {}
 for i, l in enumerate(lines):
     p = l.split(None, 5)
-    if len(p) < 6:
+    if len(p) < 6 or "jdwp agent" in l or "FrameTracker" in l:  # said by every app on an emulator
         continue
     mine = p[2] in pids and p[4] in "EF" or p[2] in pids and p[4] == "W" and re.match(r"(CameraViewModel|PoseDetector|Poseit|PoseCamera)", p[5])
     if mine or re.search(rf"(ANR in {PACKAGE}|Force finishing activity {PACKAGE}|lowmemorykiller.*{PACKAGE})", l):
