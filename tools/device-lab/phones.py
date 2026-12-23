@@ -6,7 +6,7 @@ import re
 # x86.apk is the release build with x86_64 code: body tracking at the processor's own speed. shipped.apk is the APK people
 # get, with ARM code only; Android 11, 12, 14 and 15 images translate it, too slowly for body tracking, but it shows
 # that everything starts. Android 14 is the main phone because the emulated camera of older images has faults of its
-# own (it drops the first photo after every start, on 12 it dies).
+# own (it drops the first photo after every start, on 12 it dies). On Android 8 only the screens can be tested.
 M32 = "720 1600 320"
 PHONES = [
     dict(name="main", scenario="main", api=34, screen=M32, apk="x86.apk"),

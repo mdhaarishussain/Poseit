@@ -30,7 +30,7 @@ class Walk:
 
     def step(self, title, *do, see=None, wait=8, limit=45, optional=False, photo=False):
         """Runs the actions (words to tap or functions), then expects `see`, then takes a picture.
-        `photo`: the step can't work without a photo, which the emulated camera of older Androids may not deliver."""
+        `photo`: the step can't work without a photo, which the emulator of older Androids may not deliver."""
         self.n += 1
         note, ok, began = "", True, time.time()
         signal.alarm(limit)
@@ -50,8 +50,9 @@ class Walk:
             traceback.print_exc()
         finally:
             signal.alarm(0)
-        if not ok and photo and self.guard(self.photo_dropped, 40):
-            optional, note = True, "the emulated camera of this Android drops the first photo after every start"
+        fault = not ok and photo and self.guard(self.lab_fault, 40)
+        if fault:
+            optional, note = True, fault
         state = "pass" if ok else ("skipped" if optional else "FAIL")
         file = self.shot(title)
         self.rows.append((self.n, title, state, note.replace("|", "/").replace("\n", " "), file, time.time() - began))
@@ -73,9 +74,14 @@ class Walk:
         finally:
             signal.alarm(0)
 
-    def photo_dropped(self):
-        """Before Android 14 the emulator stamps pictures with a time before zero and the system throws the photo away."""
-        return self.p.api < 34 and not self.p.photos() and "Prev timestamp 0" in self.p.shell("logcat -d -s Camera3-Stream", 30)
+    def lab_fault(self):
+        """Why there is no photo when it isn't the app's doing: faults of the emulator and of its x86_64 MediaPipe."""
+        if self.p.api >= 34 or self.p.photos():
+            return ""
+        log = self.p.shell("logcat -d -s Camera3-Stream CameraViewModel", 30)
+        if "aligned_alloc" in log:  # new in Android 9; the ARM library of MediaPipe 0.10.26.1 doesn't need it
+            return "the x86_64 body tracking doesn't run on this Android"
+        return "the emulated camera of this Android drops the first photo after every start" if "Prev timestamp 0" in log else ""
 
     def alive(self):
         return self.guard(lambda: bool(self.p.pid()), 25, True) or NAME == "none"
