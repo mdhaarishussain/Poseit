@@ -51,7 +51,12 @@ flowchart TD
 - **Body tracking.** `PoseDetector` wraps MediaPipe's Pose Landmarker: the lite model, or the full one with "Better body
   tracking". It runs on the processor, not the graphics chip, whose driver stalls without an error on many phones.
   One frame is in work at a time and the rest are skipped. If answers stop coming, the detector is started again once;
-  after that the camera says that it can't follow you, and the shutter still works.
+  after that the camera says that it can't follow you, and the shutter still works. How long an answer counts depends on
+  how fast the phone gives them (`AnswerPace`). For one person it is allowed to find one: looking for two would take twice
+  the time for every frame. Instead it looks afresh when the one it has is far away or at the edge (`WrongPersonWatch`).
+- **Photos.** Once the shutter has been pressed the photo is taken and saved, whatever the user taps next: the camera is
+  bound to a `CameraLifecycle` that outlives the screen by that moment. A phone lying on its side (`PhoneStance`) gets its
+  photos turned, a hint to stand it up, and no automatic photo.
 - **One thread.** `CameraViewModel` runs everything after the detector on one background thread. What changes with every
   frame (guide position, joints) is read only while drawing, so the screen isn't rebuilt per frame.
 
@@ -79,8 +84,10 @@ more. Where you stand and how large you are doesn't matter. "Easy", "Normal" and
 score (`MatchThresholds`), chosen from pictures of 34 real people and the 99 rendered ones; the table beside them says
 how many of each they accept.
 
-`MatchHints` turns the largest difference into about five words that can be followed at once: get into the picture first,
-then the whole body, then the limb that is most wrong. "Left" and "right" are always the person's own.
+`MatchHints` turns the largest difference into at most six words that can be followed at once: get into the picture first,
+then the whole body, then the limb that is most wrong. It names the place a hand belongs, "Left hand to your waist"
+(`HandPlace`), because "Raise your left hand" made people lift it over their head. "Left" and "right" are always the
+person's own.
 
 ## Three coordinate systems
 
