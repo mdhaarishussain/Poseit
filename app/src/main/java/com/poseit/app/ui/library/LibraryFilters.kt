@@ -2,6 +2,7 @@ package com.poseit.app.ui.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -17,7 +18,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -118,21 +118,17 @@ internal fun CategoryRow(
 
 @Composable
 private fun FilterButton(count: Int, onClick: () -> Unit) {
-    BadgedBox(
-        badge = {
-            if (count > 0) {
-                Badge(
-                    // The button says it too.
-                    Modifier.clearAndSetSemantics {},
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ) { Text("$count") }
-            }
-        },
-        modifier = Modifier.padding(start = 4.dp, end = 12.dp),
-    ) {
+    Box(Modifier.padding(start = 4.dp, end = 12.dp)) {
         FilledTonalIconButton(onClick, shapes = IconButtonDefaults.shapes()) {
             Sym(PoseitIcons.Tune, if (count > 0) "Filters, $count on" else "Filters")
+        }
+        if (count > 0) {
+            Badge(
+                // The button says it too.
+                Modifier.align(Alignment.TopEnd).clearAndSetSemantics {},
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ) { Text("$count") }
         }
     }
 }
@@ -147,9 +143,9 @@ private fun ChoiceChip(text: String, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
-/** "12 poses" and the way back to all of them. */
+/** "12 poses" and, while filters are on, the way to get rid of them. */
 @Composable
-internal fun ResultCount(count: Int, onClear: () -> Unit) {
+internal fun ResultCount(count: Int, onClear: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             poses(count),
@@ -157,7 +153,7 @@ internal fun ResultCount(count: Int, onClear: () -> Unit) {
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        TextButton(onClear, shapes = ButtonDefaults.shapes()) { Text("Clear filters") }
+        if (onClear != null) TextButton(onClear, shapes = ButtonDefaults.shapes()) { Text("Clear filters") }
     }
 }
 

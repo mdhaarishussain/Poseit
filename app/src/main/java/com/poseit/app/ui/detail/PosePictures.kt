@@ -45,6 +45,8 @@ import com.poseit.app.pose.PoseTemplate
 import com.poseit.app.ui.components.PoseImage
 import com.poseit.app.ui.components.PoseitIcons
 import com.poseit.app.ui.components.Sym
+import com.poseit.app.ui.library.isWide
+import com.poseit.app.ui.theme.Dimens
 import kotlinx.coroutines.launch
 
 /**
@@ -66,9 +68,14 @@ internal fun PosePictures(pose: PoseTemplate, photo: PosePhoto?, mirrored: Boole
     val width = LocalConfiguration.current.screenWidthDp.dp
     val full = width / pose.frameAspect
     val space = if (photo == null) room else room - CAPTION
-    // Edge to edge, a sliver cropped at most. On a short phone whole, as a card, rather than without head or feet.
-    val edgeToEdge = space >= full * 0.92f
-    val height = if (edgeToEdge) minOf(full, space) else space.coerceAtLeast(MIN_HEIGHT)
+    // Edge to edge, a sliver cropped at most. A wide picture, and any on a short phone, whole and as a card instead:
+    // nobody loses head or feet.
+    val edgeToEdge = !pose.isWide && space >= full * 0.92f
+    val height = when {
+        edgeToEdge -> minOf(full, space)
+        pose.isWide -> (width - Dimens.screen * 2) / pose.frameAspect
+        else -> space.coerceAtLeast(MIN_HEIGHT)
+    }
     val frame = if (edgeToEdge) {
         Modifier.fillMaxSize().clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
     } else {

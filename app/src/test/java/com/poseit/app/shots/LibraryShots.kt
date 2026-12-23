@@ -102,6 +102,7 @@ class LibraryShots : Shots() {
     }
 
     @Test @Config(qualifiers = SMALL) fun small() = shot("library_small", before = { systemBars() }) { Library(state()) }
+    @Test @Config(qualifiers = "w412dp-h915dp-xhdpi") fun large() = shot("library_wide_phone", before = { systemBars() }) { Library(state()) }
     @Test fun largeText() = shot("library_large", before = { systemBars(); scrollDown() }) { LargeText { Library(state()) } }
 
     @Test fun favorites() = shot("saved_favorites", before = { systemBars() }) { Saved(savedState()) }
@@ -123,7 +124,7 @@ class LibraryShots : Shots() {
         compose.waitUntil(5_000) { compose.onAllNodesWithText("All").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithContentDescription("Search poses").performClick()
         compose.onNode(hasSetTextAction()).assertIsFocused().performTextInput("coffee")
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Clear filters").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Coffee run").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Coffee run").performClick()
         assertEquals(listOf("walk_coffee_run"), opened)
         compose.onNodeWithContentDescription("Close search").performClick()

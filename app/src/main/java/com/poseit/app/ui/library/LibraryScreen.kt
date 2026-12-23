@@ -26,7 +26,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
-import androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel
+import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -177,7 +178,9 @@ internal fun LibraryContent(
                 )
             }
             if (filter.showsResults && poses.isNotEmpty()) {
-                fullWidth("count") { ResultCount(poses.size, onClearFilters) }
+                fullWidth("count") {
+                    ResultCount(poses.size, onClear = { onFilterChange(LibraryFilter(category = filter.category)) }.takeIf { filter.sheetCount > 0 })
+                }
             }
             poseItems(poses, state.favorites, onOpenPose, onToggleFavorite)
             if (poses.isEmpty()) {
@@ -186,7 +189,7 @@ internal fun LibraryContent(
                         icon = PoseitIcons.Search,
                         title = "No poses match",
                         body = if (filter.query.isBlank()) "Try it with fewer filters." else "Nothing found for “${filter.query.trim()}”. Try another word.",
-                        action = { Button(onClearFilters, shapes = ButtonDefaults.shapes()) { Text("Clear filters") } },
+                        action = { Button(onClearFilters, shapes = ButtonDefaults.shapes()) { Text(if (filter.category != null || filter.sheetCount > 0) "Clear filters" else "Clear search") } },
                     )
                 }
             }
@@ -217,9 +220,12 @@ private fun LibraryTopBar(scroll: TopAppBarScrollBehavior, onSearch: () -> Unit,
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TodayCarousel(poses: List<PoseTemplate>, onOpenPose: (String) -> Unit) {
-    HorizontalCenteredHeroCarousel(
+    // Three quarters as wide as tall, so the large one shows everybody from head to feet. Lower on a short phone, where
+    // the chips below should still be on the first screen.
+    val height = if (LocalConfiguration.current.screenHeightDp < 700) 208.dp else 272.dp
+    HorizontalMultiBrowseCarousel(
         state = rememberCarouselState { poses.size },
-        preferredItemWidth = CAROUSEL_HEIGHT * 3 / 4,
+        preferredItemWidth = height * 3 / 4,
         itemSpacing = 8.dp,
         contentPadding = PaddingValues(horizontal = Dimens.screen),
     ) { i ->
@@ -228,7 +234,7 @@ private fun TodayCarousel(poses: List<PoseTemplate>, onOpenPose: (String) -> Uni
             PoseImage(
                 pose,
                 Modifier
-                    .height(CAROUSEL_HEIGHT)
+                    .height(height)
                     .maskClip(MaterialTheme.shapes.extraLarge)
                     .clickable { onOpenPose(pose.id) }
                     .semantics { contentDescription = pose.name },
@@ -252,9 +258,6 @@ private fun TodayCarousel(poses: List<PoseTemplate>, onOpenPose: (String) -> Uni
         }
     }
 }
-
-/** The large picture is three quarters as wide, so nobody loses head or feet. */
-private val CAROUSEL_HEIGHT = 272.dp
 
 /** Small pictures only: these poses are known by sight. */
 @Composable

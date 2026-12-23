@@ -42,6 +42,8 @@ class PosePageShots : Shots() {
         compose.onNodeWithText(text).performScrollTo()
     }
 
+    private fun similarTo(id: String) = LibraryFiltering.similar(pose(id), BuiltInPoses.all).first().name
+
     private fun toPhoto() {
         systemBars()
         compose.onNodeWithText("See a real photo").performClick()
@@ -51,9 +53,10 @@ class PosePageShots : Shots() {
     @Test fun top() = shot("pose_top", before = { systemBars() }) { Page(pose("walk_hat_hold"), favorite = true) }
     @Test fun topDark() = shot("pose_top", dark = true, before = { systemBars() }) { Page(pose("walk_hat_hold")) }
     @Test fun steps() = shot("pose_steps", before = { scrollTo("Where to put the phone") }) { Page(pose("walk_hat_hold")) }
-    @Test fun bottom() = shot("pose_bottom", before = { scrollTo("More like this") }) { Page(pose("group_jump")) }
-    @Test fun bottomDark() = shot("pose_bottom", dark = true, before = { scrollTo("More like this") }) { Page(pose("selfie_peace")) }
+    @Test fun bottom() = shot("pose_bottom", before = { scrollTo(similarTo("group_jump")) }) { Page(pose("group_jump")) }
+    @Test fun bottomDark() = shot("pose_bottom", dark = true, before = { scrollTo(similarTo("selfie_peace")) }) { Page(pose("selfie_peace")) }
 
+    @Test fun wide() = shot("pose_wide", before = { systemBars() }) { Page(pose("couple_dip")) }
     @Test fun withPhoto() = shot("pose_with_photo", before = { systemBars() }) { Page(pose("sit_one_knee_up")) }
     @Test fun photo() = shot("pose_photo", before = { toPhoto() }) { Page(pose("sit_one_knee_up")) }
     @Test fun photoDark() = shot("pose_photo", dark = true, before = { toPhoto() }) { Page(pose("group_arms_around")) }

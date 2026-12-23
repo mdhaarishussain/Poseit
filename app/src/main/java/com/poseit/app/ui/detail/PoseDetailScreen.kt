@@ -88,6 +88,7 @@ import com.poseit.app.ui.components.PoseitIcons
 import com.poseit.app.ui.components.SectionTitle
 import com.poseit.app.ui.components.Sym
 import com.poseit.app.ui.library.isCustom
+import com.poseit.app.ui.library.isWide
 import com.poseit.app.ui.library.rowAspect
 import com.poseit.app.ui.theme.Dimens
 import kotlinx.coroutines.launch
@@ -187,14 +188,14 @@ internal fun PosePage(
 
     Scaffold(
         topBar = {
-            PoseTopBar(pose, scroll, pictureHeight, onBack) {
-                PictureToggle(mirrored, { mirrored = it })
-                FavoriteButton(state.isFavorite, onToggleFavorite, Modifier.padding(horizontal = 8.dp))
+            PoseTopBar(pose, scroll, pictureHeight, onBack) { pictureGone ->
+                if (!pictureGone) FlipButton(mirrored, { mirrored = it })
+                FavoriteButton(state.isFavorite, onToggleFavorite, Modifier.padding(horizontal = 4.dp))
                 PoseMenu(pose, onEdit, onDelete = { confirmDelete = true })
             }
         },
         bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surface) {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
                 MainButton(
                     "Try this pose",
                     onClick = { onTryPose(mirrored) },
@@ -207,9 +208,11 @@ internal fun PosePage(
     ) { pad ->
         val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {
+            // The people of a wide picture would be behind the buttons: it starts below them.
+            val top = if (pose.isWide) statusBar + TopAppBarDefaults.TopAppBarExpandedHeight else statusBar
             // The picture leaves room for the name and the first line about it.
-            val room = maxHeight - statusBar - with(LocalDensity.current) { NAME_ROOM.toDp() }
-            Column(Modifier.verticalScroll(scroll).padding(top = statusBar, bottom = 24.dp)) {
+            val room = maxHeight - top - with(LocalDensity.current) { NAME_ROOM.toDp() }
+            Column(Modifier.verticalScroll(scroll).padding(top = top, bottom = 24.dp)) {
                 PosePictures(
                     pose = pose,
                     photo = photo,
@@ -264,9 +267,9 @@ private val SECTION = 20.dp
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PoseTopBar(pose: PoseTemplate, scroll: ScrollState, pictureHeight: Int, onBack: () -> Unit, actions: @Composable () -> Unit) {
+private fun PoseTopBar(pose: PoseTemplate, scroll: ScrollState, pictureHeight: Int, onBack: () -> Unit, actions: @Composable (pictureGone: Boolean) -> Unit) {
     val barHeight = with(LocalDensity.current) { TopAppBarDefaults.TopAppBarExpandedHeight.roundToPx() }
-    val solid by remember(pictureHeight) { derivedStateOf { pictureHeight > 0 && scroll.value > pictureHeight - barHeight } }
+    val solid by remember(pictureHeight, pose) { derivedStateOf { pictureHeight > 0 && scroll.value > pictureHeight - if (pose.isWide) 0 else barHeight } }
     val surface = MaterialTheme.colorScheme.surface
     val color by animateColorAsState(if (solid) surface else surface.copy(alpha = 0f), MaterialTheme.motionScheme.defaultEffectsSpec(), label = "bar")
     Column {
@@ -282,7 +285,7 @@ private fun PoseTopBar(pose: PoseTemplate, scroll: ScrollState, pictureHeight: I
                     colors = IconButtonDefaults.filledTonalIconButtonColors(onPicture(), MaterialTheme.colorScheme.onSurface),
                 ) { Sym(PoseitIcons.ArrowBack, "Back") }
             },
-            actions = { actions() },
+            actions = { actions(solid) },
             windowInsets = WindowInsets(0),
             colors = TopAppBarDefaults.topAppBarColors(containerColor = color, scrolledContainerColor = color),
         )
@@ -294,7 +297,7 @@ private fun PoseTopBar(pose: PoseTemplate, scroll: ScrollState, pictureHeight: I
 private fun onPicture(): Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
 
 @Composable
-private fun PictureToggle(mirrored: Boolean, onChange: (Boolean) -> Unit) {
+private fun FlipButton(mirrored: Boolean, onChange: (Boolean) -> Unit) {
     FilledTonalIconToggleButton(
         checked = mirrored,
         onCheckedChange = onChange,
@@ -356,11 +359,7 @@ private fun PhonePlacement(camera: CameraAdvice) {
     ) {
         PlacementRow(PoseitIcons.Height, camera.height.label, camera.height.advice)
         PlacementRow(PoseitIcons.FramePerson, camera.shot.label, camera.shot.howTo)
-        if (camera.landscape) {
-            PlacementRow(PoseitIcons.MobileLandscape, "Sideways", "Turn the phone on its side.")
-        } else {
-            PlacementRow(PoseitIcons.Mobile, "Upright", "Hold the phone upright.")
-        }
+        if (camera.landscape) PlacementRow(PoseitIcons.MobileLandscape, "Phone on its side") else PlacementRow(PoseitIcons.Mobile, "Phone upright")
         camera.note?.let { PlacementRow(PoseitIcons.Lightbulb, "Good to know", it) }
     }
 }
@@ -374,10 +373,10 @@ private val ShotType.howTo: String
     }
 
 @Composable
-private fun PlacementRow(@DrawableRes icon: Int, title: String, detail: String) {
+private fun PlacementRow(@DrawableRes icon: Int, title: String, detail: String? = null) {
     ListItem(
         headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
-        supportingContent = { Text(detail) },
+        supportingContent = if (detail != null) ({ Text(detail) }) else null,
         leadingContent = { Sym(icon, null, tint = MaterialTheme.colorScheme.primary) },
         colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     )

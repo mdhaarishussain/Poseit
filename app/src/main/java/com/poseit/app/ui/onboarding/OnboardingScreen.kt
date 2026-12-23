@@ -1,6 +1,7 @@
 package com.poseit.app.ui.onboarding
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
@@ -65,22 +67,31 @@ internal fun OnboardingContent(onStart: () -> Unit) {
     }
 }
 
-/** One tall picture and two smaller ones, each in its own shape; they take the height the text leaves. */
+/**
+ * One tall picture and two smaller ones, each in its own shape, in the height the text leaves. Where that isn't enough
+ * for two above each other (a short phone, large text), three tall ones side by side, so nobody loses their head.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Pictures(modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Picture(
-            "walk_hat_hold",
-            RoundedCornerShape(topStartPercent = 50, topEndPercent = 50, bottomStartPercent = 18, bottomEndPercent = 18),
-            Modifier.weight(1f).fillMaxHeight(),
-        )
-        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Picture("selfie_peace", MaterialShapes.Cookie9Sided.toShape(), Modifier.weight(1f, fill = false).aspectRatio(1f), BiasAlignment(0f, -0.7f))
-            Picture("fun_tuck_jump", MaterialTheme.shapes.extraLarge, Modifier.weight(1.2f).fillMaxWidth())
+    BoxWithConstraints(modifier) {
+        val tall = maxHeight >= 340.dp
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Picture("walk_hat_hold", Arch, Modifier.weight(1f).fillMaxHeight())
+            if (tall) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Picture("selfie_peace", MaterialShapes.Cookie9Sided.toShape(), Modifier.fillMaxWidth().aspectRatio(1f), BiasAlignment(0f, -0.7f))
+                    Picture("fun_tuck_jump", MaterialTheme.shapes.extraLarge, Modifier.weight(1f).fillMaxWidth())
+                }
+            } else {
+                Picture("selfie_peace", CircleShape, Modifier.weight(1f).fillMaxHeight(), BiasAlignment(0.4f, 0f))
+                Picture("fun_tuck_jump", MaterialTheme.shapes.extraLarge, Modifier.weight(1f).fillMaxHeight())
+            }
         }
     }
 }
+
+private val Arch = RoundedCornerShape(topStartPercent = 50, topEndPercent = 50, bottomStartPercent = 18, bottomEndPercent = 18)
 
 @Composable
 private fun Picture(poseId: String, shape: Shape, modifier: Modifier, alignment: Alignment = Alignment.Center) {
