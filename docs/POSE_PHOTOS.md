@@ -638,6 +638,29 @@ EXIF, a reverse image search): if they prove genuine own work, `couple_walk_towa
 bring back `pro_arms_crossed`; replace the weakest kept photos (app score below 0.3: `pro_headshot`,
 `couple_cheek_kiss`, `stand_hand_in_hair`, `floor_side_lie`) when one of the options above produces better ones.
 
+## Pictures made with an image generator
+
+**None is in the app.** Since every pose has a rendered picture (`docs/DESIGN.md`, "Pictures of people";
+`tools/pose-renders`), the app no longer depends on photos. `tools/pose-pictures` is prepared so that the owner can
+make more lifelike ones with OpenAI's Codex CLI, in their own account, and swap them in one by one; its README has the
+steps. Whether generated pictures go into a release is the owner's decision.
+
+- **What is made:** one picture per pose in the pose's own frame, from a written prompt (`poses.json`, 99 of them) and
+  the rendered picture as the reference for body, camera and crop. One style: natural light, plain places, everyday
+  clothes, no brands or text.
+- **Who is in them:** 40 invented adults aged 22 to 58, about as many women as men, half of them South Asian, of
+  different build and skin colour (`cast.py`). The prompts forbid any likeness of a real person. The people rules above
+  apply to these pictures too, and someone looks at every one before it goes in.
+- **How they are checked:** `import.py` measures each with the app's pose model against the pose and the rendered
+  picture (number of people, arms and legs, head, left and right, nothing cut off), crops it so that a joint at (x, y) of
+  the template is at (x, y) of the picture, and changes the app only with `--apply`.
+- **How they must be credited:** plainly, wherever the app credits its pictures: "Made with an image generator. The
+  people in this picture do not exist." They are never called photos. `app/src/main/assets/pose_samples/sources.json`, written by
+  `import.py --apply`, lists them with generator, date and prompt version; a pose that is not in it has its rendered
+  picture. OpenAI's terms (read 2026-12-23, effective 2026-01-01) assign the rights in the output to the user, warn that
+  others may get similar output, and forbid presenting it as made by a human.
+- **How to undo it:** `python import.py --undo all` brings the rendered pictures back.
+
 ## Appendix: how candidates were found and ranked (first run)
 
 1. **Mixkit**: `mixkit_harvest.py crawl` reads up to 4 grid pages of each of 56 people tags (and Mixkit search pages
