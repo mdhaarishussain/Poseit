@@ -1,16 +1,20 @@
 #!/bin/bash
 # slow.sh on|off [per cent]: lets each of the emulated phone's processor cores run only part of the time, in slices of
-# 10 ms, so that one core is about as fast as a big core of a Galaxy M32 5G (Geekbench 6, one core: 599 there, about
-# 1300 on an EPYC 7763 like GitHub's). All four stay, because the emulated camera and screen use processor time that a
-# phone's camera and graphics chips save: with two of them (tried) 1.2.0 drew two pictures a second, far worse than any
-# phone. Drawing is done by the computer outside these cores. So the numbers are good for comparing two versions of the
-# app, not for predicting a real phone's. Prints what the phone needs for a fixed piece of work.
+# 10 ms, so that one core is about as fast as a big core of a Galaxy M32 5G. GitHub's machines differ, so the share is
+# worked out from a fixed piece of work: it takes about 2.4 s on an EPYC 7763 (Geekbench 6, one core: about 1300), so a
+# core that scores 599 like the phone's needs about 5.2 s.
+# All four cores stay, because the emulated camera and screen use processor time that a phone's camera and graphics
+# chips save: with two of them (tried) 1.2.0 drew two pictures a second, far worse than any phone. Drawing is done by the
+# computer outside these cores. So the numbers compare two versions of the app; they don't predict a real phone's.
 . "$(dirname "$0")/env.sh"
-SHARE=${2:-45}; CG=/sys/fs/cgroup/lab
+TARGET=5.2; CG=/sys/fs/cgroup/lab
 work() { a shell 'time (i=0; while [ $i -lt 400000 ]; do i=$((i+1)); done)' 2>&1 | grep -oE '[0-9.]+(m[0-9.]+)?s real' | head -1; }
 if [ "$1" = off ]; then echo max | sudo tee $CG/cpus/cpu.max > /dev/null; echo "full speed: $(work)"; exit; fi
 QEMU=$(pgrep -f 'qemu-system.*-avd lab' | head -1); [ -n "$QEMU" ] || exit 1
-echo "before: $(work)"
+grep -m1 "model name" /proc/cpuinfo
+NOW=$(work); echo "before: $NOW"
+NOW=$(echo "$NOW" | awk -F'[ms]' '{print $1 * 60 + $2}')
+SHARE=${2:-$(awk -v n="$NOW" -v t=$TARGET 'BEGIN {s = int(100 * n / t); print s < 20 ? 20 : s > 100 ? 100 : s}')}
 # The threads that are the phone's processor cores are those that get busy when the phone does.
 ticks() { for t in /proc/$QEMU/task/*; do awk -v t="${t##*/}" '{sub(/.*\) /,""); print t, $12+$13}' "$t/stat"; done 2>/dev/null; }
 ticks > /tmp/t0
