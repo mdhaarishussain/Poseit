@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: ["**", "!claude/**", "claude/fixes-13"]  # claude/* branches run the device lab instead
+    branches: ["**", "!claude/**"]  # claude/* branches run the device lab instead
   pull_request:
   workflow_dispatch:
 
@@ -44,12 +44,6 @@ jobs:
         run: |
           ZIPALIGN=$(ls "$ANDROID_HOME"/build-tools/*/zipalign | sort -V | tail -1)
           "$ZIPALIGN" -c -P 16 -v 4 app/build/outputs/apk/release/app-release.apk | tail -5
-
-      - name: What the APK holds
-        run: |
-          ls -la app/src/main/assets/models
-          unzip -l app/build/outputs/apk/release/app-release.apk | grep -E "assets/models|\.so$|files$"
-          "$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)" dump badging app/build/outputs/apk/release/app-release.apk | head -3
 
       - name: Upload APKs
         uses: actions/upload-artifact@v4

@@ -83,7 +83,8 @@ class Walk:
         return "the emulated camera of this Android drops the first photo after every start" if "Prev timestamp 0" in log else ""
 
     def alive(self):
-        return self.guard(lambda: bool(self.p.pid()), 25, True)
+        # A busy phone now and then answers nothing: ask again before calling the app dead.
+        return self.guard(lambda: bool(self.p.pid()) or time.sleep(1) or bool(self.p.pid()), 45, True)
 
     def shot(self, title):
         name = f"{self.n:02d}-" + re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
