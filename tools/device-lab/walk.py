@@ -168,6 +168,8 @@ def allow_camera(p):
     if not p.tap_if(PERMISSION, 2):
         p.tap_if("Allow camera", 3)
         p.tap(PERMISSION, 8)
+    if p.api < 29:  # saving photos needs a permission of its own there
+        p.tap_if("=Allow", 4)
     p.tap_if("Got it", 4)
 
 
