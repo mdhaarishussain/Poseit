@@ -11,6 +11,7 @@ import com.poseit.app.pose.io.PoseJson
 import com.poseit.app.pose.library.BuiltInPoses
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,32 +89,32 @@ class PoseRepository(private val context: Context) {
         }
     }
 
-    suspend fun saveCustom(template: PoseTemplate) {
-        loading.join()
-        fileMutex.withLock {
-            val before = _custom.value.firstOrNull { it.id == template.id }
-            val updated = _custom.value.filter { it.id != template.id } + template
-            writeCustom(updated)
-            _custom.value = updated
-            before?.let { deleteUnusedImages(it, updated) }
+    suspend fun saveCustom(template: PoseTemplate) = change {
+        val before = _custom.value.firstOrNull { it.id == template.id }
+        val updated = _custom.value.filter { it.id != template.id } + template
+        writeCustom(updated)
+        _custom.value = updated
+        before?.let { deleteUnusedImages(it, updated) }
+    }
+
+    suspend fun deleteCustom(id: String) = change {
+        val victim = _custom.value.firstOrNull { it.id == id } ?: return@change
+        val updated = _custom.value - victim
+        writeCustom(updated)
+        _custom.value = updated
+        deleteUnusedImages(victim, updated)
+        context.libraryStore.edit { prefs ->
+            prefs[Keys.favorites]?.let { prefs[Keys.favorites] = it - id }
+            prefs[Keys.recent]?.let { recent ->
+                prefs[Keys.recent] = recent.split(',').filter { it.isNotBlank() && it != id }.joinToString(",")
+            }
         }
     }
 
-    suspend fun deleteCustom(id: String) {
+    /** One change at a time, never before the poses are read, and never half: leaving the screen doesn't stop it. */
+    private suspend fun change(block: suspend () -> Unit) {
         loading.join()
-        fileMutex.withLock {
-            val victim = _custom.value.firstOrNull { it.id == id } ?: return@withLock
-            val updated = _custom.value - victim
-            writeCustom(updated)
-            _custom.value = updated
-            deleteUnusedImages(victim, updated)
-            context.libraryStore.edit { prefs ->
-                prefs[Keys.favorites]?.let { prefs[Keys.favorites] = it - id }
-                prefs[Keys.recent]?.let { recent ->
-                    prefs[Keys.recent] = recent.split(',').filter { it.isNotBlank() && it != id }.joinToString(",")
-                }
-            }
-        }
+        fileMutex.withLock { withContext(NonCancellable) { block() } }
     }
 
     /**

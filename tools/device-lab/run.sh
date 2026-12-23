@@ -3,6 +3,7 @@
 # and collects pictures, logs and errors in $OUT (default lab-out). Returns 1 when a step failed.
 #
 #   main      everything once: intro, search, pose page, camera, automatic photo, photos, own poses, settings
+#   screens   main without the camera, for an Android whose emulated camera ends the emulator
 #   denied    camera permission refused twice, then allowed in the phone's settings
 #   long      three minutes in the camera on a slowed-down phone: memory, processor, frame times
 #   small     720 x 1280, text at 130 %, dark

@@ -241,6 +241,7 @@ class CreateFromPhotoViewModel internal constructor(
             val refsDir = File(appContext.filesDir, "refs")
             val refFile = File(refsDir, "$id.jpg")
             val outlineFile = File(refsDir, "${id}_outline.png")
+            var saved = false
             try {
                 val outline = withContext(Dispatchers.Default) { PhotoPeople.outline(people) }
                 val outlinePath = withContext(Dispatchers.IO) {
@@ -261,9 +262,10 @@ class CreateFromPhotoViewModel internal constructor(
                 ).copy(outlineImage = outlinePath, tags = poseTags)
                 check(template.figures.any { it.points.isNotEmpty() }) { "No usable joints in the detection" }
                 poseRepository.saveCustom(template)
+                saved = true
                 _events.send(CreateEvent.Saved(id))
             } catch (e: CancellationException) {
-                cleanup(refFile, outlineFile)
+                if (!saved) cleanup(refFile, outlineFile)
                 throw e
             } catch (e: Exception) {
                 saveFailed(e, refFile, outlineFile)

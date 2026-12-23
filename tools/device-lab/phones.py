@@ -7,7 +7,7 @@ import re
 # get, with ARM code only; the images of Android 11, 12 and from 14 on translate it. It follows a person that way too, only
 # late, and the automatic photo doesn't come (an answer older than 0.6 s doesn't count for it; see CameraViewModel).
 # Android 14 is the main phone because the emulated camera of older images has faults of its own (it drops the first photo
-# after every start, on 12 it dies). On Android 8 only the screens can be tested.
+# after every start, on 12 it dies). On Android 8 only the screens can be tested; on 9 the camera ends the emulator itself.
 M32 = "720 1600 320"
 PHONES = [
     dict(name="main", scenario="main", api=34, screen=M32, apk="x86.apk"),
@@ -21,7 +21,7 @@ PHONES = [
     # Every screen with the APK people get, on the newest Android.
     dict(name="shipped-main", scenario="main", api="37.2", screen=M32, apk="shipped.apk", translated="1", asked=True),
     dict(name="main-api26", scenario="main", api=26, screen=M32, apk="x86.apk"),
-    dict(name="main-api28", scenario="main", api=28, screen=M32, apk="x86.apk"),
+    dict(name="screens-api28", scenario="screens", api=28, screen=M32, apk="x86.apk"),
     dict(name="main-api30", scenario="main", api=30, screen=M32, apk="x86.apk"),
     dict(name="main-api36", scenario="main", api=36, screen=M32, apk="x86.apk"),
 ]
