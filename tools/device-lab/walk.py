@@ -546,7 +546,8 @@ def shipped(w):
 # What the app only says about someone it sees (pose-core/match/MatchHints.kt), whole, so that no name of a pose and no
 # line of the "How it works" card counts.
 HINT = re.compile(r"(\w+ person: |Person \d: )?((Raise|Bend|Straighten|Move|Lift|Lower|Show|Drop|Cross|Tilt|Lean to|Move to|Turn a little to) your .*|"
-                  r"Hold still|Nearly there|Step back|Come closer|Turn to face the camera|Stand up|Come up a little|Look at the camera)$")
+                  r"(Left|Right|left|right) (hand|arm|foot) (to|on|in|behind|above|around|up|down|out|a little|higher|lower|further)\b.*|"
+                  r"Hold hands|Feet wide apart|Feet close together|Stand the phone upright|Hold still|Nearly there|Step back|Come closer|Turn to face the camera|Stand up|Come up a little|Look at the camera)$")
 
 
 def follows(p):
