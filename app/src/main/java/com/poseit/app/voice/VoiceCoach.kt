@@ -22,7 +22,7 @@ import java.util.concurrent.atomic.AtomicLong
  * Spoken guidance (Android TextToSpeech) + short audio/haptic cues.
  *
  * - [say] is rate-limited: it ignores a message identical to one spoken in the last [repeatGapMs], and
- *   never interrupts an utterance in progress unless [urgent].
+ *   never interrupts an utterance in progress unless told to.
  * - Silently does nothing if TTS is unavailable or [enabled] is false.
  *
  * [tick], [shutter] and [haptic] are independent of [enabled] (the caller gates them by its own settings).
@@ -97,7 +97,11 @@ class VoiceCoach(private val context: Context) : Closeable {
         synchronized(lock) { shutterSoundLocked() }
     }
 
-    fun say(text: String, urgent: Boolean = false) {
+    /**
+     * @param urgent speak now, even right after or during another message
+     * @param interrupt cut off what is being said; false lets it finish first ("Hold still", then "3")
+     */
+    fun say(text: String, urgent: Boolean = false, interrupt: Boolean = urgent) {
         if (!enabled || closed.get()) return
         val message = text.trim()
         if (message.isEmpty()) return
@@ -110,7 +114,7 @@ class VoiceCoach(private val context: Context) : Closeable {
             }
             val now = SystemClock.elapsedRealtime()
             if (!gate.tryAcquire(message, urgent, now, speaking, minGapMs, repeatGapMs)) return
-            val queueMode = if (urgent) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+            val queueMode = if (interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
             val utteranceId = "poseit-${utteranceIds.incrementAndGet()}"
             val result = try {
                 engine.speak(message, queueMode, Bundle(), utteranceId)

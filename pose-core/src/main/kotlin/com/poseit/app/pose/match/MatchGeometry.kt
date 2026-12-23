@@ -59,8 +59,14 @@ internal val Segment.normalLength: Float
 /** Shoulder / hip lines: their direction is undefined in profile views. */
 internal val Segment.isLine: Boolean get() = this == Segment.SHOULDER_LINE || this == Segment.HIP_LINE
 
-/** Segments whose length does not depend on facing or head pitch – used to compare body sizes. */
-internal val Segment.isSizeReference: Boolean get() = !isLine && this != Segment.HEAD
+/** How much a plainly wrong segment stands out in the picture, 0..1 (see [PairEval]). */
+internal val Segment.prominence: Float
+    get() = when (this) {
+        Segment.HEAD -> 0.35f
+        Segment.SHOULDER_LINE, Segment.HIP_LINE -> 0.4f
+        Segment.LEFT_FOREARM, Segment.RIGHT_FOREARM, Segment.LEFT_SHIN, Segment.RIGHT_SHIN -> 0.9f
+        else -> 1f
+    }
 
 /** Anatomical side of a limb segment: true = left, false = right, null = central. */
 internal val Segment.isLeft: Boolean?
@@ -104,6 +110,8 @@ internal object MatchGeometry {
         return t * t * (3f - 2f * t)
     }
 
+    fun lerp(a: Float, b: Float, t: Float): Float = a + (b - a) * t
+
     /** 1 within [perfect] degrees, 0 at >= [zero] degrees, smooth (Hermite) in between. */
     fun segmentScore(absErrorDeg: Float, perfect: Float, zero: Float): Float {
         if (!absErrorDeg.isFinite()) return 0f
@@ -112,6 +120,8 @@ internal object MatchGeometry {
 
     /** Lean of an "upward" segment (limb angle near ±180°): positive = top toward the image right. */
     fun leanOf(limbAngle: Float): Float = -angleDiff(limbAngle, 180f)
+
+    fun meanOf(values: List<Float>): Float? = if (values.isEmpty()) null else values.sum() / values.size
 
     fun mean(points: List<Vec2>): Vec2? {
         if (points.isEmpty()) return null
@@ -122,13 +132,6 @@ internal object MatchGeometry {
             y += p.y
         }
         return Vec2(x / points.size, y / points.size)
-    }
-
-    fun median(values: List<Float>): Float? {
-        if (values.isEmpty()) return null
-        val sorted = values.sorted()
-        val mid = sorted.size / 2
-        return if (sorted.size % 2 == 1) sorted[mid] else (sorted[mid - 1] + sorted[mid]) / 2f
     }
 
     /**

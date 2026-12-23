@@ -32,7 +32,7 @@ internal class FrameConverter {
     fun convert(image: ImageProxy): Bitmap? {
         if (image.width <= 0 || image.height <= 0) return null
         val source = readPixels(image) ?: return null
-        val crop = clampCrop(image.cropRect, source.bitmap.width, source.bitmap.height)
+        val crop = clampCrop(image.cropRect, source.width, source.height)
         val rotation = normalizeRotation(image.imageInfo.rotationDegrees)
         val fullFrame = crop.left == 0 && crop.top == 0 &&
             crop.width() == source.bitmap.width && crop.height() == source.bitmap.height
@@ -61,28 +61,30 @@ internal class FrameConverter {
         outputCanvas = null
     }
 
-    private class Source(val bitmap: Bitmap, val temporary: Boolean)
+    /** Pixels of a frame; [bitmap] may be wider than the [width] x [height] picture when its rows are padded. */
+    private class Source(val bitmap: Bitmap, val width: Int, val height: Int, val temporary: Boolean)
 
     private fun readPixels(image: ImageProxy): Source? {
         val width = image.width
         val height = image.height
         if (image.format == PixelFormat.RGBA_8888 && image.planes.size == 1) {
             val plane = image.planes[0]
-            // Fast path: tightly packed RGBA rows can be copied straight into a reused bitmap.
-            if (plane.pixelStride == 4 && plane.rowStride == width * 4) {
+            val rowPixels = paddedRowPixels(width, plane.pixelStride, plane.rowStride)
+            if (rowPixels != null) {
                 val buffer = plane.buffer
                 buffer.rewind()
-                if (buffer.remaining() >= width * height * 4) {
-                    val bitmap = sourceBuffer?.takeIf { it.width == width && it.height == height && !it.isRecycled }
-                        ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { sourceBuffer = it }
+                // The last row often comes without its padding; then the buffer is too small to copy as a whole.
+                if (buffer.remaining() >= rowPixels * height * 4) {
+                    val bitmap = sourceBuffer?.takeIf { it.width == rowPixels && it.height == height && !it.isRecycled }
+                        ?: Bitmap.createBitmap(rowPixels, height, Bitmap.Config.ARGB_8888).also { sourceBuffer = it }
                     bitmap.copyPixelsFromBuffer(buffer)
-                    return Source(bitmap, temporary = false)
+                    return Source(bitmap, width, height, temporary = false)
                 }
             }
         }
-        // Padded rows or an unexpected format: let CameraX do the conversion (allocates a new bitmap).
+        // An unexpected layout or format: let CameraX do the conversion (allocates a new bitmap).
         val bitmap = image.toBitmap()
-        return Source(bitmap, temporary = true)
+        return Source(bitmap, bitmap.width, bitmap.height, temporary = true)
     }
 
     private fun obtainOutput(width: Int, height: Int): Bitmap {
@@ -94,6 +96,10 @@ internal class FrameConverter {
     }
 
     companion object {
+        /** Pixels per row of an RGBA buffer including its padding, or null when the rows can't be copied as pixels. */
+        fun paddedRowPixels(width: Int, pixelStride: Int, rowStride: Int): Int? =
+            if (pixelStride == 4 && rowStride % 4 == 0 && rowStride >= width * 4) rowStride / 4 else null
+
         /** Snaps any angle to 0, 90, 180 or 270. */
         fun normalizeRotation(degrees: Int): Int {
             val positive = ((degrees % 360) + 360) % 360

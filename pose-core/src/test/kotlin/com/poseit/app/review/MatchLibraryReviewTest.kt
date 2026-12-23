@@ -42,6 +42,11 @@ class MatchLibraryReviewTest {
         return Skeleton(pts, vis, 0f)
     }
 
+    private fun closerThanAHug(a: Skeleton, b: Skeleton): Boolean {
+        fun centre(s: Skeleton) = Vec2.mid(s.midShoulder()!!, s.midHip()!!).let { Vec2(it.x * aspect, it.y) }
+        return centre(a).distanceTo(centre(b)) < 0.8f * (a.unit + b.unit) / 2f
+    }
+
     private fun run(t: PoseTemplate, mirrored: Boolean, audience: FramingAudience, cfg: MatchConfig, noise: Random? = null, amount: Float = 0f): MatchResult {
         val scene = SceneMapping.templateToScene(t, aspect, mirrored = mirrored)
         val det = scene.map { asDetection(it, noise, amount) }
@@ -106,6 +111,8 @@ class MatchLibraryReviewTest {
         for (t in BuiltInPoses.all.filter { it.personCount > 1 }) {
             val scene = SceneMapping.templateToScene(t, aspect)
             for (i in scene.indices) {
+                // In a hug MediaPipe sees one body; there the second person can't be asked for (PoseMatcherTest).
+                if (scene.indices.any { it != i && closerThanAHug(scene[i], scene[it]) }) continue
                 val r = PoseMatcher.match(scene, listOf(asDetection(scene[i])), aspect, FramingAudience.SUBJECT, MatchConfig(perfectScore = 0.6f))
                 if (r.hints.first().kind == HintKind.PERFECT || r.hints.none { it.kind == HintKind.MISSING_PERSON }) failures += "${t.id} only#$i ${describe(r)}"
             }
