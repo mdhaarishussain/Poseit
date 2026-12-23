@@ -122,7 +122,7 @@ fun PoseitNavHost(startOnboarding: Boolean) {
 
     NavHost(
         navController = nav,
-        startDestination = if (startOnboarding) Routes.ONBOARDING else Routes.LIBRARY,
+        startDestination = Routes.CREATE,
         modifier = Modifier.background(MaterialTheme.colorScheme.background),
         enterTransition = { enter(initialState, targetState, back = false) },
         exitTransition = { exit(initialState, targetState, back = false) },

@@ -13,3 +13,5 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 -keep,includedescriptorclasses class com.poseit.app.**$$serializer { *; }
+
+-keep class com.google.common.flogger.** { *; }
