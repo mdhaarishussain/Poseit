@@ -1,0 +1,91 @@
+name: Device lab, released version
+
+# Runs version 1.2.0 on the emulator: the released APK (ARM code, translated), the same source built for the
+# emulator, and that source with one more keep rule. Only when the commit message says [released].
+on:
+  push:
+    branches: ["claude/lab"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lab-released
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: contains(github.event.head_commit.message, '[released]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v1.2.0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/cache@v4
+        id: apks
+        with:
+          path: /tmp/apk
+          key: released-1.2.0-x86-2
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.apks.outputs.cache-hit != 'true'
+      - uses: actions/cache@v4
+        if: steps.apks.outputs.cache-hit != 'true'
+        with:
+          path: app/src/main/assets/models
+          key: mediapipe-models-v1
+      - name: The same source for the emulator, as released and with the keep rule
+        if: steps.apks.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p /tmp/apk
+          sed -i 's/abiFilters += listOf("arm64-v8a", "armeabi-v7a")/abiFilters += listOf("x86_64")/' app/build.gradle.kts
+          git diff --stat
+          ./gradlew :app:assembleRelease --console=plain -q
+          cp app/build/outputs/apk/release/app-release.apk /tmp/apk/same.apk
+          grep -E "^com.google.common.flogger.*(FluentLogger|StackBasedCallerFinder|CallerFinder|PlatformProvider|DefaultPlatform) ->" app/build/outputs/mapping/release/mapping.txt | tee /tmp/apk/same-mapping.txt || true
+          echo '-keep class com.google.common.flogger.** { *; }' >> app/proguard-rules.pro
+          ./gradlew :app:assembleRelease --console=plain -q
+          cp app/build/outputs/apk/release/app-release.apk /tmp/apk/kept.apk
+          ls -la /tmp/apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: released-apks
+          path: /tmp/apk
+          retention-days: 3
+
+  phone:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - { name: arm }
+          - { name: same }
+          - { name: kept }
+          - { name: kept-slow, slow: 1 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: released-apks
+          path: /tmp/apk
+      - run: bash tools/device-lab/setup.sh 33
+      - name: Walk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SLOW: ${{ matrix.slow }}
+          LAB_LABEL: 1.2.0 ${{ matrix.name }}
+        run: |
+          N=${{ matrix.name }}; APK=/tmp/apk/${N%-slow}.apk
+          [ $N = arm ] && gh release download v1.2.0 --repo ${{ github.repository }} -p '*.apk' -O $APK
+          bash tools/device-lab/run.sh released $APK
+      - name: Keep the results
+        if: always()
+        run: bash tools/device-lab/publish.sh "released-${{ matrix.name }}"
