@@ -211,7 +211,7 @@ private fun <T> Choices(
                     choices.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
-                colors = ToggleButtonDefaults.toggleButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+                colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
                 contentPadding = PaddingValues(horizontal = 4.dp),
             ) { Text(label(choice), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
