@@ -167,6 +167,19 @@ class SkeletonEditingTest {
     }
 
     @Test
+    fun chestAndBellyHandlesKeepClearOfTheJoints() {
+        val handles = SkeletonEditing.handles(figure, aspect)
+        val lean = handles.single { it.target == DragTarget.Lean }.position
+        val move = handles.single { it.target == DragTarget.Move }.position
+        assertTrue(lean.distanceTo(move) > 0.08f)
+        for (j in listOf(Joint.LEFT_SHOULDER, Joint.RIGHT_SHOULDER, Joint.LEFT_HIP, Joint.RIGHT_HIP)) {
+            assertTrue("$j", lean.distanceTo(iso(figure, j)) > 0.08f && move.distanceTo(iso(figure, j)) > 0.08f)
+        }
+        assertEquals(DragTarget.Lean, SkeletonEditing.hitTest(figure, aspect, lean, 0.055f))
+        assertEquals(DragTarget.Move, SkeletonEditing.hitTest(figure, aspect, move, 0.055f))
+    }
+
+    @Test
     fun newPeopleMatchTheExistingScaleAndAvoidOverlap() {
         val first = SkeletonEditing.translateClamped(figure, Vec2(-0.2f, 0f))
         val added = SkeletonEditing.placementForNewFigure(listOf(first), aspect)
