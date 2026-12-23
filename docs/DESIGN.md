@@ -47,25 +47,28 @@ scores to the user; "match" is fine. A button says what happens: "Try this pose"
 **First launch** One screen: three pictures of people posing, "Copy a pose. Get the shot.", one line on how it works,
 "Choose a pose". Camera access is asked for when the camera first opens, not here.
 
-**Poses** (home) Large title, search and settings in the top bar. A big carousel of a few poses for today, a row of
-category chips that stays at the top, then the two-column grid of pictures. Filters for people and place sit behind one
-filter button. Floating camera button.
+**Poses** (home) Large title, search and settings in the top bar. A big carousel of a few poses for today (easy ones for a
+new user), a small row of the ones used recently once there are any, a row of category chips that stays at the top, then
+the two-column grid of pictures; wide ones take both columns. Filters for people, place and mood sit behind one filter
+button. Floating camera button.
 
 **Saved** Your favourites and your own poses (two tabs or sections), and the ways to add your own: from a photo, or
 drawn.
 
 **Photos** The photos taken with Poseit, a dense grid by day; tap for the viewer (zoom, share, delete).
 
-**Pose page** The picture, as large as fits, edge to edge at the top; swipe for the real photo. Name, one sentence,
-"How to do it" as numbered steps, "Where to put the phone" (height, distance, orientation) with icons. "Try this pose"
-stays at the bottom. Flip and save on the picture; edit, copy and delete in the menu.
+**Pose page** The picture, as large as fits, edge to edge at the top (a wide one, and any on a short phone, as a card, so
+that nobody loses head or feet); swipe for the real photo. Name, one sentence, "How to do it" as numbered steps, "Where
+to put the phone" (height, distance, orientation) with icons, a few poses like it. "Try this pose" stays at the bottom.
+Flip and save on the picture; edit, copy and delete in the menu.
 
 **Camera** Dark. The 3:4 preview fills the width with rounded corners. Top left of it, the sample picture, small; tap to
 enlarge it with the steps. Over the person, the pose's outline, which follows them and fits their size. One correction
 at a time in large type on a solid pill, readable from three metres, spoken too; the wrong arm or leg is highlighted.
 The ring round the shutter fills as you match, turns green, counts down and takes the photo. Below: poses to swipe
 through, the last photo, switch camera. Flash, timer and "More" at the top; everything else is in the "More" sheet.
-After the shot: the photo, "Keep", "Retake", share.
+Drag or pinch the outline and it stays there, until "Fit to me". After the shot: the photo, "Keep", "Retake", share; if
+nobody touches it, it is kept, since the person may be standing three metres away.
 
 **Create from photo, editor, settings** Ordinary Material screens: one job each, the main action at the bottom.
 

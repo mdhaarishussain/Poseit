@@ -1,67 +1,141 @@
-# Poseit architecture
+# How Poseit is built
 
-Poseit is a free, offline Android pose-guide camera. You pick a pose (built-in or made from your own photo).
-The camera overlays it on the live preview, detects your body with MediaPipe, scores how well you match it,
-coaches you by voice and on screen, and can shoot hands-free.
+Poseit shows a picture of someone in a pose, follows your body through the camera, tells you one thing at a time to
+change and takes the photo when you match. Everything runs on the phone. This page says where things are and how a
+camera picture becomes a photo. What it should look like is in [DESIGN.md](DESIGN.md).
 
-## Modules
+## Two modules
 
-| Module | What | Android? |
-|---|---|---|
-| `:pose-core` | Pose model, angle DSL, built-in pose library, scene mapping, matching and coaching logic, JSON | No (pure Kotlin/JVM, unit-tested, renderable with Java2D) |
-| `:app` | Compose UI, CameraX, MediaPipe, TTS, persistence | Yes |
+| Module | What is in it |
+|---|---|
+| `pose-core` | Everything that can be thought through without a phone, in plain Kotlin: the 99 poses, matching, hints, the moving guide, when to take the photo. No Android, so its tests run in seconds. |
+| `app` | The Android app: screens (Jetpack Compose, Material 3), camera (CameraX), body tracking (MediaPipe), voice, storage. |
 
-### pose-core packages (`com.poseit.app.pose`)
-- `Geometry.kt`, `Joint.kt` (21 MediaPipe-compatible landmarks, `Bone`, `BodyPart`), `Skeleton.kt` (+ `BodyProportions`), `PoseTemplate.kt` (template + category/tag/camera-advice enums)
-- `dsl/PoseDsl.kt`: forward-kinematics authoring DSL. Read its header for the **angle convention**.
-- `render/FigureShapes.kt`: platform-neutral mannequin geometry (capsules, circles, polygon) used by both renderers
-- `library/*Poses.kt`: the built-in poses, one file per category; `BuiltInPoses.all`
-- `scene/SceneMapping.kt`: template frame to scene mapping + user overlay transform
-- `detect/LandmarkMapping.kt`: MediaPipe 33 landmarks to `Skeleton` in scene space
-- `match/PoseMatcher.kt`: scoring, per-part scores, multi-person assignment, coaching hints (pose, framing, visibility)
-- `match/LightingAnalyzer.kt`: face / backlight / dark-scene check from a coarse luma grid
-- `coach/CaptureCoach.kt`: auto-capture, self-timer and interval-photoshoot state machine (pure, clock-driven)
-- `io/PoseJson.kt`: custom-pose persistence; `CustomPoseFactory` builds templates from detections
-- tests: `pose-core/src/test/...`; `tools/PosePreviewRenderer` draws templates to PNG (`pose-core/build/pose-previews/`)
+`pose-core`, package `com.poseit.app.pose`:
 
-### app packages (`com.poseit.app`)
-- `PoseitApp` / `AppContainer` (manual DI; `context.appContainer`)
-- `data/`: `SettingsRepository` (DataStore → `AppSettings`), `PoseRepository` (built-in + custom JSON + favourites/recents), `PhotoRepository` (MediaStore `Pictures/Poseit`)
-- `camera/`: `PoseCamera` (CameraX Preview + ImageCapture + ImageAnalysis in one `UseCaseGroup`/`ViewPort`), `LevelSensor`
-- `detect/PoseDetector`: MediaPipe Pose Landmarker (live stream + still image)
-- `voice/VoiceCoach`: TextToSpeech + beeps + haptics
-- `input/HardwareKeys`: volume-button shutter
-- `ui/components/PoseFigure.kt`: **shared** Compose mannequin renderer (`drawPoseFigure`, `PoseThumbnail`, `fitFrameRect`)
-- `ui/components`: the shared v2 components (`ConnectedCards`, `Surfaces` (cards, `CapsLabel`), `Buttons`, `IconButtons`, `SegmentedPill` (+ `PillTabs`), `Badge`, `Chips` (`FilterPill`), `TopBar` (`TopBarCard`), `PillBar` (`FloatingPillBar`), `Stats`, `Progress`, `Rows`, `Slider`, `Feedback` (snackbar, dialog, bottom sheet, banner), `Menu`, `PoseTile`, `FrameMarks`, `EmptyState`, `Sections`, `Icons`); every screen builds from these
-- `ui/theme`: design system v2 in code (`docs/DESIGN.md`): `Color.kt` (`PoseitPalette`, the semantic `PoseitColors` roles, `LocalSurfaceTone`), `Type.kt` (Hanken Grotesk, `PoseitType`), `Shape.kt` (`PoseitRadius`, `PoseitShapes`, `Space`), `Motion.kt` (`PoseitMotion`), `Theme.kt` (`PoseitTheme`); the v1 `Studio*` objects remain as deprecated aliases
-- `ui/nav/PoseitNavHost` (routes), and one package per screen: `library`, `detail`, `camera`, `gallery`, `create`, `editor`, `settings`, `onboarding`
+- `Skeleton`, `Joint`, `PoseTemplate`: a pose is one figure per person, each with up to 21 joints, plus name, steps,
+  category, tags and advice on where to put the phone.
+- `library/`: the built-in poses, one file per category. They are written as joint angles in a small language
+  (`dsl/PoseDsl.kt`; its header explains the angles), so every figure has human proportions.
+- `detect/`: MediaPipe's 33 landmarks to our joints, and the filter that takes the tremble out of them.
+- `match/`: score and hints. `scene/`: coordinates and the guide that follows the person. `coach/`: hold, countdown, photo.
+- `io/`: the file format of poses people make themselves.
 
-## Coordinate spaces (important)
-- **Frame space**: a template's normalized frame (0..1, aspect `template.frameAspect`, default 3:4). Shows what the final photo should look like: photo orientation, anatomical left/right.
-- **Scene space**: normalized coordinates over the visible preview, which is also the saved photo (CameraX ViewPort, FILL_CENTER). 0..1, y down, aspect = `SceneAspect.ratio`. Never mirrored. Matching, framing and hints all work in scene space.
-- **View space**: screen pixels. The front-camera preview is mirrored, so drawing must flip scene x → 1 - x (`drawPoseFigure(flipX = true)`, `Skeleton.flippedForDisplay()`).
-- x and y are normalized separately. **Always multiply x by the aspect** (`Skeleton.toIsotropic`) before measuring angles or distances.
-- MediaPipe gets upright, non-mirrored frames, so its LEFT/RIGHT labels are the subject's real left and right. Hints say "your left arm" in that anatomical sense.
-- Limb-angle convention (DSL + matcher, `Vec2.fromLimbAngle` / `limbAngle`): 0° = down, +90° = image right, -90° = image left, ±180° = up.
+`app`, package `com.poseit.app`:
 
-## Camera pipeline
-```
-CameraX ImageAnalysis (RGBA, KEEP_ONLY_LATEST, viewport-cropped)
-  -> upright non-mirrored Bitmap -> PoseDetector.detectLive (MediaPipe LIVE_STREAM, async)
-  -> DetectionResult(people in scene space)
-  -> PoseMatcher.match(SceneMapping.templateToScene(template, aspect, overlayTransform, flip), people)
-  -> MatchResult (score, partScores -> overlay colours, hints -> banner + VoiceCoach)
-  -> CaptureCoach.update(score, now) -> Countdown / Capture -> PoseCamera.takePhoto() (full-res ImageCapture)
+- `camera/` CameraX, frame conversion, level sensor. `detect/` the pose detector and the guide pictures. `voice/`
+  speech, sounds, vibration.
+- `data/` settings, poses, photos, sample pictures, credits. `AppContainer` in `PoseitApp.kt` hands them out; there is no
+  dependency-injection library.
+- `ui/` one package per screen, shared parts in `ui/components`, colours and type in `ui/theme`, the way between
+  screens in `ui/nav/PoseitNavHost.kt`.
+
+## From frame to photo
+
+```mermaid
+flowchart TD
+    frame["Camera frame"] --> upright["FrameConverter<br>upright, cropped to the preview"]
+    upright --> detector["PoseDetector<br>MediaPipe: where are the joints?"]
+    detector --> smoother["LandmarkSmoother"]
+    smoother --> fit["GuideFit, GuideFollower<br>lay the guide on the person"]
+    smoother --> matcher["PoseMatcher<br>score and hints"]
+    fit --> matcher
+    matcher --> hint["HintStabilizer<br>one hint, on screen and spoken"]
+    matcher --> coach["CaptureCoach<br>hold, countdown"]
+    coach --> photo["PoseCamera.takePhoto<br>full resolution, Pictures/Poseit"]
 ```
 
-## Feature map (what the apps we are matching do)
-- Poseful: pose library, see-through reference overlay (opacity, drag, pinch, flip), import your own photo, grid + level, favourites, offline.
-- SOVS2: outline figures for 1-4 people, background-match mode (translucent snapshot of the desired framing), language-free directing of a helper.
-- LensBuddy: hands-free self-timer, interval photoshoot, spoken countdown, review the shots.
-- Superpose: coaching for both subject and photographer, outline modes, live lighting and framing checks.
-- Poseit extras: live MediaPipe pose matching with a score, per-limb colouring, spoken corrections, auto-capture when matched, hand-raise trigger, pose editor.
+- **Camera.** `PoseCamera` binds preview, photo and analysis with one view port, so all three show the same part of the
+  world. Frames for analysis are about 640 x 480. If a phone can't do all three at once, it tries smaller streams, then
+  a camera without tracking; whatever still fails ends in a message with "Try again", never in a black screen.
+- **Body tracking.** `PoseDetector` wraps MediaPipe's Pose Landmarker: the lite model, or the full one with "Better body
+  tracking". It runs on the processor, not the graphics chip, whose driver stalls without an error on many phones.
+  One frame is in work at a time and the rest are skipped. If answers stop coming, the detector is started again once;
+  after that the camera says that it can't follow you, and the shutter still works.
+- **One thread.** `CameraViewModel` runs everything after the detector on one background thread. What changes with every
+  frame (guide position, joints) is read only while drawing, so the screen isn't rebuilt per frame.
 
-## Conventions
-- Kotlin, Jetpack Compose + Material 3 with the light "Studio" design system (`docs/DESIGN.md`, `PoseitTheme`, `Studio` tokens; the camera alone is dark), no DI framework, no network needed at runtime (MediaPipe's built-in usage logging aside: its tasks-core dependency adds INTERNET and sends anonymous usage stats when online).
-- All pose art is original and generated from the DSL. Never copy assets from other apps.
-- Build: `./gradlew :app:assembleDebug` · engine tests: `./gradlew :pose-core:test`.
+The release build is shrunk by R8. MediaPipe finds some of its classes by name, so `app/proguard-rules.pro` has to keep
+them. Version 1.2.0 lacked the rule for Google's Flogger, and body tracking could not start in it at all.
+
+## The guide that follows you
+
+You shouldn't have to hit a spot on the floor. `GuideFit` works out, for every frame, how large the pose would have to
+be and where, to lie on the person in view. Torso and head count most, so an arm that is still wrong doesn't pull the
+guide away. `GuideFollower` moves the guide there smoothly, ignores swaying, and stands still while you hold the pose.
+With several people it finds out who stands for whom. Drag or pinch the guide and it stays where you put it, until "Fit
+to me".
+
+What is drawn is an outline made from the cut-out sample picture (`GuideRenderer`), with the lines inside the figure
+that make the pose, such as crossed arms (`InnerLines`). Settings can swap it for the see-through picture or turn it off.
+
+## Score and hints
+
+`PoseMatcher` compares the direction of each part of the body (torso, head, upper arms, forearms, thighs, shins) with
+the pose. A part is right within a tolerance and wrong beyond a limit, with a smooth passage between. Parts that point
+at the camera or are hidden count less, and what the finished photo wouldn't show isn't asked for. One plainly wrong arm
+or leg spoils the score even if all else fits, and standing there with hanging arms is not enough for a pose that needs
+more. Where you stand and how large you are doesn't matter. "Easy", "Normal" and "Strict" are three thresholds for that
+score (`MatchThresholds`), chosen from pictures of 34 real people and the 99 rendered ones; the table beside them says
+how many of each they accept.
+
+`MatchHints` turns the largest difference into about five words that can be followed at once: get into the picture first,
+then the whole body, then the limb that is most wrong. "Left" and "right" are always the person's own.
+
+## Three coordinate systems
+
+Mixing these up is the easiest way to break the camera.
+
+- **Frame**: the pose's own picture, 0..1 across and down, 3:4 or 4:3.
+- **Scene**: the visible preview, which is exactly the saved photo, 0..1 across and down, never mirrored. Tracking, matching
+  and hints work here. `SceneMapping` goes from frame to scene.
+- **View**: pixels on the screen. The front camera's preview is mirrored, so drawing turns x into 1 - x.
+
+x and y have different units unless the picture is square: multiply x by the aspect ratio before measuring an angle or
+a distance. MediaPipe gets frames that aren't mirrored, so its left and right are the person's.
+
+## Pictures of the poses
+
+Each built-in pose has two files in `app/src/main/assets`: `pose_samples/<id>.webp`, a rendered person in the pose, and
+`pose_samples/cut/<id>.webp`, the same person on a transparent background, from which the outline is made. Both have
+exactly the pose's frame: a joint at (x, y) of the pose is at (x, y) of the picture, so they must never be cropped.
+`tools/pose-renders` makes them with Blender from the pose itself. 34 poses also have a photo of a real person, with its
+credit, in `pose_photos/` ([POSE_PHOTOS.md](POSE_PHOTOS.md)).
+
+"From a photo" (`ui/create`) finds up to four people in a photo you pick. The full Pose Landmarker model gives both the
+joints and the pixels of each person, so one of them can be left out. The photo and the outline are stored in the app's
+private folder with the pose. The drawn figure (`PoseFigure`) stands in only for poses drawn in the editor.
+
+## What is stored, and what goes online
+
+Settings, favourites and recent poses are in DataStore, your own poses in `custom_poses.json` in the app's private
+folder, photos in the phone's gallery under `Pictures/Poseit`. The app has no server and its own code never goes online.
+MediaPipe's library adds the internet permission to the built app, for its own anonymous usage statistics. Android's
+own backup, if the user has it on, includes the app's private folder (`allowBackup` in the manifest).
+
+## Tests
+
+```bash
+./gradlew :pose-core:test           # the engine
+./gradlew :app:testDebugUnitTest    # the app on the JVM (Robolectric), and a picture of every screen
+```
+
+- `RealPeopleTest` runs the matcher on joints that MediaPipe found in the 34 photos and the 99 rendered pictures, and
+  fails if it becomes stricter with real people or more lenient with wrong poses.
+- `HintFollowingTest` lets a pretend person do nothing but what the hints say; for every pose this must end in a match.
+- `CameraPipelineTest` feeds detections through the whole camera logic: the guide moves, the hint leads to the pose, the
+  ring fills. `CaptureCoachTest` does the same for hold, countdown and photo.
+- `PhotoAssetsTest` checks that every pose has its picture and every photo its credit and licence text.
+- `shots/*Shots.kt` draw every screen in the size of a Galaxy M32, light, dark, small and with large text, into
+  `app/build/screenshots/`. They don't judge; somebody has to look.
+
+## Device lab
+
+`tools/device-lab` runs the real release build on Android emulators whose camera sees a person: a short video of
+someone who stands there and then takes up "Hand on hip". `walk.py` goes through the app like a user, from the first
+launch to deleting a photo, notes for each step whether it worked, and takes a picture. Its other walks refuse the camera
+permission, stay in the camera for three minutes on a slowed-down phone, and use a small dark screen with large text.
+
+It runs on GitHub for branches named `claude/**`: every push compiles, tests and draws the screens; `[lab]` in the
+commit message starts the emulators too. Pictures and a summary land on the branches `lab-results/shots-*` and
+`lab-results/phone-*`. An emulator says nothing about speed or about a real camera, so a phone still has the last word.
