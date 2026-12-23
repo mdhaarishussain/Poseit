@@ -219,9 +219,10 @@ private fun <T> MenuRow(@DrawableRes icon: Int, title: String, choices: List<T>,
 @Composable
 private fun BrightnessRow(index: Int, range: IntRange, onChange: (Int) -> Unit) {
     var value by remember(index) { mutableFloatStateOf(index.toFloat()) }
-    // Only a keyboard moves the focus, as with every other row: Android 8 gives it to the first control that takes it,
-    // which was this one, and the sheet opened scrolled down to it.
-    val keyboard = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    // Only a keyboard moves the focus here, as with every other row: Android 8 gives it to the first control that takes it,
+    // which was this one, and the sheet opened scrolled down to it. Asked when it happens, not while composing: a new
+    // window is in keyboard mode until just before.
+    val input = LocalInputModeManager.current
     ListItem(
         headlineContent = { Text("Brightness") },
         leadingContent = { Sym(PoseitIcons.LightMode, null) },
@@ -229,7 +230,7 @@ private fun BrightnessRow(index: Int, range: IntRange, onChange: (Int) -> Unit) 
             Slider(
                 value = value.coerceIn(range.first.toFloat(), range.last.toFloat()),
                 onValueChange = { value = it; onChange(it.roundToInt()) },
-                modifier = Modifier.focusProperties { canFocus = keyboard }.semantics { contentDescription = "Brightness" },
+                modifier = Modifier.focusProperties { canFocus = input.inputMode == InputMode.Keyboard }.semantics { contentDescription = "Brightness" },
                 valueRange = range.first.toFloat()..range.last.toFloat(),
             )
         },
