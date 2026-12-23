@@ -1,0 +1,2 @@
+02:06:49.765 E com.poseit.app: Not starting debugger since process cannot load the jdwp agent.
+02:07:22.298 E FrameTracker: force finish cuj, time out: J<IME_INSETS_ANIMATION::1@1@com.poseit.app>
