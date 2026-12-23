@@ -28,8 +28,9 @@ class Walk:
         self.t0 = time.time()
         self.p = Phone(OUT)
 
-    def step(self, title, *do, see=None, wait=8, limit=45, optional=False):
-        """Runs the actions (words to tap or functions), then expects `see`, then takes a picture."""
+    def step(self, title, *do, see=None, wait=8, limit=45, optional=False, photo=False):
+        """Runs the actions (words to tap or functions), then expects `see`, then takes a picture.
+        `photo`: the step can't work without a photo, which the emulated camera of older Androids may not deliver."""
         self.n += 1
         note, ok, began = "", True, time.time()
         signal.alarm(limit)
@@ -49,6 +50,8 @@ class Walk:
             traceback.print_exc()
         finally:
             signal.alarm(0)
+        if not ok and photo and self.guard(self.photo_dropped, 40):
+            optional, note = True, "the emulated camera of this Android drops the first photo after every start"
         state = "pass" if ok else ("skipped" if optional else "FAIL")
         file = self.shot(title)
         self.rows.append((self.n, title, state, note.replace("|", "/").replace("\n", " "), file, time.time() - began))
@@ -69,6 +72,10 @@ class Walk:
             return otherwise
         finally:
             signal.alarm(0)
+
+    def photo_dropped(self):
+        """Before Android 14 the emulator stamps pictures with a time before zero and the system throws the photo away."""
+        return self.p.api < 34 and not self.p.photos() and "Prev timestamp 0" in self.p.shell("logcat -d -s Camera3-Stream", 30)
 
     def alive(self):
         return self.guard(lambda: bool(self.p.pid()), 25, True) or NAME == "none"
@@ -301,16 +308,16 @@ def main(w):
     w.step("Try this pose asks for the camera", note_count, "Try this pose", pause(3))
     w.step("Allow the camera", allow_camera, see=SHUTTER, wait=15)
     w.step("The camera shows a picture", live_camera)
-    w.step("It takes the photo by itself", wait_for_photo(100), limit=130)
+    w.step("It takes the photo by itself", wait_for_photo(100), limit=130, photo=True)
     w.step("After the shot", see="Keep|Retake", wait=3, optional=True)
     w.step("Keep", lambda p: p.tap_if("Keep", 1) and None, see=SHUTTER, wait=10)
-    w.step("The photo is on the phone", photo_count(+1), pull_photo)
+    w.step("The photo is on the phone", photo_count(+1), pull_photo, photo=True)
     w.step("The sample picture opens large", "Picture of Hand on hip", see="Make the picture small again")
     w.step("and closes again", "Make the picture small again", see="Picture of Hand on hip")
     w.step("More", "=More", see="Take the photo for me")
     w.step("Take photos by hand", "Take the photo for me", pause(1))
     w.step("More closed", lambda p: p.back(), see=SHUTTER)
-    w.step("Shutter", note_count, SHUTTER, pause(3), photo_count(+1), limit=60)
+    w.step("Shutter", note_count, SHUTTER, pause(3), photo_count(+1), limit=60, photo=True)
     w.step("Keep the second one", lambda p: p.tap_if("Keep", 3) and None, see=SHUTTER, wait=10)
     w.step("Another pose from the strip", "All poses", pause(1.5))
     w.step("Strip closed", back_to(SHUTTER))
@@ -319,11 +326,11 @@ def main(w):
     w.step("Home and back", lambda p: (p.home(), time.sleep(4), p.launch()) and None, pause(2), live_camera)
     w.step("Leave the camera", "Close camera", back_to("=Saved", 5), see="Search poses|Search")
     w.step("Photos tab", "=Photos", pause(1.5))
-    w.step("Photo viewer", first_photo, see="Share")
-    w.step("Share", "Share", in_front("chooser", "resolver", "intentresolver"))
-    w.step("Share closed", lambda p: p.back(), see="Delete")
-    w.step("Delete a photo", note_count, "=Delete", see="Delete this photo?")
-    w.step("Deleted", confirm_delete, lambda p: p.see("Undo", 5) and None, lambda p: p.gone("Undo", 20), photo_count(-1), limit=60)
+    w.step("Photo viewer", first_photo, see="Share", photo=True)
+    w.step("Share", "Share", in_front("chooser", "resolver", "intentresolver"), photo=True)
+    w.step("Share closed", lambda p: p.back(), see="Delete", photo=True)
+    w.step("Delete a photo", note_count, "=Delete", see="Delete this photo?", photo=True)
+    w.step("Deleted", confirm_delete, lambda p: p.see("Undo", 5) and None, lambda p: p.gone("Undo", 20), photo_count(-1), limit=60, photo=True)
     w.step("Back to the tabs", back_to("=Saved"), "=Saved", see="Hand on hip")
     w.step("My poses", "My poses", see="From a photo")
     own_pose(w)
@@ -360,7 +367,7 @@ def own_pose(w):
     w.step("Save sheet", "=Save", see="Save as a new pose|Save pose")
     w.step("Saved as my pose", save_new_pose, pause(2), see="Saved as a new pose|Pose saved|My pose|Try this pose")
     w.step("It is under My poses", back_to("=Saved", 5), "=Saved", "My poses", pause(1.5))
-    w.step("Create from a photo", create_from_photo(), limit=90)
+    w.step("Create from a photo", create_from_photo(), limit=90, photo=True)
     w.step("Back again", leave_to_tabs)
 
 
@@ -449,7 +456,7 @@ def denied(w):
     w.step("Allowed there, back in the app", lambda p: p.shell(f"pm grant {PACKAGE} android.permission.CAMERA") and None, lambda p: p.back(), pause(2),
            lambda p: PACKAGE in p.front() or p.launch(), lambda p: p.tap_if("Got it", 4) and None, see=SHUTTER, wait=15)
     w.step("The camera shows a picture", live_camera)
-    w.step("It takes the photo by itself", wait_for_photo(80), limit=110)
+    w.step("It takes the photo by itself", wait_for_photo(80), limit=110, photo=True)
     w.step("Taken away while in the background", lambda p: p.home(), lambda p: p.shell(f"pm revoke {PACKAGE} android.permission.CAMERA") and None,
            pause(3), launch, see="Allow camera|Open settings|Try this pose|Search|Poses", wait=20)
 
@@ -505,7 +512,7 @@ def shipped(w):
     to_camera(w)
     w.step("The camera shows a picture", live_camera)
     w.step("Body tracking started", tracking_started)
-    w.step("Shutter", note_count, SHUTTER, pause(5), photo_count(+1), limit=60)
+    w.step("Shutter", note_count, SHUTTER, pause(5), photo_count(+1), limit=60, photo=True)
     w.step("The photo", pull_photo)
     w.step("Front camera", lambda p: p.tap_if("Keep", 3) and None, "Switch camera", pause(4), live_camera)
     w.step("Leave the camera", "Close camera", back_to("=Saved", 5), "=Saved", "My poses", see="From a photo")
@@ -544,7 +551,7 @@ def small(w):
     w.step("The button is still there after scrolling", scroll("Where to put the phone"), see="Try this pose")
     w.step("To the camera", "Try this pose", pause(3), allow_camera, see=SHUTTER, wait=20)
     w.step("The camera shows a picture", live_camera)
-    w.step("It takes the photo by itself", wait_for_photo(80), limit=110)
+    w.step("It takes the photo by itself", wait_for_photo(80), limit=110, photo=True)
     w.step("Keep", lambda p: p.tap_if("Keep", 1) and None, see=SHUTTER, wait=10)
     w.step("More", "=More", pause(1))
     w.step("Leave the camera", back_to("=Saved", 6))
@@ -570,8 +577,8 @@ def released(w):
     w.step("Try this pose", "Try this pose", see=SHUTTER, wait=20)
     w.step("The camera shows a picture", pause(3), live_camera)
     w.step("Body tracking runs", tracking_state)
-    w.step("It takes the photo by itself", note_count, wait_for_photo(60), limit=90)
-    w.step("Shutter", note_count, SHUTTER, pause(4), photo_count(+1), limit=60)
+    w.step("It takes the photo by itself", note_count, wait_for_photo(60), limit=90, photo=True)
+    w.step("Shutter", note_count, SHUTTER, pause(4), photo_count(+1), limit=60, photo=True)
     w.step("Shutter again", note_count, SHUTTER, pause(4), photo_count(+1), limit=60)
     w.step("The photo", pull_photo)
     endure(w, 60)
