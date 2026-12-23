@@ -26,5 +26,6 @@ echo "booted after ${SECONDS} s, $(a shell getprop ro.product.cpu.abilist | tr -
 for s in window_animation_scale transition_animation_scale; do a shell settings put global $s 0; done
 a shell settings put secure show_ime_with_hard_keyboard 1
 a shell svc power stayon true
+a shell locksettings set-disabled true > /dev/null 2>&1  # its lock screen crashes Android 8's system bar
 a shell wm dismiss-keyguard
 exit 0

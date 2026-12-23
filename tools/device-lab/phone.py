@@ -98,6 +98,13 @@ class Phone:
 
         walk(ET.fromstring(xml), (0, 0, *self.size()))
         self.nodes = out
+        other = next((n for n in out if re.search(r"(has stopped|keeps stopping|isn.t responding)", n.text) and "Poseit" not in n.text), None)
+        close = other and next((n for n in out if n.text in ("Close app", "Wait", "OK")), None)
+        if close:  # another app's trouble in front of ours
+            print("       ", other.text, flush=True)
+            self.d.click(*close.centre)
+            time.sleep(0.7)
+            return self.look()
         return out
 
     def match(self, words, nodes=None):

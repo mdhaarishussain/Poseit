@@ -15,7 +15,7 @@ timeout 400 sdkmanager --install emulator platform-tools "$IMG" > /tmp/sdk.log 2
 mkdir -p "$ANDROID_AVD_HOME"
 echo no | avdmanager create avd --force -n lab -k "$IMG" > /tmp/avd.log 2>&1 || { cat /tmp/avd.log; exit 1; }
 CFG=$ANDROID_AVD_HOME/lab.avd/config.ini
-sed -i -E '/^(hw.lcd|hw.ramSize|hw.keyboard|disk.dataPartition|hw.camera|vm.heapSize)/d' "$CFG"
+sed -i -E '/^(hw.lcd|hw.ramSize|hw.keyboard|hw.mainKeys|disk.dataPartition|hw.camera|vm.heapSize)/d' "$CFG"
 cat >> "$CFG" <<C
 hw.lcd.width=$W
 hw.lcd.height=$H
@@ -23,6 +23,7 @@ hw.lcd.density=$DPI
 hw.ramSize=4096
 vm.heapSize=256
 hw.keyboard=no
+hw.mainKeys=no
 hw.camera.back=emulated
 hw.camera.front=emulated
 disk.dataPartition.size=4G
