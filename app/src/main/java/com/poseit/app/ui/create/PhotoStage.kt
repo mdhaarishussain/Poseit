@@ -66,7 +66,7 @@ internal fun PhotoStage(state: CreateUiState, size: DpSize, onTogglePerson: (Int
     Box(
         modifier
             .size(size)
-            .clip(MaterialTheme.shapes.extraLarge)
+            .clip(if (size.height < 160.dp) MaterialTheme.shapes.medium else MaterialTheme.shapes.extraLarge)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .pointerInput(state.people) {
                 if (state.people.size < 2) return@pointerInput

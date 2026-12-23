@@ -111,7 +111,10 @@ class PoseEditorScreenTest {
         compose.onNode(hasSetTextAction()).performTextReplacement("Wave")
         compose.onNode(hasText("Save pose") and hasClickAction()).performClick()
         val repository = ApplicationProvider.getApplicationContext<PoseitApp>().container.poseRepository
-        compose.waitUntil(10_000) { saved.isNotEmpty() }
+        compose.waitUntil(10_000) {
+            compose.waitForIdle() // lets the save, which goes through another thread, come back
+            saved.isNotEmpty()
+        }
         assertEquals(listOf("Pose saved"), saved)
         assertTrue(repository.customPoses.value.any { it.name == "Wave" })
     }
