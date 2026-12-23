@@ -1113,7 +1113,9 @@ class CameraViewModel(
         private const val SPEAK_POLL_MS = 500L
         private const val LIVE_MIN_VISIBILITY = 0.5f
         private const val HOLD_SPEECH = "Hold still"
-        private val PHOTO_SAVED = CoachHint("Photo saved. Move for another", HintKind.PERFECT, 0f)
+
+        /** Not [HintKind.PERFECT], which stands for "Hold still" and a green guide. */
+        private val PHOTO_SAVED = CoachHint("Photo saved. Move for another", HintKind.POSE, 0f, speech = "Move for another photo")
         private const val DONE_SPEECH = "Got it"
         private const val NO_TRACKING = "Poseit can't follow your pose right now. You can still take photos."
 
