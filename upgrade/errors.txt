@@ -1,0 +1,1 @@
+04:23:51.651 E BLASTBufferQueue: [VRI[Pop-Up Window]#5](f:0,a:1) Applying pending transactions on dtor 1
