@@ -11,13 +11,6 @@ import com.poseit.app.pose.match.CoachHint
 import com.poseit.app.pose.match.FramingAudience
 import com.poseit.app.pose.match.MatchResult
 
-/** What is drawn as the pose guide. The photo modes only exist for poses made from a photo. */
-enum class OverlayMode(val label: String) {
-    MANNEQUIN("Mannequin"),
-    PHOTO_GHOST("Photo"),
-    PHOTO_OUTLINE("Photo outline"),
-}
-
 /** Who reads the framing hints: the person posing, the person holding the phone, or decided by the lens. */
 enum class AudienceMode(val label: String) {
     AUTO("Auto"),
@@ -77,15 +70,19 @@ data class CameraUiState(
     val aspect: SceneAspect = SceneAspect.RATIO_3_4,
     val flash: FlashMode = FlashMode.OFF,
     val timer: TimerOption = TimerOption.Off,
-    /** Overlay transform frozen (gestures ignored, kept across pose changes). */
-    val overlayLocked: Boolean = false,
+    /**
+     * The guide follows the person: it moves and scales to where they stand, so they only have to copy the pose.
+     * Dragging or pinching the guide turns this off; "Fit to me" turns it back on.
+     */
+    val autoFit: Boolean = true,
     /** The user's "flip pose" toggle (anatomical mirror of the template). */
     val poseMirrored: Boolean = false,
-    val overlayMode: OverlayMode = OverlayMode.MANNEQUIN,
-    /** Decoded [PoseTemplate.referenceImage] (photo ghost), when the pose has one. */
-    val referenceImage: ImageBitmap? = null,
-    /** Decoded [PoseTemplate.outlineImage] (photo outline), when the pose has one. */
-    val outlineImage: ImageBitmap? = null,
+    /**
+     * The guide's outline (white line, dark halo) and the see-through picture, in the pose's own frame like
+     * [PoseTemplate.figures]; null until loaded, or when the pose has none (a drawn pose: draw its figure instead).
+     */
+    val guideOutline: ImageBitmap? = null,
+    val guidePicture: ImageBitmap? = null,
     /** Background-match snapshot (scene space, not mirrored), drawn translucent under the overlay. */
     val sceneLock: ImageBitmap? = null,
     val audienceMode: AudienceMode = AudienceMode.AUTO,
@@ -101,19 +98,16 @@ data class CameraUiState(
     /** Why the camera can't start or stopped working ([com.poseit.app.camera.PoseCamera.error]); null while it works. */
     val cameraError: String? = null,
     val capturing: Boolean = false,
+    /** The photo just taken, shown over the preview until the user keeps, shares or deletes it. Never in a photoshoot. */
+    val review: PhotoReview? = null,
 ) {
     val hasPose: Boolean get() = pose != null && pose.figures.isNotEmpty()
 
-    /** Overlay modes that can be offered for the current pose. */
-    val availableOverlayModes: List<OverlayMode>
-        get() = buildList {
-            add(OverlayMode.MANNEQUIN)
-            if (referenceImage != null) add(OverlayMode.PHOTO_GHOST)
-            if (outlineImage != null) add(OverlayMode.PHOTO_OUTLINE)
-        }
-
     val handRaiseActive: Boolean get() = handRaiseEnabled && !templateRaisesHand
 }
+
+/** @param scorePercent how well the pose matched when it was taken, or null without a pose */
+data class PhotoReview(val uri: Uri, val scorePercent: Int?)
 
 /**
  * High-frequency analysis result (one per processed camera frame). Only read inside draw lambdas.

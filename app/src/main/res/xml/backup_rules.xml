@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 7 and 8 can't tell a cloud backup from a copy to a new phone, so the photos (refs) stay out of both. -->
+<full-backup-content>
+    <include domain="file" path="custom_poses.json" />
+    <include domain="file" path="datastore/" />
+</full-backup-content>

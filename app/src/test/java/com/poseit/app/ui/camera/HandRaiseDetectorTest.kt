@@ -36,8 +36,9 @@ class HandRaiseDetectorTest {
     fun `detects a wrist clearly above the nose`() {
         assertTrue(HandRaiseDetector.isHandRaised(raised, aspect))
         assertFalse(HandRaiseDetector.isHandRaised(lowered, aspect))
-        // Barely above the nose is jitter, not a raised hand.
+        // At the face or in the hair is no raised hand: people do that when they copy a pose.
         assertFalse(HandRaiseDetector.isHandRaised(person(leftWristY = 0.245f), aspect))
+        assertFalse(HandRaiseDetector.isHandRaised(person(leftWristY = 0.17f), aspect))
         // An invisible wrist does not count.
         assertFalse(HandRaiseDetector.isHandRaised(person(leftWristY = 0.1f, wristVisibility = 0.2f), aspect))
     }

@@ -10,10 +10,10 @@ import com.poseit.app.pose.dsl.pose
 /**
  * Selfies: arm's-length front-camera shots and mirror selfies.
  *
- * In an arm's-length selfie the phone IS the camera, so the arm holding it reaches toward the viewer: its upper
+ * In an arm's-length selfie the phone IS the camera, so the arm holding it reaches towards the viewer: its upper
  * arm is foreshortened (`upperLen` around 0.5) and leaves the frame at a bottom (or top) corner. Those off-frame
  * segments are simply not required by the matcher. With a positive `facing` the phone arm is the subject's
- * RIGHT arm (on the image left), which brings that shoulder slightly toward the lens.
+ * RIGHT arm (on the image left), which brings that shoulder slightly towards the lens.
  */
 object SelfiePoses {
     val all: List<PoseTemplate> = listOf(
@@ -22,7 +22,7 @@ object SelfiePoses {
                 "a touch forward for a defined jawline."
             tips(
                 "Hold the phone at arm's length, a little above your eyes",
-                "Turn your shoulders slightly toward the phone arm",
+                "Turn your shoulders slightly towards the phone arm",
                 "Push your chin forward and a little down",
                 "Look into the lens, not at the screen",
             )
@@ -44,7 +44,7 @@ object SelfiePoses {
             tips(
                 "Hold the phone at arm's length with one hand",
                 "Raise your other hand beside your cheek and make a V with two fingers",
-                "Tilt your head toward the peace sign",
+                "Tilt your head towards the peace sign",
                 "Give a big, open smile",
             )
             tags(PoseTag.PLAYFUL, PoseTag.CASUAL, PoseTag.TRAVEL, PoseTag.PARTY, PoseTag.BEACH)
@@ -59,8 +59,8 @@ object SelfiePoses {
             }
         },
         pose("selfie_high_angle", "High-angle selfie", PoseCategory.SELFIE) {
-            description = "Holding the phone up high and looking up into it slims the face and shows off the eyes. " +
-                "The most flattering angle for most people."
+            description = "Holding the phone up high and looking up into it makes the eyes the centre of the picture. " +
+                "A flattering angle that works for nearly everyone."
             tips(
                 "Raise the phone above your head, angled down at you",
                 "Look up into the lens with your chin slightly lifted",
@@ -90,7 +90,7 @@ object SelfiePoses {
                 "Keep your fingers relaxed and together",
             )
             tags(PoseTag.ELEGANT, PoseTag.CASUAL, PoseTag.HOME, PoseTag.CAFE)
-            camera(CameraHeight.EYE, ShotType.CLOSE_UP, note = "Turn the face toward the light so the hand doesn't shadow it.")
+            camera(CameraHeight.EYE, ShotType.CLOSE_UP, note = "Turn the face towards the light so the hand doesn't shadow it.")
             difficulty = 1
             figure(cx = 0.261f, top = 0.1f, bodyHeight = 1.8f) {
                 facing = 15f
@@ -148,7 +148,7 @@ object SelfiePoses {
             }
         },
         pose("selfie_look_up", "Sky gaze selfie", PoseCategory.SELFIE) {
-            description = "Looking up past the phone toward the open sky gives a carefree, dreamy, " +
+            description = "Looking up past the phone towards the open sky gives a carefree, dreamy, " +
                 "summery vibe. No forced smile needed."
             tips(
                 "Hold the phone out at eye level",
@@ -169,11 +169,11 @@ object SelfiePoses {
             }
         },
         pose("selfie_lean_in", "Lean-in selfie", PoseCategory.SELFIE) {
-            description = "Leaning the upper body toward the phone with a hand on the hip adds energy and shows a " +
+            description = "Leaning the upper body towards the phone with a hand on the hip adds energy and shows a " +
                 "little more of the outfit than a close-up."
             tips(
                 "Hold the phone out and a little low to one side",
-                "Lean your upper body toward the phone",
+                "Lean your upper body towards the phone",
                 "Put your free hand on your hip, elbow out",
                 "Tilt your head the same way you lean",
             )

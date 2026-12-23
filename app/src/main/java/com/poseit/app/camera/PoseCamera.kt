@@ -1,11 +1,8 @@
 package com.poseit.app.camera
 
-import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
-import android.os.Build
-import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
@@ -34,21 +31,19 @@ import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
-import androidx.core.view.doOnNextLayout
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.Observer
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.io.IOException
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -66,6 +61,14 @@ enum class SceneAspect(val ratio: Float, val label: String) {
     RATIO_1_1(1f, "1:1"),
 }
 
+/** Takes one photo, saves it and gives its address; see [PoseCamera.takePhoto]. */
+fun interface Photographer {
+    suspend fun takePhoto(mirror: Boolean, onStarted: () -> Unit): Uri
+}
+
+/** The photo was taken but couldn't be written: mostly the phone's storage is full. */
+class PhotoNotSavedException(cause: Throwable) : Exception("The photo couldn't be saved", cause)
+
 /** Thrown by [PoseCamera] when the camera can't be started or a photo can't be taken. */
 class PoseCameraException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
@@ -78,6 +81,12 @@ class PoseCameraException(message: String, cause: Throwable? = null) : Exception
  * ARGB bitmaps already cropped to the viewport, together with a timestamp in ms. The callback must not keep
  * the bitmap after returning unless it copies it.
  *
+ * Phones differ, so every step has somewhere to fall back to: smaller streams when a combination isn't supported, then
+ * a camera without analysis ([analysing] is false); a second start when the preview stays black; a second, quicker shot
+ * when a photo doesn't arrive. What still fails ends in [error] with words for the user, and the next [bind] starts afresh.
+ *
+ * A photo that has begun is finished and saved also when the screen goes away meanwhile ([CameraLifecycle], [unbind]).
+ *
  * Threading: [bind], [unbind] and [focusAt] belong on the main thread (calls from other threads are re-posted
  * to it); the setters and [takePhoto] may be called from any thread.
  */
@@ -86,6 +95,7 @@ class PoseCamera(private val context: Context) {
     private val appContext: Context = context.applicationContext ?: context
     private val mainExecutor = ContextCompat.getMainExecutor(appContext)
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val photoSaver = PhotoSaver(appContext)
 
     /**
      * One background thread for frame analysis (frames are processed strictly in order). The thread times out
@@ -111,15 +121,15 @@ class PoseCamera(private val context: Context) {
     /** Supported exposure-compensation index range (0..0 when unsupported). */
     val exposureRange: StateFlow<IntRange> = _exposureRange.asStateFlow()
 
-    private val _exposureStepEv = MutableStateFlow(0f)
-
-    /** Size of one exposure-compensation step in EV (e.g. 1/3). */
-    val exposureStepEv: StateFlow<Float> = _exposureStepEv.asStateFlow()
-
     private val _error = MutableStateFlow<String?>(null)
 
     /** Why the camera can't start or stopped working (user-readable); null while it works. */
     val error: StateFlow<String?> = _error.asStateFlow()
+
+    private val _analysing = MutableStateFlow(true)
+
+    /** False when this phone can't deliver analysis frames beside the preview and the photo: no pose detection. */
+    val analysing: StateFlow<Boolean> = _analysing.asStateFlow()
 
     // ------------------------------------------------------------------ main-thread state
 
@@ -131,6 +141,11 @@ class PoseCamera(private val context: Context) {
     private var preview: Preview? = null
     private var imageAnalysis: ImageAnalysis? = null
     private var observedInfo: CameraInfo? = null
+    private var current: BindRequest? = null
+    private var photoSetup: PhotoSetup? = null
+
+    /** An error of the camera itself that may pass by itself (another app is just letting go of the camera). */
+    private var passingError: Runnable? = null
 
     @Volatile private var camera: Camera? = null
     @Volatile private var imageCapture: ImageCapture? = null
@@ -139,8 +154,18 @@ class PoseCamera(private val context: Context) {
     @Volatile private var minZoom = 1f
 
     @Volatile private var flashMode = FlashMode.OFF
-    @Volatile private var pendingZoom: Float? = null
-    @Volatile private var pendingExposure: Int? = null
+
+    /** What the user has set. The camera forgets both whenever it closes, so they are applied each time it opens. */
+    @Volatile private var wantedZoom: Float? = null
+    @Volatile private var wantedExposure: Int? = null
+
+    /** Quarter turns clockwise the phone is held from upright: the photo is turned to match, the preview isn't. */
+    @Volatile var quarterTurns = 0
+
+    /** The lifecycle of the screen that is bound, and whether that screen has left while a photo was being taken. */
+    private var cameraLifecycle: CameraLifecycle? = null
+    private var takingPhoto = false
+    private var releaseAfterPhoto = false
 
     // ------------------------------------------------------------------ analysis-thread state
 
@@ -171,7 +196,15 @@ class PoseCamera(private val context: Context) {
             mainHandler.post { runCatching { bind(lifecycleOwner, previewView, lens, aspect, onFrame) } }
             return
         }
-        val request = BindRequest(++bindGeneration, lifecycleOwner, previewView, lens, aspect, onFrame)
+        // A retry starts clean: the screen shows the preview again instead of the problem.
+        _error.value = null
+        releaseAfterPhoto = false
+        if (lens != _lens.value) {
+            wantedZoom = null
+            wantedExposure = null
+        }
+        val lifecycle = cameraLifecycle?.takeIf { it.screen === lifecycleOwner } ?: CameraLifecycle(lifecycleOwner).also { cameraLifecycle = it }
+        val request = BindRequest(++bindGeneration, lifecycle, previewView, lens, aspect, onFrame)
         attemptBind(request, rethrow = true)
     }
 
@@ -183,11 +216,8 @@ class PoseCamera(private val context: Context) {
     /** @param ratio 1..maxZoom */
     fun setZoom(ratio: Float) {
         if (ratio.isNaN()) return
-        val cam = camera
-        if (cam == null) {
-            pendingZoom = ratio
-            return
-        }
+        wantedZoom = ratio
+        val cam = camera ?: return
         val max = _maxZoom.value.coerceAtLeast(1f)
         val min = minZoom.coerceIn(0.1f, 1f)
         try {
@@ -199,11 +229,8 @@ class PoseCamera(private val context: Context) {
 
     /** Exposure compensation index within [exposureRange]. */
     fun setExposure(index: Int) {
-        val cam = camera
-        if (cam == null) {
-            pendingExposure = index
-            return
-        }
+        wantedExposure = index
+        val cam = camera ?: return
         val range = _exposureRange.value
         if (range.first == range.last) return // unsupported
         try {
@@ -211,6 +238,11 @@ class PoseCamera(private val context: Context) {
         } catch (e: Exception) {
             Log.w(TAG, "setExposure failed", e)
         }
+    }
+
+    private fun applyWanted() {
+        wantedZoom?.let(::setZoom)
+        wantedExposure?.let(::setExposure)
     }
 
     /** Tap-to-focus at view coordinates. */
@@ -233,22 +265,75 @@ class PoseCamera(private val context: Context) {
     }
 
     /**
-     * Takes a FULL-RESOLUTION photo with ImageCapture (CAPTURE_MODE_MAXIMIZE_QUALITY, never a preview frame) and
-     * saves it to MediaStore under Pictures/Poseit (JPEG). The overlay is never part of the photo.
+     * Takes a FULL-RESOLUTION photo with ImageCapture (never a preview frame) and saves it to MediaStore under
+     * Pictures/Poseit (JPEG). The overlay is never part of the photo.
+     *
+     * A camera that hangs (stuck focus or flash, a lost picture) gets one more try that waits for neither ([quickCapture]).
+     * If that fails too, the camera is started again, so that the next photo works. However late a picture arrives, only
+     * one is saved ([firstPhoto]).
      * @param mirror save horizontally mirrored (used for front camera when the user prefers mirrored selfies)
-     * @param onStarted called once on the main thread when the exposure actually starts (after CameraX's focus /
-     *   exposure convergence), the moment for shutter feedback; not called if the capture fails before that
+     * @param onStarted called on the main thread when an exposure actually starts (after CameraX's focus / exposure
+     *   convergence), the moment for shutter feedback; a second time if the photo has to be taken again
      * @return the content Uri of the saved image
-     * @throws Exception if capture fails
+     * @throws PhotoNotSavedException if it couldn't be written
+     * @throws Exception if there is no photo for another reason
      */
-    suspend fun takePhoto(mirror: Boolean, onStarted: () -> Unit = {}): Uri = withContext(Dispatchers.Main.immediate) {
+    suspend fun takePhoto(mirror: Boolean, onStarted: () -> Unit = {}): Uri = withContext(NonCancellable + Dispatchers.Main.immediate) {
         val capture = imageCapture ?: throw PoseCameraException("The camera isn't ready yet")
-        capture.targetRotation = targetRotation
-        val options = ImageCapture.OutputFileOptions
-            .Builder(appContext.contentResolver, MediaStore.Images.Media.EXTERNAL_CONTENT_URI, newPhotoValues())
+        val lifecycle = cameraLifecycle
+        takingPhoto = true
+        lifecycle?.held = true
+        val picture = try {
+            takePicture(capture, mirror, onStarted)
+        } finally {
+            takingPhoto = false
+            if (releaseAfterPhoto) {
+                releaseAfterPhoto = false
+                releaseUseCases()
+            }
+            lifecycle?.held = false
+        }
+        try {
+            withContext(Dispatchers.IO) { photoSaver.save(picture) }
+        } catch (e: Exception) {
+            throw PhotoNotSavedException(e)
+        }
+    }
+
+    /** The picture in a file of its own, not yet in the gallery. */
+    private suspend fun takePicture(capture: ImageCapture, mirror: Boolean, onStarted: () -> Unit): File {
+        val flash = capture.flashMode != ImageCapture.FLASH_MODE_OFF
+        val picture = try {
+            firstPhoto(
+                photoSaver.folder,
+                Shot(if (flash) FLASH_PHOTO_MS else PHOTO_MS) { file -> expose(capture, file, mirror, onStarted) },
+                Shot(PHOTO_MS) { file -> quickCapture(capture)?.let { expose(it, file, mirror, onStarted) } ?: false },
+            )
+        } catch (e: ImageCaptureException) {
+            throw if (e.imageCaptureError == ImageCapture.ERROR_FILE_IO) PhotoNotSavedException(e) else e
+        } catch (e: IOException) {
+            throw PhotoNotSavedException(e)
+        } finally {
+            imageCapture?.let(::applyFlash)
+        }
+        if (picture == null) {
+            Log.e(TAG, "Still no photo, starting the camera again")
+            restart()
+            throw PoseCameraException("The camera took too long")
+        }
+        return picture
+    }
+
+    /**
+     * One exposure into [file]: false when nothing came of it.
+     * @throws ImageCaptureException when trying again wouldn't help
+     */
+    private suspend fun expose(capture: ImageCapture, file: File, mirror: Boolean, onStarted: () -> Unit): Boolean {
+        capture.targetRotation = turnedRotation(targetRotation, quarterTurns)
+        val options = ImageCapture.OutputFileOptions.Builder(file)
             .setMetadata(ImageCapture.Metadata().apply { isReversedHorizontal = mirror })
             .build()
-        suspendCancellableCoroutine { cont ->
+        return suspendCancellableCoroutine { cont ->
             capture.takePicture(
                 options,
                 mainExecutor,
@@ -256,7 +341,7 @@ class PoseCamera(private val context: Context) {
                     private var started = false
 
                     private fun notifyStarted() {
-                        if (started) return
+                        if (started || !cont.isActive) return
                         started = true
                         try {
                             onStarted()
@@ -270,30 +355,65 @@ class PoseCamera(private val context: Context) {
                     override fun onImageSaved(outputFileResults: ImageCapture.OutputFileResults) {
                         // Fallback in case onCaptureStarted wasn't delivered.
                         notifyStarted()
-                        val uri = outputFileResults.savedUri
-                        if (uri != null) {
-                            cont.resume(uri)
-                        } else {
-                            cont.resumeWithException(PoseCameraException("The photo was saved without a location"))
-                        }
+                        if (cont.isActive) cont.resume(true)
                     }
 
                     override fun onError(exception: ImageCaptureException) {
-                        Log.e(TAG, "Photo capture failed", exception)
-                        cont.resumeWithException(exception)
+                        if (!cont.isActive) return // given up meanwhile
+                        Log.e(TAG, "Photo capture failed (${exception.imageCaptureError})", exception)
+                        when (exception.imageCaptureError) {
+                            ImageCapture.ERROR_CAPTURE_FAILED, ImageCapture.ERROR_UNKNOWN -> cont.resume(false)
+                            // No space left, or the camera was taken away.
+                            else -> cont.resumeWithException(exception)
+                        }
                     }
                 },
             )
         }
     }
 
+    /**
+     * Replaces [stuck], and with it whatever it is still waiting for, by a capture that waits for nothing: no flash, no
+     * focusing. The preview goes on. Null when the camera isn't bound any more or doesn't take it.
+     */
+    private fun quickCapture(stuck: ImageCapture): ImageCapture? {
+        val request = current ?: return null
+        val setup = photoSetup ?: return null
+        val provider = currentProviderOrNull() ?: return null
+        if (imageCapture !== stuck) return null
+        Log.w(TAG, "No photo yet, trying once more")
+        return try {
+            camera?.cameraControl?.run {
+                cancelFocusAndMetering()
+                if (_hasFlash.value) enableTorch(false) // what some phones use as flash
+            }
+            val quick = setup.newCapture(true)
+            provider.unbind(stuck)
+            val group = UseCaseGroup.Builder().setViewPort(setup.viewPort).addUseCase(quick).build()
+            provider.bindToLifecycle(request.lifecycleOwner, setup.lens.selector, group)
+            quick.also { imageCapture = it }
+        } catch (e: Exception) {
+            Log.w(TAG, "The camera doesn't take another capture", e)
+            null
+        }
+    }
+
+    /** Lets go of the camera, after the photo that is being taken. */
     fun unbind() {
         if (!isMainThread()) {
             mainHandler.post { unbind() }
             return
         }
         bindGeneration++
-        releaseUseCases()
+        current = null
+        mainHandler.removeCallbacks(previewWatch)
+        if (takingPhoto) releaseAfterPhoto = true else releaseUseCases()
+    }
+
+    /** Binds the same request once more, e.g. after the camera hung. */
+    private fun restart() {
+        val request = current ?: return
+        attemptBind(request.again(++bindGeneration), rethrow = false)
     }
 
     // ------------------------------------------------------------------ binding
@@ -305,27 +425,40 @@ class PoseCamera(private val context: Context) {
         val lens: Lens,
         val aspect: SceneAspect,
         val onFrame: (Bitmap, Long) -> Unit,
-    )
+        /** The camera has already been started a second time for this request. */
+        val restarted: Boolean = false,
+    ) {
+        /** Set once bound, so that two reasons to try again don't bind twice. */
+        var bound = false
+
+        fun again(generation: Int) = BindRequest(generation, lifecycleOwner, previewView, lens, aspect, onFrame, restarted = true)
+    }
 
     private fun attemptBind(request: BindRequest, rethrow: Boolean) {
-        if (request.generation != bindGeneration) return // superseded or unbound meanwhile
+        if (request.generation != bindGeneration || request.bound) return // superseded or unbound meanwhile
         try {
             if (request.lifecycleOwner.lifecycle.currentState == Lifecycle.State.DESTROYED) return
             val provider = readyProvider()
             if (provider == null) {
                 providerFuture?.addListener({ attemptBind(request, rethrow = false) }, mainExecutor)
+                mainHandler.postDelayed({ if (request.generation == bindGeneration && !request.bound && _error.value == null) _error.value = NO_PICTURE }, INIT_PATIENCE_MS)
                 return
             }
             val viewPort = viewPortFor(request.previewView, request.aspect)
             if (viewPort == null) {
-                // Not laid out / attached yet: try again after the next layout pass.
-                request.previewView.doOnNextLayout { attemptBind(request, rethrow = false) }
+                // Not laid out or attached yet: look again in a moment, as long as somebody wants this binding.
+                mainHandler.postDelayed({ attemptBind(request, rethrow = false) }, LAYOUT_RETRY_MS)
                 return
             }
             performBind(provider, request, viewPort)
+            request.bound = true
+            current = request
+            watchPreview()
         } catch (e: Exception) {
             val failure = e as? PoseCameraException ?: PoseCameraException("Couldn't start the camera", e)
             Log.e(TAG, failure.message, e)
+            releaseUseCases()
+            current = null
             _error.value = failure.message
             if (rethrow) throw failure
         }
@@ -337,67 +470,18 @@ class PoseCamera(private val context: Context) {
         releaseUseCases(provider)
 
         val rotation = request.previewView.display?.rotation ?: Surface.ROTATION_0
-        val ratio = if (request.aspect == SceneAspect.RATIO_9_16) AspectRatio.RATIO_16_9 else AspectRatio.RATIO_4_3
-        val newPreview = Preview.Builder()
-            .setResolutionSelector(resolutionSelector(ratio, null))
-            .setTargetRotation(rotation)
-            .build()
-            .also { it.setSurfaceProvider(request.previewView.surfaceProvider) }
-        val newCapture = ImageCapture.Builder()
-            .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
-            .setResolutionSelector(resolutionSelector(ratio, ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY))
-            .setTargetRotation(rotation)
-            .build()
-        val analysisSize = if (ratio == AspectRatio.RATIO_16_9) Size(640, 360) else Size(640, 480)
-        val newAnalysis = ImageAnalysis.Builder()
-            .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-            .setResolutionSelector(
-                resolutionSelector(
-                    ratio,
-                    ResolutionStrategy(analysisSize, ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
-                ),
-            )
-            .setTargetRotation(rotation)
-            .build()
-        val token = request.generation
-        analyzerToken = token
-        newAnalysis.setAnalyzer(analysisExecutor, FrameAnalyzer(token, request.onFrame))
-
-        val selector = lens.selector
-        var analysisBound = true
-        val boundCamera = try {
-            provider.bindToLifecycle(
-                request.lifecycleOwner,
-                selector,
-                UseCaseGroup.Builder()
-                    .setViewPort(viewPort)
-                    .addUseCase(newPreview)
-                    .addUseCase(newCapture)
-                    .addUseCase(newAnalysis)
-                    .build(),
-            )
-        } catch (e: IllegalArgumentException) {
-            // Some LEGACY devices can't stream preview + full-resolution capture + analysis at once.
-            // Keep the camera usable (without pose detection) instead of failing completely.
-            Log.w(TAG, "Preview + capture + analysis not supported; binding without analysis", e)
-            newAnalysis.clearAnalyzer()
-            analyzerToken = NO_ANALYZER
-            analysisBound = false
-            provider.unbind(newPreview, newCapture, newAnalysis)
-            provider.bindToLifecycle(
-                request.lifecycleOwner,
-                selector,
-                UseCaseGroup.Builder().setViewPort(viewPort).addUseCase(newPreview).addUseCase(newCapture).build(),
-            )
-        }
-
+        analyzerToken = request.generation
+        val useCases = StreamPlan.entries.firstNotNullOfOrNull { plan -> tryPlan(plan, provider, request, viewPort, lens, rotation) }
+            ?: throw PoseCameraException("This phone's camera can't be used")
+        val boundCamera = useCases.camera
         camera = boundCamera
-        preview = newPreview
-        imageCapture = newCapture
-        imageAnalysis = if (analysisBound) newAnalysis else null
+        preview = useCases.preview
+        imageCapture = useCases.capture
+        photoSetup = PhotoSetup(lens, viewPort) { quick -> photoCapture(useCases.plan, request.aspect, rotation, quick) }
+        imageAnalysis = useCases.analysis
         targetRotation = rotation
         _lens.value = lens
+        _analysing.value = useCases.analysis != null
         _error.value = null
 
         val info = boundCamera.cameraInfo
@@ -406,26 +490,137 @@ class PoseCamera(private val context: Context) {
         if (exposure.isExposureCompensationSupported) {
             val range = exposure.exposureCompensationRange
             _exposureRange.value = range.lower..range.upper
-            _exposureStepEv.value = exposure.exposureCompensationStep.toFloat()
         } else {
             _exposureRange.value = 0..0
-            _exposureStepEv.value = 0f
         }
         info.zoomState.value?.let(::onZoomState)
         info.zoomState.observe(request.lifecycleOwner, zoomObserver)
         info.cameraState.observe(request.lifecycleOwner, cameraStateObserver)
         observedInfo = info
 
-        applyFlash(newCapture)
-        pendingZoom?.let { zoom ->
-            pendingZoom = null
-            setZoom(zoom)
+        applyFlash(useCases.capture)
+        applyWanted()
+    }
+
+    /** What is asked of the camera, the best first. */
+    private enum class StreamPlan(val analysis: Size?, val fullPhoto: Boolean) {
+        BEST(Size(640, 480), fullPhoto = true),
+
+        /** Older cameras can't stream frames beside their largest photo. */
+        SMALLER_PHOTO(Size(640, 480), fullPhoto = false),
+        SMALLER_FRAMES(Size(320, 240), fullPhoto = false),
+
+        /** No pose detection, but the camera works. */
+        PHOTO_ONLY(null, fullPhoto = true),
+        SMALL_PHOTO_ONLY(null, fullPhoto = false),
+    }
+
+    private class UseCases(val plan: StreamPlan, val camera: Camera, val preview: Preview, val capture: ImageCapture, val analysis: ImageAnalysis?)
+
+    /** How the bound camera takes photos, to make its [ImageCapture] once more. */
+    private class PhotoSetup(val lens: Lens, val viewPort: ViewPort, val newCapture: (quick: Boolean) -> ImageCapture)
+
+    /** Binds [plan], or returns null when this camera doesn't support it. */
+    private fun tryPlan(
+        plan: StreamPlan,
+        provider: ProcessCameraProvider,
+        request: BindRequest,
+        viewPort: ViewPort,
+        lens: Lens,
+        rotation: Int,
+    ): UseCases? {
+        val wide = request.aspect == SceneAspect.RATIO_9_16
+        val ratio = if (wide) AspectRatio.RATIO_16_9 else AspectRatio.RATIO_4_3
+        val preview = Preview.Builder()
+            .setResolutionSelector(resolutionSelector(ratio, null))
+            .setTargetRotation(rotation)
+            .build()
+        // Quality waits for focus and exposure, which a photo taken by the clock needs. Phones that hang there run into the
+        // time limit of takePhoto and get the quicker mode from then on.
+        val capture = photoCapture(plan, request.aspect, rotation, quick = request.restarted)
+        val analysis = plan.analysis?.let { size ->
+            ImageAnalysis.Builder()
+                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .setResolutionSelector(
+                    resolutionSelector(
+                        ratio,
+                        ResolutionStrategy(
+                            if (wide) Size(size.width, size.width * 9 / 16) else size,
+                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+                        ),
+                    ),
+                )
+                .setTargetRotation(rotation)
+                .build()
         }
-        pendingExposure?.let { index ->
-            pendingExposure = null
-            setExposure(index)
+        val group = UseCaseGroup.Builder().setViewPort(viewPort).addUseCase(preview).addUseCase(capture)
+        analysis?.let(group::addUseCase)
+        return try {
+            val camera = provider.bindToLifecycle(request.lifecycleOwner, lens.selector, group.build())
+            // Only now, so that a plan that fails never touches the view or the analysis thread.
+            preview.setSurfaceProvider(request.previewView.surfaceProvider)
+            analysis?.setAnalyzer(analysisExecutor, FrameAnalyzer(request.generation, request.onFrame))
+            if (plan != StreamPlan.BEST) Log.w(TAG, "Camera bound with $plan")
+            UseCases(plan, camera, preview, capture, analysis)
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "$plan isn't supported by the $lens camera", e)
+            runCatching { provider.unbind(*listOfNotNull<UseCase>(preview, capture, analysis).toTypedArray()) }
+            null
         }
     }
+
+    private fun photoCapture(plan: StreamPlan, aspect: SceneAspect, rotation: Int, quick: Boolean): ImageCapture {
+        val wide = aspect == SceneAspect.RATIO_9_16
+        val size = if (plan.fullPhoto) {
+            ResolutionStrategy.HIGHEST_AVAILABLE_STRATEGY
+        } else {
+            ResolutionStrategy(if (wide) Size(1920, 1080) else Size(1920, 1440), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
+        }
+        return ImageCapture.Builder()
+            .setCaptureMode(if (quick) ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY else ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+            .setJpegQuality(JPEG_QUALITY)
+            .setResolutionSelector(resolutionSelector(if (wide) AspectRatio.RATIO_16_9 else AspectRatio.RATIO_4_3, size))
+            .setTargetRotation(rotation)
+            .build()
+    }
+
+    // ------------------------------------------------------------------ is there a picture
+
+    private var blackChecks = 0
+
+    /** Notices a camera that is bound and says nothing, but never shows a picture. */
+    private val previewWatch: Runnable = object : Runnable {
+        override fun run() {
+            val request = current ?: return
+            val inFront = request.lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+            val streaming = request.previewView.previewStreamState.value == PreviewView.StreamState.STREAMING
+            when {
+                !inFront -> blackChecks = 0
+                streaming -> {
+                    blackChecks = 0
+                    if (_error.value == NO_PICTURE) _error.value = null
+                }
+                ++blackChecks == BLACK_CHECKS && _error.value == null ->
+                    if (request.restarted) {
+                        _error.value = NO_PICTURE
+                    } else {
+                        Log.w(TAG, "The preview stays black, starting the camera again")
+                        restart()
+                        return // the new binding watches itself
+                    }
+            }
+            mainHandler.postDelayed(this, WATCH_MS)
+        }
+    }
+
+    private fun watchPreview() {
+        blackChecks = 0
+        mainHandler.removeCallbacks(previewWatch)
+        mainHandler.postDelayed(previewWatch, WATCH_MS)
+    }
+
+    // ------------------------------------------------------------------ letting go
 
     /** Unbinds only this instance's use cases (another screen's camera may be bound to the same provider). */
     private fun releaseUseCases(provider: ProcessCameraProvider? = currentProviderOrNull()) {
@@ -434,6 +629,8 @@ class PoseCamera(private val context: Context) {
             info.cameraState.removeObserver(cameraStateObserver)
         }
         observedInfo = null
+        passingError?.let(mainHandler::removeCallbacks)
+        passingError = null
         analyzerToken = NO_ANALYZER
         imageAnalysis?.clearAnalyzer()
         val useCases = listOfNotNull<UseCase>(preview, imageCapture, imageAnalysis)
@@ -447,6 +644,7 @@ class PoseCamera(private val context: Context) {
         camera = null
         preview = null
         imageCapture = null
+        photoSetup = null
         imageAnalysis = null
     }
 
@@ -508,10 +706,16 @@ class PoseCamera(private val context: Context) {
     }
 
     private fun onCameraState(state: CameraState) {
+        passingError?.let(mainHandler::removeCallbacks)
+        passingError = null
         val error = state.error
+        if (error == null && state.type == CameraState.Type.OPEN) applyWanted()
         when {
-            error != null -> _error.value = describeCameraError(error.code)
-            state.type == CameraState.Type.OPEN -> _error.value = null
+            error == null -> if (state.type == CameraState.Type.OPEN && _error.value != NO_PICTURE) _error.value = null
+            error.type == CameraState.ErrorType.CRITICAL -> _error.value = describeCameraError(error.code)
+            // CameraX keeps trying by itself. Coming back from another camera app this takes a moment every time.
+            else -> passingError = Runnable { _error.value = describeCameraError(error.code) }
+                .also { mainHandler.postDelayed(it, PASSING_ERROR_MS) }
         }
     }
 
@@ -521,7 +725,7 @@ class PoseCamera(private val context: Context) {
         CameraState.ERROR_CAMERA_DISABLED -> "The camera is disabled on this device"
         CameraState.ERROR_DO_NOT_DISTURB_MODE_ENABLED -> "Turn off Do Not Disturb to use the camera"
         CameraState.ERROR_STREAM_CONFIG -> "This camera configuration isn't supported"
-        else -> "The camera stopped. Close other camera apps and reopen Poseit."
+        else -> "The camera stopped. Close other camera apps and try again."
     }
 
     // ------------------------------------------------------------------ provider
@@ -546,7 +750,7 @@ class PoseCamera(private val context: Context) {
             future.get()
         } catch (e: Exception) {
             providerFuture = null
-            throw PoseCameraException("Couldn't start the camera. Close other camera apps and reopen Poseit.", e.cause ?: e)
+            throw PoseCameraException("Couldn't start the camera. Close other camera apps and try again.", e.cause ?: e)
         }
     }
 
@@ -578,27 +782,6 @@ class PoseCamera(private val context: Context) {
         }
     }
 
-    // ------------------------------------------------------------------ photo files
-
-    private fun newPhotoValues(): ContentValues {
-        val now = System.currentTimeMillis()
-        val name = "Poseit_" + SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date(now)) + ".jpg"
-        return ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-            put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
-            put(MediaStore.Images.Media.DATE_TAKEN, now)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/$ALBUM")
-            } else {
-                @Suppress("DEPRECATION")
-                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), ALBUM)
-                if (!dir.exists() && !dir.mkdirs()) Log.w(TAG, "Couldn't create $dir")
-                @Suppress("DEPRECATION")
-                put(MediaStore.MediaColumns.DATA, File(dir, name).absolutePath)
-            }
-        }
-    }
-
     private fun isMainThread() = Looper.myLooper() == Looper.getMainLooper()
 
     private val Lens.selector: CameraSelector
@@ -616,9 +799,21 @@ class PoseCamera(private val context: Context) {
 
     private companion object {
         const val TAG = "PoseCamera"
-        const val ALBUM = "Poseit"
         const val NO_ANALYZER = -1
         const val FOCUS_AUTO_CANCEL_SECONDS = 3L
+        const val JPEG_QUALITY = 95
+
+        /** A slow phone needs two or three seconds for a photo, and with the flash CameraX waits up to five for the light. */
+        const val PHOTO_MS = 6_000L
+        const val FLASH_PHOTO_MS = 10_000L
+        const val LAYOUT_RETRY_MS = 50L
+        const val INIT_PATIENCE_MS = 10_000L
+
+        /** A preview that is black for three checks in a row while the screen is in front isn't coming. */
+        const val WATCH_MS = 2_000L
+        const val BLACK_CHECKS = 3
+        const val NO_PICTURE = "The camera doesn't start. Close other camera apps and try again."
+        const val PASSING_ERROR_MS = 1_500L
 
         /** Relative difference between the view's and the requested aspect that still counts as "the same". */
         const val VIEWPORT_ASPECT_TOLERANCE = 0.03f

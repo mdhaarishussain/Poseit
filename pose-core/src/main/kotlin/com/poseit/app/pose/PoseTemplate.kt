@@ -70,7 +70,8 @@ enum class PoseTag(val label: String, val isLocation: Boolean = false) {
     PLAYFUL("Playful"),
     COOL("Cool"),
     ROMANTIC("Romantic"),
-    SLIMMING("Slimming"),
+    /** Saved poses store the name of the entry, so it stays; the label is what people read. */
+    SLIMMING("Flattering"),
     BEACH("Beach", true),
     CITY("City street", true),
     NATURE("Nature & park", true),
@@ -93,11 +94,11 @@ data class CameraAdvice(
 
 @Serializable
 enum class CameraHeight(val label: String, val advice: String) {
-    GROUND("Ground level", "Hold the phone close to the ground, tilted slightly up. It makes legs look longer."),
+    GROUND("Ground level", "Hold the phone close to the ground, tilted slightly up. It makes people look taller."),
     KNEE("Knee height", "Hold the phone around knee height, tilted slightly up."),
     WAIST("Waist height", "Hold the phone at waist height and keep it vertical."),
     CHEST("Chest height", "Hold the phone at chest height, straight on."),
-    EYE("Eye level", "Hold the phone at the subject's eye level."),
+    EYE("Eye level", "Hold the phone level with the person's eyes."),
     HIGH("Above head", "Hold the phone a little above head height, angled down."),
 }
 

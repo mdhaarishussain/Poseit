@@ -10,29 +10,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/**
- * Persists "intro seen" in the ViewModel scope, so leaving the screen can't cancel the write half-way.
- * [done] flips to true once it is stored; the screen then calls its onDone callback (only while still shown).
- */
-class OnboardingViewModel(private val settingsRepository: SettingsRepository) : ViewModel() {
-
-    private val _finishing = MutableStateFlow(false)
-    val finishing: StateFlow<Boolean> = _finishing.asStateFlow()
-
+/** Remembers that the first screen was seen. [done] turns true once it is stored; only then may the screen close. */
+class OnboardingViewModel(private val settings: SettingsRepository) : ViewModel() {
     private val _done = MutableStateFlow(false)
     val done: StateFlow<Boolean> = _done.asStateFlow()
+    private var finishing = false
 
     fun finish() {
-        if (_finishing.value) return
-        _finishing.value = true
+        if (finishing) return
+        finishing = true
         viewModelScope.launch {
             try {
-                settingsRepository.update { it.copy(onboardingDone = true) }
+                settings.update { it.copy(onboardingDone = true) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // Still let the user into the app; the intro would just show again next time.
-                Log.w("Onboarding", "Could not store onboarding state", e)
+                // Still let the user in; this screen just shows again next time.
+                Log.w("Onboarding", "Could not store that the first screen was seen", e)
             }
             _done.value = true
         }

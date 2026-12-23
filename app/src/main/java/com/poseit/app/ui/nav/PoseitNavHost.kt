@@ -1,10 +1,15 @@
 package com.poseit.app.ui.nav
 
 import android.net.Uri
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -17,30 +22,38 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.poseit.app.ui.camera.CameraScreen
+import com.poseit.app.ui.components.MainNavBar
+import com.poseit.app.ui.components.MainTab
 import com.poseit.app.ui.create.CreateFromPhotoScreen
 import com.poseit.app.ui.detail.PoseDetailScreen
 import com.poseit.app.ui.editor.PoseEditorScreen
 import com.poseit.app.ui.gallery.GalleryScreen
 import com.poseit.app.ui.library.LibraryScreen
+import com.poseit.app.ui.library.SavedScreen
 import com.poseit.app.ui.onboarding.OnboardingScreen
-import com.poseit.app.ui.settings.PhotoCreditsScreen
+import com.poseit.app.ui.settings.CreditsScreen
 import com.poseit.app.ui.settings.SettingsScreen
-import com.poseit.app.ui.theme.PoseitColors
-import com.poseit.app.ui.theme.PoseitMotion
 
 /** Key of a one-off confirmation ("Pose saved", "Pose deleted") handed to the screen below or above. */
 private const val MESSAGE = "message"
 
 object Routes {
     const val ONBOARDING = "onboarding"
+
+    // The three tabs.
     const val LIBRARY = "library"
+    const val SAVED = "saved"
+    const val PHOTOS = "photos"
+
     const val DETAIL = "pose/{poseId}"
     const val CAMERA = "camera?poseId={poseId}&mirrored={mirrored}"
+
+    /** The photos opened from the camera: the same screen as the Photos tab, with a back arrow. */
     const val GALLERY = "gallery"
     const val CREATE = "create"
     const val EDITOR = "editor?poseId={poseId}"
     const val SETTINGS = "settings"
-    const val PHOTO_CREDITS = "settings/photo-credits"
+    const val CREDITS = "settings/credits"
 
     fun detail(id: String) = "pose/${Uri.encode(id)}"
     fun camera(id: String?, mirrored: Boolean = false) = when {
@@ -49,49 +62,77 @@ object Routes {
         else -> "camera?poseId=${Uri.encode(id)}"
     }
     fun editor(id: String?) = if (id == null) "editor" else "editor?poseId=${Uri.encode(id)}"
+
+    val tabs = mapOf(MainTab.POSES to LIBRARY, MainTab.SAVED to SAVED, MainTab.PHOTOS to PHOTOS)
 }
 
 /**
- * Runs [block] only while [entry] is the top of the back stack. During the NavHost cross-fade the screen that is
- * leaving (or being covered) stays composed and keeps receiving taps; without this guard a quick second tap on a
- * back arrow pops the start destination (blank screen) and a second tap on a card or sheet option pushes the
- * screen twice. Unlike a RESUMED-lifecycle check it never drops an event-driven callback (a save finishing while
- * the app is in the background, a deleted pose closing its detail screen).
+ * Runs [block] only while [entry] is the top of the back stack. During a screen change the screen that is leaving (or
+ * being covered) stays composed and keeps receiving taps; without this guard a quick second tap on a back arrow pops
+ * the start destination (blank screen) and a second tap on a card pushes the screen twice. Unlike a RESUMED-lifecycle
+ * check it never drops an event-driven callback (a save finishing while the app is in the background).
  */
 private inline fun NavHostController.ifCurrent(entry: NavBackStackEntry, block: NavHostController.() -> Unit) {
     if (currentBackStackEntry?.id == entry.id) block()
 }
 
-/** Shows a just-saved pose on its detail screen (above the library) with [message] as its confirmation. */
+private fun NavHostController.isOpen(route: String) = runCatching { getBackStackEntry(route) }.isSuccess
+
+/** Switches tab; each keeps its scroll position. Back from Saved or Photos goes to Poses. */
+private fun NavHostController.openTab(tab: MainTab) = navigate(Routes.tabs.getValue(tab)) {
+    popUpTo(Routes.LIBRARY) { saveState = true }
+    launchSingleTop = true
+    restoreState = true
+}
+
+/** Shows a just-saved pose on its page (above the tab it was made from) with [message] as its confirmation. */
 private fun NavHostController.openSaved(id: String, message: String) {
-    navigate(Routes.detail(id)) { popUpTo(Routes.LIBRARY) }
+    val base = if (isOpen(Routes.SAVED)) Routes.SAVED else Routes.LIBRARY
+    navigate(Routes.detail(id)) { popUpTo(base) }
     currentBackStackEntry?.savedStateHandle?.set(MESSAGE, message)
 }
 
-/*
- * Screen changes are a short cross-fade on the Astryx curves (docs/DESIGN.md, "Motion"): the arriving screen fades
- * in over 250ms on the standard curve while the leaving one fades out over 200ms on the exit curve, over the cream
- * canvas, instead of Navigation's default 700ms linear fade.
- */
-private val EnterScreen = fadeIn(tween(PoseitMotion.SLOW, easing = PoseitMotion.EaseStandard))
-private val ExitScreen = fadeOut(tween(PoseitMotion.MEDIUM, easing = PoseitMotion.EaseExit))
+private val tabRoutes = Routes.tabs.values.toSet()
+private const val SCREEN_MS = 280
+
+// Between tabs nothing moves (the bar stays put, the content is just there). Going deeper slides in a little from the
+// end and back out the same way. The camera and photos fade: a preview that slides stutters on slow phones.
+private val fadesOnly = setOf(Routes.CAMERA, Routes.GALLERY, Routes.ONBOARDING)
+
+private fun NavBackStackEntry.route() = destination.route
+
+private fun enter(from: NavBackStackEntry, to: NavBackStackEntry, back: Boolean): EnterTransition = when {
+    from.route() in tabRoutes && to.route() in tabRoutes -> EnterTransition.None
+    from.route() in fadesOnly || to.route() in fadesOnly -> fadeIn(tween(SCREEN_MS))
+    else -> fadeIn(tween(SCREEN_MS)) + slideInHorizontally(tween(SCREEN_MS)) { if (back) -it / 12 else it / 12 }
+}
+
+private fun exit(from: NavBackStackEntry, to: NavBackStackEntry, back: Boolean): ExitTransition = when {
+    from.route() in tabRoutes && to.route() in tabRoutes -> ExitTransition.None
+    from.route() in fadesOnly || to.route() in fadesOnly -> fadeOut(tween(SCREEN_MS))
+    else -> fadeOut(tween(SCREEN_MS / 2)) + slideOutHorizontally(tween(SCREEN_MS)) { if (back) it / 12 else -it / 12 }
+}
 
 @Composable
 fun PoseitNavHost(startOnboarding: Boolean) {
     val nav = rememberNavController()
+
+    @Composable
+    fun Bar(entry: NavBackStackEntry, tab: MainTab) = MainNavBar(tab) { nav.ifCurrent(entry) { openTab(it) } }
+
     NavHost(
         navController = nav,
         startDestination = if (startOnboarding) Routes.ONBOARDING else Routes.LIBRARY,
-        modifier = Modifier.background(PoseitColors.backgroundBody),
-        enterTransition = { EnterScreen },
-        exitTransition = { ExitScreen },
-        popEnterTransition = { EnterScreen },
-        popExitTransition = { ExitScreen },
+        modifier = Modifier.background(MaterialTheme.colorScheme.background),
+        enterTransition = { enter(initialState, targetState, back = false) },
+        exitTransition = { exit(initialState, targetState, back = false) },
+        popEnterTransition = { enter(initialState, targetState, back = true) },
+        popExitTransition = { exit(initialState, targetState, back = true) },
     ) {
         composable(Routes.ONBOARDING) { entry ->
             OnboardingScreen(onDone = {
                 nav.ifCurrent(entry) {
-                    // Replayed from Settings: go back there. First run (the intro is the start destination): Library.
+                    // Replayed from Settings: go back there. First run (the intro is the start destination): Poses.
                     if (previousBackStackEntry != null) {
                         popBackStack()
                     } else {
@@ -105,19 +146,35 @@ fun PoseitNavHost(startOnboarding: Boolean) {
             LibraryScreen(
                 onOpenPose = { id -> nav.ifCurrent(entry) { navigate(Routes.detail(id)) } },
                 onOpenCamera = { id -> nav.ifCurrent(entry) { navigate(Routes.camera(id)) } },
-                onOpenGallery = { nav.ifCurrent(entry) { navigate(Routes.GALLERY) } },
-                onCreateFromPhoto = { nav.ifCurrent(entry) { navigate(Routes.CREATE) } },
-                onOpenEditor = { id -> nav.ifCurrent(entry) { navigate(Routes.editor(id)) } },
                 onOpenSettings = { nav.ifCurrent(entry) { navigate(Routes.SETTINGS) } },
                 message = message,
                 onMessageShown = { entry.savedStateHandle[MESSAGE] = null },
+                bottomBar = { Bar(entry, MainTab.POSES) },
+            )
+        }
+        composable(Routes.SAVED) { entry ->
+            val message by entry.savedStateHandle.getStateFlow<String?>(MESSAGE, null).collectAsState()
+            SavedScreen(
+                onOpenPose = { id -> nav.ifCurrent(entry) { navigate(Routes.detail(id)) } },
+                onOpenCamera = { id -> nav.ifCurrent(entry) { navigate(Routes.camera(id)) } },
+                onCreateFromPhoto = { nav.ifCurrent(entry) { navigate(Routes.CREATE) } },
+                onOpenEditor = { nav.ifCurrent(entry) { navigate(Routes.editor(null)) } },
+                onBrowse = { nav.ifCurrent(entry) { openTab(MainTab.POSES) } },
+                message = message,
+                onMessageShown = { entry.savedStateHandle[MESSAGE] = null },
+                bottomBar = { Bar(entry, MainTab.SAVED) },
+            )
+        }
+        composable(Routes.PHOTOS) { entry ->
+            GalleryScreen(
+                onOpenCamera = { nav.ifCurrent(entry) { navigate(Routes.camera(null)) } },
+                bottomBar = { Bar(entry, MainTab.PHOTOS) },
             )
         }
         composable(Routes.DETAIL, arguments = listOf(navArgument("poseId") { type = NavType.StringType })) { entry ->
-            val id = entry.arguments?.getString("poseId").orEmpty()
             val message by entry.savedStateHandle.getStateFlow<String?>(MESSAGE, null).collectAsState()
             PoseDetailScreen(
-                poseId = id,
+                poseId = entry.arguments?.getString("poseId").orEmpty(),
                 onBack = { nav.ifCurrent(entry) { popBackStack() } },
                 onDeleted = {
                     nav.ifCurrent(entry) {
@@ -127,6 +184,7 @@ fun PoseitNavHost(startOnboarding: Boolean) {
                 },
                 onTryPose = { poseId, mirrored -> nav.ifCurrent(entry) { navigate(Routes.camera(poseId, mirrored)) } },
                 onEdit = { poseId -> nav.ifCurrent(entry) { navigate(Routes.editor(poseId)) } },
+                onOpenPose = { poseId -> nav.ifCurrent(entry) { navigate(Routes.detail(poseId)) } },
                 message = message,
                 onMessageShown = { entry.savedStateHandle[MESSAGE] = null },
             )
@@ -147,13 +205,8 @@ fun PoseitNavHost(startOnboarding: Boolean) {
         }
         composable(Routes.GALLERY) { entry ->
             GalleryScreen(
+                onOpenCamera = { nav.ifCurrent(entry) { popBackStack() } },
                 onBack = { nav.ifCurrent(entry) { popBackStack() } },
-                onOpenCamera = {
-                    nav.ifCurrent(entry) {
-                        // Opened from the camera: go back to it rather than stacking a second one.
-                        if (previousBackStackEntry?.destination?.route == Routes.CAMERA) popBackStack() else navigate(Routes.camera(null))
-                    }
-                },
             )
         }
         composable(Routes.CREATE) { entry ->
@@ -176,11 +229,11 @@ fun PoseitNavHost(startOnboarding: Boolean) {
             SettingsScreen(
                 onBack = { nav.ifCurrent(entry) { popBackStack() } },
                 onShowIntro = { nav.ifCurrent(entry) { navigate(Routes.ONBOARDING) } },
-                onOpenPhotoCredits = { nav.ifCurrent(entry) { navigate(Routes.PHOTO_CREDITS) } },
+                onOpenCredits = { nav.ifCurrent(entry) { navigate(Routes.CREDITS) } },
             )
         }
-        composable(Routes.PHOTO_CREDITS) { entry ->
-            PhotoCreditsScreen(onBack = { nav.ifCurrent(entry) { popBackStack() } })
+        composable(Routes.CREDITS) { entry ->
+            CreditsScreen(onBack = { nav.ifCurrent(entry) { popBackStack() } })
         }
     }
 }

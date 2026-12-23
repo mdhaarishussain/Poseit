@@ -2,7 +2,6 @@ import java.net.URI
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
@@ -17,18 +16,23 @@ val releaseMixkitPhotos = providers.gradleProperty("poseit.releaseMixkitPhotos")
 
 android {
     namespace = "com.poseit.app"
-    compileSdk = 36
+    // Compose 1.13 (Material 3 1.5) compiles against 37.1. targetSdk stays 36, so runtime behaviour doesn't change.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.poseit.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.2.0"
+        versionCode = 5
+        versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
-        // Phones only (keeps the APK small); add "x86_64" to run on an emulator.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        // Phones only (keeps the APK small); -Pposeit.abis=x86_64 builds for an emulator (tools/device-lab).
+        ndk {
+            abiFilters += (providers.gradleProperty("poseit.abis").orNull ?: "arm64-v8a,armeabi-v7a").split(',').map { it.trim() }
+        }
     }
 
     signingConfigs {
@@ -70,13 +74,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
         // MediaPipe Tasks calls java.time (API 26+) whenever a task is created; without desugaring every
-        // PoseLandmarker / ImageSegmenter creation fails on Android 7.x (minSdk 24).
+        // PoseLandmarker creation fails on Android 7.x (minSdk 24).
         isCoreLibraryDesugaringEnabled = true
-    }
-    kotlin {
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        }
     }
     buildFeatures {
         compose = true
@@ -84,7 +83,7 @@ android {
     }
     androidResources {
         // MediaPipe memory-maps the model files; they must stay uncompressed in the APK.
-        noCompress += listOf("task", "tflite")
+        noCompress += "task"
     }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -108,6 +107,12 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
 // ---------------------------------------------------------------------------
 // With poseit.releaseMixkitPhotos unset or false, the release APK leaves the Mixkit stills out entirely (not just
 // unshown): their files are removed from the merged assets. Which files they are comes from pose_photos/credits.json.
@@ -126,25 +131,25 @@ if (!releaseMixkitPhotos) {
 }
 
 // ---------------------------------------------------------------------------
-// MediaPipe models (Apache-2.0: pose landmarker + DeepLab v3 segmenter) are downloaded at build time
-// instead of being committed to git.
+// MediaPipe's pose landmarker models (Apache-2.0) are downloaded at build time instead of being committed to git.
+// Everything in this folder ends up in the APK, so files that are no longer listed (from an older build or a CI cache)
+// are deleted.
 // ---------------------------------------------------------------------------
 val poseModels = mapOf(
     "pose_landmarker_lite.task" to
         "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task",
     "pose_landmarker_full.task" to
         "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task",
-    // Person segmentation for turning reference photos into outline / silhouette guides.
-    "deeplab_v3.tflite" to
-        "https://storage.googleapis.com/mediapipe-models/image_segmenter/deeplab_v3/float32/latest/deeplab_v3.tflite",
 )
 val modelDir = layout.projectDirectory.dir("src/main/assets/models")
 
 val downloadPoseModels by tasks.registering {
     description = "Downloads MediaPipe models into assets/models"
+    inputs.property("models", poseModels)
     outputs.dir(modelDir)
     doLast {
         val dir = modelDir.asFile.apply { mkdirs() }
+        dir.listFiles().orEmpty().filter { it.name !in poseModels }.forEach { it.delete() }
         poseModels.forEach { (name, url) ->
             val target = File(dir, name)
             if (target.exists() && target.length() > 1_000_000) return@forEach
@@ -168,9 +173,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.ui)
     implementation(libs.androidx.ui.graphics)
-    implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
-    implementation(libs.androidx.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.camera.core)
     implementation(libs.androidx.camera.camera2)
@@ -183,7 +186,6 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
-    debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
 
     testImplementation(libs.junit)

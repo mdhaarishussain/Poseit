@@ -2,7 +2,6 @@ package com.poseit.app.pose
 
 import kotlinx.serialization.Serializable
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
@@ -66,8 +65,6 @@ fun angleDiff(a: Float, b: Float): Float {
     if (d <= -180f) d += 360f
     return d
 }
-
-fun absAngleDiff(a: Float, b: Float): Float = abs(angleDiff(a, b))
 
 /** Interior angle at [joint] formed by [a]-joint-[b], in degrees [0, 180]. 180 = straight limb. */
 fun interiorAngle(a: Vec2, joint: Vec2, b: Vec2): Float {

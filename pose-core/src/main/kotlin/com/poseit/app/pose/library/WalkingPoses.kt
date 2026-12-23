@@ -9,20 +9,20 @@ import com.poseit.app.pose.dsl.pose
 
 /**
  * Single-person walking and movement poses. Each one freezes a natural moment of a stride, so the subject
- * can simply walk and the photographer shoots in burst mode.
+ * can simply walk while the photographer takes several photos.
  */
 object WalkingPoses {
     val all: List<PoseTemplate> = listOf(
-        pose("walk_toward_camera", "Walk toward the camera", PoseCategory.WALKING) {
+        pose("walk_toward_camera", "Walk to the camera", PoseCategory.WALKING) {
             description = "Walking straight at the camera with a confident stride is the easiest way to look " +
                 "natural: the movement takes care of the pose."
             tips(
-                "Walk slowly toward the camera, placing one foot in front of the other",
+                "Walk slowly towards the camera, placing one foot in front of the other",
                 "Let your arms swing naturally with soft elbows",
                 "Keep your chin slightly down and look past the lens",
             )
             tags(PoseTag.CONFIDENT, PoseTag.CANDID, PoseTag.CITY, PoseTag.TRAVEL)
-            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Use burst mode and pick the frame where the front heel touches down.")
+            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Take several photos and pick the one where the front heel touches down.")
             difficulty = 1
             figure(cx = 0.5f, bottom = 0.95f, bodyHeight = 0.84f) {
                 facing = 20f
@@ -36,15 +36,15 @@ object WalkingPoses {
             }
         },
         pose("walk_across", "Walk across", PoseCategory.WALKING) {
-            description = "A side-on stride across the frame shows the full length of the step and the outfit's " +
-                "silhouette. Turning the face to the camera adds connection."
+            description = "Walking past the camera shows the full length of the step and the whole " +
+                "outfit. Turning the face to the camera adds connection."
             tips(
                 "Walk across in front of the camera with long, relaxed steps",
                 "Swing your arms opposite to your legs",
-                "Turn your face toward the camera without stopping",
+                "Turn your face towards the camera without stopping",
             )
             tags(PoseTag.CANDID, PoseTag.CASUAL, PoseTag.CITY, PoseTag.TRAVEL)
-            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Leave space in front of the subject in the walking direction.")
+            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Leave space in front of them, where they are walking to.")
             difficulty = 1
             figure(cx = 0.47f, bottom = 0.95f, bodyHeight = 0.84f) {
                 facing = 85f
@@ -64,7 +64,7 @@ object WalkingPoses {
                 "Keep your shoulders relaxed and your arms swinging",
             )
             tags(PoseTag.CANDID, PoseTag.ROMANTIC, PoseTag.TRAVEL, PoseTag.BEACH)
-            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Call the subject's name to catch a genuine look back.")
+            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Call their name to catch a genuine look back.")
             difficulty = 2
             figure(cx = 0.5f, bottom = 0.95f, bodyHeight = 0.84f) {
                 facing = 165f
@@ -110,7 +110,7 @@ object WalkingPoses {
                 "Laugh and throw your head back slightly",
             )
             tags(PoseTag.PLAYFUL, PoseTag.CANDID, PoseTag.BEACH, PoseTag.NATURE)
-            camera(CameraHeight.KNEE, ShotType.FULL_BODY, note = "Shoot in burst mode and pick the frame at the top of the skip.")
+            camera(CameraHeight.KNEE, ShotType.FULL_BODY, note = "Take several photos and pick the one at the top of the skip.")
             difficulty = 2
             figure(cx = 0.5f, bottom = 0.95f, bodyHeight = 0.78f) {
                 facing = 20f
@@ -125,13 +125,13 @@ object WalkingPoses {
             description = "Holding your hat on while you walk gives the hands a reason to be up and adds a " +
                 "breezy, cinematic feel."
             tips(
-                "Walk at an easy pace across the frame",
-                "Hold the top of your hat with your near hand, elbow up",
+                "Walk past the camera at an easy pace",
+                "Hold the top of your hat with the hand closer to the camera, elbow up",
                 "Let your other arm swing naturally",
                 "Look down and away with a little smile",
             )
             tags(PoseTag.CANDID, PoseTag.ELEGANT, PoseTag.BEACH, PoseTag.TRAVEL)
-            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Shoot with the wind or the light behind the subject.")
+            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Shoot with the wind or the light behind them.")
             difficulty = 1
             figure(cx = 0.5f, bottom = 0.95f, bodyHeight = 0.82f) {
                 facing = -30f
@@ -152,7 +152,7 @@ object WalkingPoses {
                 "Look down at the ground a few steps ahead and smile",
             )
             tags(PoseTag.CASUAL, PoseTag.CANDID, PoseTag.CITY, PoseTag.NATURE)
-            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Ask the subject to walk back and forth while you shoot in bursts.")
+            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Let them walk back and forth while Photoshoot, in the timer menu, takes several photos.")
             difficulty = 1
             figure(cx = 0.5f, bottom = 0.95f, bodyHeight = 0.84f) {
                 facing = 25f
@@ -172,7 +172,7 @@ object WalkingPoses {
                 "Tilt your head back and laugh",
             )
             tags(PoseTag.PLAYFUL, PoseTag.ROMANTIC, PoseTag.NATURE, PoseTag.BEACH)
-            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Use a fast shutter or burst mode to freeze the spin.")
+            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Do it in bright light and take several photos, so that one of them is sharp.")
             difficulty = 2
             figure(cx = 0.5f, bottom = 0.95f, bodyHeight = 0.76f) {
                 facing = 30f
@@ -188,12 +188,12 @@ object WalkingPoses {
             description = "Walking with a coffee in hand gives the arms something to do and tells a little " +
                 "everyday story. A street-style essential."
             tips(
-                "Hold your cup at chest height in your far hand",
+                "Hold your cup at chest height in the hand away from the camera",
                 "Walk at a relaxed pace and let the other arm swing",
                 "Glance down at your cup or off to the side",
             )
             tags(PoseTag.CASUAL, PoseTag.CANDID, PoseTag.CITY, PoseTag.CAFE)
-            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Shoot a little ahead of the subject as they walk toward you.")
+            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Shoot a little before they reach you, as they walk towards you.")
             difficulty = 1
             figure(cx = 0.5f, bottom = 0.95f, bodyHeight = 0.84f) {
                 facing = -30f

@@ -79,6 +79,18 @@ class PoseJsonTest {
     }
 
     @Test
+    fun aFileWithoutPosesIsToldFromADamagedOne() {
+        val whole = PoseJson.encode(listOf(dslPose, photoPose))
+        assertTrue(PoseJson.read(whole).complete)
+        assertTrue(PoseJson.read(PoseJson.encode(emptyList())).complete)
+        assertTrue(PoseJson.read("").complete)
+        // Cut off in the middle, zeroed by a crash, or with a pose this version doesn't understand.
+        listOf(whole.dropLast(20), "\u0000".repeat(400), "   ", "{}", whole.replaceFirst("\"CUSTOM\"", "\"UNDERWATER\"")).forEach {
+            assertTrue("input: ${it.take(40)}", !PoseJson.read(it).complete)
+        }
+    }
+
+    @Test
     fun unknownKeysAndBareArraysAreAccepted() {
         val root = Json.parseToJsonElement(PoseJson.encode(listOf(photoPose))).jsonObject
         val pose = root.getValue("poses").jsonArray[0].jsonObject

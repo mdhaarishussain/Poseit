@@ -1,39 +1,34 @@
-# Sample photos for the pose library
+# Pictures of the poses
 
-Every one of the 99 library poses is drawn as a white mannequin figure. This adds a real photo of an adult demonstrating
-the pose, to show next to the figure. There is no image-generation service in the environment that prepared them, so
-the photos are stills and photos from free sources whose terms allow use inside a free app. This file records the
-sources, what their terms say (quoted, read on 2026-11-21), the people rules, how the photos were found and checked
-with the app's own matcher, which poses have a photo, and what the remaining gaps need.
+Every one of the 99 built-in poses has a **rendered picture** of an invented person doing it, and it leads wherever the
+app shows a pose ([Rendered sample pictures](#rendered-sample-pictures)). 34 of them also have a **photo of a real
+person** in the pose. Most of this file is about those 34 photos, because their licences and the people in them ask for
+care: the sources and what their terms say (quoted, read on 2026-11-21), the people rules, how the photos were found and
+checked with the app's own matcher, and what the remaining gaps need.
 
-**Status (2026-11-22): wired into the app. 34 of 99 poses have a photo** (27 Mixkit video stills from 27 clips, 7
-Wikimedia Commons photos: 5 CC0, 2 CC BY 2.0). 65 poses have none yet, and poses people make themselves never have
-one. **Every build shows all 34, release builds included (since 1.2.0).** On 2026-11-22 the owner asked for the build
-with all 34 photos to be released, after the two open Mixkit questions had been explained to them; the questions are
-not resolved, the owner accepted them (see [Mixkit in release builds](#mixkit-in-release-builds), which also says how
-to undo it).
+**Status: 34 of 99 poses have a photo** (27 Mixkit video stills from 27 clips, 7 Wikimedia Commons photos: 5 CC0, 2 CC BY
+2.0). 65 poses have none, and poses people make themselves never have one. **Every build shows all 34, release builds
+included (since 1.2.0).** On 2026-11-22 the owner asked for the build with all 34 photos to be released, after the two
+open Mixkit questions had been explained to them; the questions are not resolved, the owner accepted them (see [Mixkit
+in release builds](#mixkit-in-release-builds), which also says how to undo it).
 
-Where the photos appear (`docs/DESIGN.md`, "Sample photos" and "Figure first, photo as companion"): always beside or
-with the pose's figure, which stays the larger picture and the only guide the camera matches against.
+Where the photos appear, and nowhere else:
 
-- **Pose detail**: "See it on a person" ("See it on two people", "See it on a group"), a card fused under the
-  figure's preview card: one line about the pose, the photo at its own aspect (at most half the preview's height) and
-  its credit line.
-- **Camera, pose tips sheet**: the same card, compact, under the pose's card (its photo at most 99dp tall, smaller
-  than the figure). Never in the viewfinder, the pose strip or the All poses picker.
-- **Library**: Today's pose shows a 60dp print with its credit line beside it (for a long Commons credit, the print
-  itself is the credit button); each library tile of a pose with a photo shows a 36x48dp print beside its caption,
-  which is the photo's credit button.
-- **Settings, About, Photo credits**: every photo with its pose's figure, credit line and licence.
+- **Pose page**: the second picture, after the rendered one. "See a real photo" or a swipe leads to it. It is shown in its
+  own shape and with its credit line directly under it. Flipping the pose turns the rendered picture only, never the
+  photo, because its credit lists every change made to it.
+- **Settings, Credits and licences**: the Commons photos as a list with their credit lines, the Mixkit stills as small
+  pictures under the heading "Photos from Mixkit" and their licence. A tap opens a photo's full credit.
 
-How credits are shown: the credit line (`attribution`, e.g. "Photo: Mixkit") with an info glyph under or beside every
-photo, one button that opens the full credit sheet; a small print (a library tile; Today's pose with a long Commons
-credit) is itself that button, with the glyph on its corner. The sheet starts with the photo at a readable size beside
-the figure, then lists the credit line, the original title where the licence asks for it (CC BY 2.0), the author, the
-source ("Source page", in the browser), the licence ("Licence page", in the browser; "Read the licence text", the
-bundled text in the sheet) and the changes made. TalkBack hears what each photo shows ("Photo of a person in the Hand
-on hip pose") before its credit. The photos are never offered to share, save, export, set as wallpaper or open
-elsewhere, and never go into "Pose from a photo".
+The library, the saved poses and the camera never show them (only rendered pictures, or the user's own photo for a pose
+made from it), and the camera never matches against one.
+
+How credits are shown: under the photo on the pose page stands its credit line (`attribution`, e.g. "Photo: Mixkit")
+with an info sign; the line is the button that opens the full credit. The full credit, there and in the settings, has
+the credit line, the original title where the licence asks for it (CC BY 2.0), the author, the source with its page, the
+licence with its full text and its own web page, and the changes made. Screen readers hear what the photo shows ("Photo
+of a person in the Hand on hip pose"). The photos are never offered to share, save, export or open elsewhere, and never
+go into "From a photo".
 
 History: a review of the shipped set on 2026-11-22 removed 10 photos and replaced 3 (see
 [Review, 2026-11-22](#review-2026-11-22)); a second look before the photos went into the app removed one of the
@@ -46,7 +41,7 @@ the review, 46 poses had a photo.
 | `app/src/main/assets/pose_photos/<poseId>.webp` | the photos: 675x900 (676x900 for two, 900x675 for the landscape group pose), WebP quality 68-78, no metadata; 34 files, 1,449,700 bytes (1.38 MiB, about 42 KB each) |
 | `app/src/main/assets/pose_photos/credits.json` | one credit per photo, keyed by pose id, only the fields the app reads (25 KB; it ships in the APK) |
 | `tools/pose-photos/credits-full.json` | the same credits with everything else: download links, app scores, review notes, source credits, restrictions |
-| `app/src/main/assets/licenses/` | full licence texts (CC0 1.0, CC BY 2.0 / 3.0 / 4.0, CC BY-SA 3.0, the Mixkit licence and the User Terms that limit it; also the app's font licence and the Astryx notice) and `index.json`, which lists every file in the folder |
+| `app/src/main/assets/licenses/` | full licence texts (CC0 1.0, CC BY 2.0 / 3.0 / 4.0, CC BY-SA 3.0, the Mixkit licence and the User Terms that limit it; also the font's and the Apache licence of the icons and libraries) and `index.json`, which lists every file in the folder |
 | `tools/pose-photos/` | the harvest, ranking, selection and credit tools (see its README) |
 | `tools/pose-photos/landmarks/<poseId>.json` | the app's pose model on each shipped photo |
 | `tools/pose-photos/app-match.json` | the app's PoseMatcher on each shipped photo (pose-core `PosePhotoMatch`) |
@@ -148,15 +143,15 @@ browser.** Nobody had read them when 1.2.0 was released with the Mixkit stills; 
 
 Our reading: **yes, with conditions.** The licence lets us "copy, modify, distribute" the items in "commercial and
 non-commercial projects"; the list of uses is examples, and a free app is a project. A still frame cut from a clip and
-cropped is a modification. Distributing it inside the app, next to the app's own pose figure and coaching, is neither
+cropped is a modification. Distributing it inside the app, beside the app's own picture of the pose and its coaching, is neither
 selling copies nor making items available "on a stock or inventory basis". Conditions we keep:
 
-- frames are shown only inside the pose guide, cropped and placed with the figure; the app never offers them as
-  downloadable or exportable files;
+- frames are shown only inside the pose guide, cropped, as a second picture of the pose, and on the credits screen; the
+  app never offers them as downloadable or exportable files;
 - the people are stock models: no names, no captions that put words in their mouths, nothing that suggests they use
   or endorse Poseit, nothing that shows them in a bad light, no sensitive contexts;
-- Mixkit is credited with each still ("Photo: Mixkit" beside it; on a library tile, one tap away on its print) and on
-  the credits screen, although attribution is not required;
+- Mixkit is credited with each still ("Photo: Mixkit" directly under it) and on the credits screen, although
+  attribution is not required;
 - frames for release come from the clip's licensed download (the 720p/1080p file linked from the clip page), not from
   the grid's hover preview; the harvester only uses previews to find candidates.
 
@@ -200,8 +195,8 @@ To undo it, either:
 
 - set `poseit.releaseMixkitPhotos=false` in `gradle.properties` (or build with `-Pposeit.releaseMixkitPhotos=false`)
   and rebuild the release: `PosePhotos` then skips every credit whose source is Mixkit and the release APK's merged
-  assets drop their `.webp` files, so a release shows the 7 Wikimedia Commons photos and the 27 poses whose photo is a
-  Mixkit still keep their figure-only layout, complete on its own; or
+  assets drop their `.webp` files, so a release shows the 7 Wikimedia Commons photos and the other 27 poses show their
+  rendered picture alone, like the 65 without a photo; or
 - settle the download question instead: re-download the 27 clips by hand from the pages in
   `tools/pose-photos/credits-full.json` (`pageUrl`) and re-cut the stills at the recorded `frameTimeS` (or get
   Mixkit's answer), and have someone read the two Envato policies in a browser.
@@ -312,12 +307,11 @@ stay out of it (`PhotoAssetsTest` checks this).
 | `appScore` | the app's PoseMatcher score of the shipped photo against its own pose as drawn (see below); null when the detector finds nobody |
 | optional | `frameTimeS`, `videoQuality` (Mixkit); `sourceCredit` (Commons `Credit`), `attributionRequest`, `shareAlike` (BY-SA: the adapted file is shared under the same licence), `restrictions` (Commons `personality`: an identifiable person, use must not imply endorsement), `note` (why a flagged photo was kept) |
 
-What the app shows: the `attribution` line beside or under the photo (for a small print, the print is the button
-that opens the full credit), and in the credit sheet and Settings, About, Photo credits every entry with its author,
-its original title where the licence asks for it (CC BY and BY-SA 2.x / 3.0; other titles are not shown, since a
-stock title can describe the people), the licence name with its page (`licenceUrl`) and its text (`licenceText`), the
-source page, and the changes. CC BY 2.0 asks for the licence's URI or a copy to go with the work: `licenceUrl` plus
-the shipped text covers that. No shipped photo is under CC BY-SA since the review removed `pro_arms_crossed`; a CC BY-SA photo added later is
+What the app shows: the `attribution` line under the photo, and in the full credit (pose page; Settings, Credits and
+licences) every entry with its author, its original title where the licence asks for it (CC BY and BY-SA 2.x / 3.0; other
+titles are not shown, since a stock title can describe the people), the licence name with its text (`licenceText`), the
+source page, and the changes. CC BY 2.0 asks for the licence's URI or a copy to go with the work: `licenceUrl` (a link
+in both places) plus the shipped text covers that. No shipped photo is under CC BY-SA since the review removed `pro_arms_crossed`; a CC BY-SA photo added later is
 an adaptation once cropped and is offered under the same licence (the app around it is not affected). Never present a
 photo as Poseit's own, never caption the people, never suggest they use or endorse Poseit.
 
@@ -327,14 +321,19 @@ address, "Used by: sample photos in Poseit's pose guide"), because "Read the lic
 The files: `CC0-1.0.txt`, `CC-BY-2.0.txt` (converted from
 the HTML legal code; CC publishes no plain-text file for 2.0), `CC-BY-3.0.txt`, `CC-BY-4.0.txt`, `CC-BY-SA-3.0.txt`
 (the CC legal code files, fetched 2026-11-21), `Mixkit-Stock-Video-Free-License.txt` (the licence and the clauses of the
-User Terms that limit it), and, for the app itself, `OFL-HankenGrotesk.txt` (the typeface) and `MIT-Astryx.txt` (the
-design system's notice). `index.json` lists exactly the files in the folder; the app unit test `PhotoAssetsTest` fails
+User Terms that limit it), and, for the app itself, `OFL-GoogleSansFlex.txt` (the typeface) and `Apache-2.0.txt`
+(the icons and the libraries). `index.json` lists exactly the files in the folder; the app unit test `PhotoAssetsTest` fails
 when a file is not indexed, an indexed file is missing, a credit has no photo or no licence text, a photo has no
 credit, or a credit's `attribution` is empty. CC BY 3.0, CC BY 4.0 and CC BY-SA 3.0 are not used by
 any shipped photo (CC BY-SA 3.0 was, until the review); they stay for replacements. A photo under any other licence (e.g. CC BY-SA 4.0) needs its text added first;
 `credits.py` refuses a credit whose licence text is missing.
 
 ## Confirm stage: the app's matcher on every shipped photo
+
+**The scores in this file are from November 2026, from the matcher of versions 1.1 and 1.2.** It was too strict with real
+people and has been rebuilt since. How many of these photos the present one accepts is written beside its thresholds
+(`MatchThresholds` in `PoseMatcher.kt`) and guarded by `RealPeopleTest`, which uses the joints MediaPipe found in them.
+`PosePhotoMatch` scores with whatever matcher is in the repository, so running it again gives new numbers.
 
 pose-core `src/test/kotlin/com/poseit/app/tools/PosePhotoMatch.kt` (modelled on `PromoChorusMatch`) reads
 `tools/pose-photos/landmarks/<poseId>.json` for every shipped photo and scores it with the app's real `PoseMatcher`:
@@ -484,8 +483,8 @@ The review of the photo screens raised two points about the files themselves:
 
 ## Coverage, all 99 poses
 
-34 with a photo, 65 without (after the review, the second look and the photo stage review). App score = the app's PoseMatcher on the shipped photo against its own pose as drawn
-(1 = perfect; "-" = the detector finds nobody). "Flagged" = score below 0.5, fewer people detected than the pose has,
+34 with a photo, 65 without (after the review, the second look and the photo stage review). App score = the app's
+PoseMatcher of version 1.2 on the shipped photo against its own pose as drawn (1 = perfect; "-" = the detector finds nobody). "Flagged" = score below 0.5, fewer people detected than the pose has,
 or another pose nearer by the matcher's rank; every flagged photo was looked at again (the note says what it shows).
 For poses without a photo the note is the selection's last reason, or why the confirm stage or a review removed the photo (in full in `coverage.json`).
 
@@ -608,11 +607,14 @@ For poses without a photo the note is the selection's last reason, or why the co
 
 ## The 65 gaps and what they need
 
+Since every pose has its rendered picture, a pose without a photo is complete, and nothing here has to be done.
+
 The free sources reachable here are exhausted for these poses: across the first run and two gap rounds every pose
 was searched by name and category, and what is left is either missing (nobody does the pose: pole swing, kerb step,
 star jump, group levels), Mixkit Restricted (most walking, office, couple and group clips), or ruled out by the people
 rules (named people, events, possible minors, glamour series). The 10 poses emptied by the review and the ones
-emptied by the second look and the photo stage review are in the same state: their remaining candidates were searched again (see the review table). Options, best first:
+emptied by the second look and the photo stage review are in the same state: their remaining candidates were searched
+again (see the review table). Options, best first:
 
 1. **A Pexels or Unsplash API key** (Pixabay too). These sites hold far more stock-model photos than the old CC0
    copies on Commons, searchable by pose words ("hands in pockets", "leaning on wall", "jumping friends"), and their
@@ -622,7 +624,8 @@ emptied by the second look and the photo stage review are in the same state: the
    walking, professional and fun gaps to fill; couples and groups less so.
 2. **Pose-conditioned image generation with an API key**: an image-generation service that accepts a pose skeleton
    (each pose's own joints, as exported in `promo/public/poses.json`) as a condition can render a person in exactly
-   the drawn pose, in one consistent style, for all 99 poses including the multi-person ones. The images must be
+   the drawn pose, in one consistent style, for all 99 poses including the multi-person ones (`tools/pose-pictures` is
+   prepared for this, see [below](#pictures-made-with-an-image-generator)). The images must be
    reviewed like the photos (hands, faces, anatomy, no likeness of real people), labelled as generated in the app, and
    produced under the service's terms for commercial use; the matcher check here applies unchanged.
 3. **Photos shot by friends with the app's "Pose from a photo"**: adult friends who agree in writing to their photos
@@ -637,6 +640,52 @@ EXIF, a reverse image search): if they prove genuine own work, `couple_walk_towa
 `picks/couple-group.json`); decide whether consenting named models ('Full consent' category) may be shown, which would
 bring back `pro_arms_crossed`; replace the weakest kept photos (app score below 0.3: `pro_headshot`,
 `couple_cheek_kiss`, `stand_hand_in_hair`, `floor_side_lie`) when one of the options above produces better ones.
+
+## Rendered sample pictures
+
+All 99 built-in poses have one. It is the picture people choose a pose by, copy, and see small in the corner of the
+camera; the camera's outline is made from its cut-out.
+
+- **Where:** `app/src/main/assets/pose_samples/<poseId>.webp` (720x960, or 960x720 for wide poses) and
+  `pose_samples/cut/<poseId>.webp`, the people and what they touch on a transparent background. 198 files, about 6 MB.
+- **How they are made:** `tools/pose-renders` turns the pose's joints into a 3D body, dresses it and renders it with
+  Blender; its README has the commands. A joint at (x, y) of the pose is at (x, y) of both files, so they are never cropped.
+- **Who is in them:** nobody real. The people are invented adults, mixed from body shapes of the MakeHuman project; no
+  photo or scan of a person was used as a model.
+- **Licence of what went in:** MakeHuman's base mesh, body shapes, skeleton and skin weights, released by their authors
+  under CC0 1.0. No MakeHuman program code is used. Clothes, hair, props, colours and light come from our own scripts.
+  CC0 asks for no credit; the app gives one anyway ("Made for Poseit", under Credits and licences, with the CC0 text in
+  `assets/licenses/CC0-1.0.txt`).
+- **How they are checked:** `check.py` runs the app's pose model on every picture and compares it with the pose, somebody looked
+  at every one (`verdicts.json` holds the remarks), and `PhotoAssetsTest` fails when a pose has no picture or cut-out,
+  or one of the wrong shape.
+- **What they are called:** pictures, never photos. They are not real people showing a pose, and nothing in the app says so.
+
+The rules for photos above don't apply to them. If a picture is ever replaced by one with another origin, this section,
+the credits in the app and the licence files change with it.
+
+## Pictures made with an image generator
+
+**None is in the app.** Since every pose has a rendered picture (`docs/DESIGN.md`, "Pictures of people";
+`tools/pose-renders`), the app no longer depends on photos. `tools/pose-pictures` is prepared so that the owner can
+make more lifelike ones with OpenAI's Codex CLI, in their own account, and swap them in one by one; its README has the
+steps. Whether generated pictures go into a release is the owner's decision.
+
+- **What is made:** one picture per pose in the pose's own frame, from a written prompt (`poses.json`, 99 of them) and
+  the rendered picture as the reference for body, camera and crop. One style: natural light, plain places, everyday
+  clothes, no brands or text.
+- **Who is in them:** 40 invented adults aged 22 to 58, about as many women as men, half of them South Asian, of
+  different build and skin colour (`cast.py`). The prompts forbid any likeness of a real person. The people rules above
+  apply to these pictures too, and someone looks at every one before it goes in.
+- **How they are checked:** `import.py` measures each with the app's pose model against the pose and the rendered
+  picture (number of people, arms and legs, head, left and right, nothing cut off), crops it so that a joint at (x, y) of
+  the template is at (x, y) of the picture, and changes the app only with `--apply`.
+- **How they must be credited:** plainly, wherever the app credits its pictures: "Made with an image generator. The
+  people in this picture do not exist." They are never called photos. `app/src/main/assets/pose_samples/sources.json`, written by
+  `import.py --apply`, lists them with generator, date and prompt version; a pose that is not in it has its rendered
+  picture. OpenAI's terms (read 2026-12-23, effective 2026-01-01) assign the rights in the output to the user, warn that
+  others may get similar output, and forbid presenting it as made by a human.
+- **How to undo it:** `python import.py --undo all` brings the rendered pictures back.
 
 ## Appendix: how candidates were found and ranked (first run)
 

@@ -1,6 +1,7 @@
 package com.poseit.app.camera
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FrameMathTest {
@@ -21,6 +22,16 @@ class FrameMathTest {
         assertEquals(480 to 640, FrameConverter.uprightSize(640, 480, 270))
         assertEquals(640 to 480, FrameConverter.uprightSize(640, 480, 180))
         assertEquals(640 to 480, FrameConverter.uprightSize(640, 480, 0))
+    }
+
+    @Test
+    fun paddedRowsAreCopiedWithTheirPadding() {
+        assertEquals(640, FrameConverter.paddedRowPixels(640, 4, 2560))
+        // A GPU that aligns rows to 256 bytes.
+        assertEquals(704, FrameConverter.paddedRowPixels(648, 4, 2816))
+        assertNull(FrameConverter.paddedRowPixels(640, 1, 640))
+        assertNull(FrameConverter.paddedRowPixels(640, 4, 2562))
+        assertNull(FrameConverter.paddedRowPixels(640, 4, 2000))
     }
 
     @Test

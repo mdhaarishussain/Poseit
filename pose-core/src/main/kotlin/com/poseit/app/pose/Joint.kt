@@ -49,7 +49,6 @@ enum class Joint(val mpIndex: Int, val isLeft: Boolean?, val label: String) {
 
     companion object {
         val FACE = listOf(NOSE, LEFT_EYE, RIGHT_EYE, LEFT_EAR, RIGHT_EAR)
-        val byMpIndex: Map<Int, Joint> = entries.associateBy { it.mpIndex }
     }
 }
 

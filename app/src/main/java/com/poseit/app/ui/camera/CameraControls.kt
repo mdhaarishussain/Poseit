@@ -1,550 +1,431 @@
 package com.poseit.app.ui.camera
 
 import android.net.Uri
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.BurstMode
-import androidx.compose.material.icons.outlined.Cameraswitch
-import androidx.compose.material.icons.outlined.CenterFocusStrong
-import androidx.compose.material.icons.outlined.FlashAuto
-import androidx.compose.material.icons.outlined.FlashOff
-import androidx.compose.material.icons.outlined.FlashOn
-import androidx.compose.material.icons.outlined.Grid3x3
-import androidx.compose.material.icons.outlined.GridGoldenratio
-import androidx.compose.material.icons.outlined.GridOff
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material.icons.outlined.TimerOff
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.poseit.app.camera.FlashMode
-import com.poseit.app.camera.SceneAspect
-import com.poseit.app.data.GridType
 import com.poseit.app.pose.PoseTemplate
-import com.poseit.app.ui.components.CapsLabel
-import com.poseit.app.ui.components.CircleIconButton
-import com.poseit.app.ui.components.CircleVariant
-import com.poseit.app.ui.components.ConnectedCardStack
-import com.poseit.app.ui.components.IconGlyphInset
-import com.poseit.app.ui.components.IconSize
-import com.poseit.app.ui.components.PillBarItemSize
-import com.poseit.app.ui.components.PlainIconButton
-import com.poseit.app.ui.components.PoseTile
-import com.poseit.app.ui.components.PoseTileSize
+import com.poseit.app.pose.coach.CaptureState
+import com.poseit.app.ui.components.PoseImage
 import com.poseit.app.ui.components.PoseitIcons
-import com.poseit.app.ui.components.PoseitMenu
-import com.poseit.app.ui.components.PoseitMenuDivider
-import com.poseit.app.ui.components.PoseitMenuItem
-import com.poseit.app.ui.components.ProvideSurfaceTone
-import com.poseit.app.ui.components.VerticalHairline
-import com.poseit.app.ui.theme.PoseitColors
-import com.poseit.app.ui.theme.PoseitMotion
-import com.poseit.app.ui.theme.PoseitShapes
-import com.poseit.app.ui.theme.PoseitType
-import com.poseit.app.ui.theme.Space
-import com.poseit.app.ui.theme.SurfaceTone
+import com.poseit.app.ui.components.Sym
+import com.poseit.app.ui.theme.PoseitTheme
+import kotlin.math.abs
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
-/*
- * The camera's chrome cards (docs/DESIGN.md, "Screen map", Camera): the top bar card and, at the bottom, the dock,
- * a connected pair of cards (the pose strip fused to the shutter row by the concave necks). On the black surround
- * the cards take the raised card colour, one step up from black, so they read as cards; the pose tiles and the
- * round side controls inside them take the stage colour and sit in them like inset tiles.
- */
-
-/** The camera's card colour: one step up from the black surround (1.4:1), so the cards separate from it. */
-internal val CameraCardColor = PoseitColors.backgroundCardRaised
-
-/** Height of the camera's top bar card: shorter than the app's 64dp bar, the viewfinder needs the room. */
-internal val CameraBarHeight = 56.dp
-
-/** The dock never stretches wider than this on a tablet; it centres under the preview. */
-internal val DockMaxWidth = 600.dp
-
-private fun FlashMode.icon(): ImageVector = when (this) {
-    FlashMode.OFF -> Icons.Outlined.FlashOff
-    FlashMode.AUTO -> Icons.Outlined.FlashAuto
-    FlashMode.ON -> Icons.Outlined.FlashOn
-}
-
-private fun FlashMode.label(): String = when (this) {
-    FlashMode.OFF -> "off"
-    FlashMode.AUTO -> "auto"
-    FlashMode.ON -> "on"
-}
-
-private fun GridType.icon(): ImageVector = when (this) {
-    GridType.NONE -> Icons.Outlined.GridOff
-    GridType.THIRDS -> Icons.Outlined.Grid3x3
-    GridType.GOLDEN -> Icons.Outlined.GridGoldenratio
-    GridType.CENTER -> Icons.Outlined.CenterFocusStrong
-}
-
-internal fun SceneAspect.next(): SceneAspect = SceneAspect.entries[(ordinal + 1) % SceneAspect.entries.size]
-
-/** Width of a tile in the pose strip (the tile is 3:4). */
-private val StripTileWidth = 56.dp
-
-/** Width of a strip tile in the compact dock of a short screen. */
-private val CompactStripTileWidth = 48.dp
+// ------------------------------------------------------------------ top row
 
 /**
- * The camera's top bar card: back, then flash, grid, aspect ratio, the timer menu and quick settings as cream glyphs
- * on a dark card 8dp below the status bar and from the sides. Flash and grid cycle through their states and show the
- * current one in their glyph; the timer becomes a cream disc while one is set.
+ * @param flash null on a camera without one
+ * @param showPoseName while the strip, which has the name otherwise, isn't there or is too small for it
  */
 @Composable
-internal fun CameraTopBar(
-    flash: FlashMode,
-    hasFlash: Boolean,
-    grid: GridType,
-    aspect: SceneAspect,
+internal fun CameraTopRow(
+    flash: FlashMode?,
     timer: TimerOption,
-    onBack: () -> Unit,
+    poseName: String,
+    showPoseName: Boolean,
+    capturing: Boolean,
+    onClose: () -> Unit,
     onFlash: () -> Unit,
-    onGrid: () -> Unit,
-    onAspect: () -> Unit,
     onTimer: (TimerOption) -> Unit,
     onPhotoshoot: () -> Unit,
-    onQuickSettings: () -> Unit,
-    modifier: Modifier = Modifier,
+    onPoses: () -> Unit,
+    onMore: () -> Unit,
 ) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-            .padding(start = Space.edge, end = Space.edge, top = Space.edge),
-    ) {
-        ProvideSurfaceTone(SurfaceTone.Dark) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .height(CameraBarHeight)
-                    .background(CameraCardColor, PoseitShapes.Card)
-                    // The first and last glyphs land on the card padding, as in the app's top bar card.
-                    .padding(horizontal = Space.cardPadding - IconGlyphInset),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                PlainIconButton(PoseitIcons.back, "Back", onClick = onBack)
-                Spacer(Modifier.weight(1f))
-                if (hasFlash) {
-                    PlainIconButton(flash.icon(), "Flash ${flash.label()}", onClick = onFlash)
+    Row(Modifier.fillMaxWidth().height(TopRowHeight).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClose, shapes = IconButtonDefaults.shapes(), enabled = !capturing) { Sym(PoseitIcons.Close, "Close camera") }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { PoseNameButton(poseName, showPoseName, onPoses) }
+        if (flash != null) {
+            IconButton(onFlash, shapes = IconButtonDefaults.shapes()) {
+                when (flash) {
+                    FlashMode.OFF -> Sym(PoseitIcons.FlashOff, "Flash off")
+                    FlashMode.AUTO -> Sym(PoseitIcons.FlashAuto, "Automatic flash")
+                    FlashMode.ON -> Sym(PoseitIcons.FlashOnFill, "Flash on")
                 }
-                PlainIconButton(grid.icon(), "Grid: ${grid.label}", onClick = onGrid)
-                AspectToggle(aspect, onAspect)
-                TimerMenuButton(timer, onTimer, onPhotoshoot)
-                PlainIconButton(Icons.Outlined.Tune, "Quick settings", onClick = onQuickSettings)
             }
+        }
+        TimerButton(timer, onTimer, onPhotoshoot)
+        IconButton(onMore, shapes = IconButtonDefaults.shapes()) { Sym(PoseitIcons.MoreVert, "More") }
+    }
+}
+
+@Composable
+private fun PoseNameButton(name: String, visible: Boolean, onClick: () -> Unit) {
+    AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut()) {
+        TextButton(
+            onClick,
+            shapes = ButtonDefaults.shapes(),
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+            contentPadding = PaddingValues(start = 12.dp, end = 4.dp),
+        ) {
+            Text(name, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
+            Sym(PoseitIcons.KeyboardArrowDown, "Choose another pose")
         }
     }
 }
 
-/** The aspect ratio as a small outlined pill ("3:4") in numerals. Tapping cycles the ratios. */
 @Composable
-private fun AspectToggle(aspect: SceneAspect, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .heightIn(min = 48.dp)
-            .clip(PoseitShapes.Pill)
-            .clickable(role = Role.Button, onClickLabel = "Change aspect ratio", onClick = onClick)
-            .semantics { contentDescription = "Aspect ratio ${aspect.label}" }
-            .padding(horizontal = Space.xs),
-        contentAlignment = Alignment.Center,
-    ) {
-        // In sp, so it grows with the user's text size like every other label.
-        Text(
-            aspect.label,
-            style = PoseitType.numeral(13.sp, FontWeight.Medium),
-            color = PoseitColors.textPrimaryInverted,
-            maxLines = 1,
-            modifier = Modifier
-                .border(1.dp, PoseitColors.borderEmphasizedInverted, PoseitShapes.Pill)
-                .padding(horizontal = Space.s + Space.xs / 2, vertical = Space.xs),
-        )
-    }
-}
-
-@Composable
-private fun TimerMenuButton(timer: TimerOption, onTimer: (TimerOption) -> Unit, onPhotoshoot: () -> Unit) {
+private fun TimerButton(timer: TimerOption, onTimer: (TimerOption) -> Unit, onPhotoshoot: () -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val description = when (timer) {
-        TimerOption.Off -> "Timer off"
-        is TimerOption.Delay -> "Timer ${timer.seconds} seconds"
-        is TimerOption.Photoshoot -> "Photoshoot"
-    }
-    val icon = when (timer) {
-        TimerOption.Off -> Icons.Outlined.TimerOff
-        is TimerOption.Delay -> Icons.Outlined.Timer
-        is TimerOption.Photoshoot -> Icons.Outlined.BurstMode
-    }
     Box {
-        // The delay itself is shown on the shutter; the cream disc says a timer is set.
-        if (timer == TimerOption.Off) {
-            PlainIconButton(icon, description, onClick = { open = true })
-        } else {
-            CircleIconButton(icon, description, onClick = { open = true }, variant = CircleVariant.Light, size = 40.dp)
-        }
-        PoseitMenu(expanded = open, onDismissRequest = { open = false }) {
-            @Composable
-            fun item(text: String, option: TimerOption, icon: ImageVector) =
-                PoseitMenuItem(text, leadingIcon = icon, selected = timer == option) {
-                    open = false
-                    onTimer(option)
+        when (timer) {
+            TimerOption.Off -> IconButton({ open = true }, shapes = IconButtonDefaults.shapes()) { Sym(PoseitIcons.Timer, "Timer off") }
+            else -> {
+                val photoshoot = timer is TimerOption.Photoshoot
+                val label = if (timer is TimerOption.Delay) "Timer ${timer.seconds} seconds" else "Photoshoot on"
+                FilledTonalButton(
+                    { open = true },
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.semantics { contentDescription = label },
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                ) {
+                    Sym(if (photoshoot) PoseitIcons.BurstMode else PoseitIcons.Timer, null, Modifier.size(20.dp))
+                    Text(timer.shortLabel.orEmpty(), Modifier.padding(start = 6.dp).clearAndSetSemantics {})
                 }
-            item("Off", TimerOption.Off, Icons.Outlined.TimerOff)
-            TimerOption.DELAYS.forEach { s -> item("$s seconds", TimerOption.Delay(s), Icons.Outlined.Timer) }
-            PoseitMenuDivider()
-            PoseitMenuItem("Photoshoot…", leadingIcon = Icons.Outlined.BurstMode, selected = timer is TimerOption.Photoshoot) {
-                open = false
-                onPhotoshoot()
             }
+        }
+        DropdownMenu(open, { open = false }, shape = MaterialTheme.shapes.large) {
+            TimerItem("No timer", timer == TimerOption.Off) { open = false; onTimer(TimerOption.Off) }
+            TimerOption.DELAYS.forEach { s ->
+                TimerItem("$s seconds", timer == TimerOption.Delay(s)) { open = false; onTimer(TimerOption.Delay(s)) }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            TimerItem("Photoshoot", timer is TimerOption.Photoshoot, PoseitIcons.BurstMode) { open = false; onPhotoshoot() }
         }
     }
 }
 
-/**
- * The dock: the camera's bottom cards, fused into one body by the connected-card necks (pass the pose strip and the
- * shutter row as its two children). Over the black surround it is the camera card colour; [overPreview] makes it
- * translucent where a short screen pushes it over the bottom of the preview, so feet stay visible under it.
- */
+/** A tick marks the choice; [icon] shows where there is none. */
 @Composable
-internal fun CameraDock(overPreview: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    ConnectedCardStack(
-        modifier
-            .widthIn(max = DockMaxWidth)
-            .fillMaxWidth(),
-        color = if (overPreview) CameraCardColor.copy(alpha = 0.62f) else CameraCardColor,
-        content = content,
+private fun TimerItem(text: String, selected: Boolean, @DrawableRes icon: Int? = null, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(text, style = MaterialTheme.typography.bodyLarge) },
+        onClick = onClick,
+        modifier = Modifier.semantics { this.selected = selected },
+        leadingIcon = {
+            when {
+                selected -> Sym(PoseitIcons.Check, null, tint = MaterialTheme.colorScheme.primary)
+                icon != null -> Sym(icon, null)
+            }
+        },
     )
 }
 
+// ------------------------------------------------------------------ pose strip
+
+internal val StripNameHeight = 26.sp
+internal val StripPicturesHeight = 76.dp
+private val StripPictureWidth = 49.dp
+private val StripItem = StripPictureWidth + 10.dp
+private val StripFade = 40.dp
+
 /**
- * Horizontal strip: "All poses", a "None" tile (plain camera), then favourites and the current category, as compact
- * pose tiles inset in the dock's first card. The selected tile gets the lavender outline and is scrolled into view.
+ * The poses in a row; the one in the middle is the one to copy. Swiping picks whichever stops in the middle, a tap picks
+ * directly, "All" at the end opens the picker.
+ *
+ * @param showName the name of the current pose over the pictures
+ * @param width of the strip, to centre its pictures
  */
 @Composable
 internal fun PoseStrip(
     poses: List<PoseTemplate>,
-    selectedId: String?,
-    favorites: Set<String>,
-    onSelect: (PoseTemplate?) -> Unit,
-    onOpenAll: () -> Unit,
+    current: PoseTemplate?,
+    showName: Boolean,
+    mirrored: Boolean,
+    currentMirrored: Boolean,
+    width: Dp,
+    onSelect: (PoseTemplate) -> Unit,
+    onAll: () -> Unit,
     modifier: Modifier = Modifier,
-    compact: Boolean = false,
 ) {
-    val tileWidth = if (compact) CompactStripTileWidth else StripTileWidth
-    val listState = rememberLazyListState()
-    LaunchedEffect(selectedId, poses) {
-        val index = if (selectedId == null) 0 else poses.indexOfFirst { it.id == selectedId } + 1
-        if (index >= 0) listState.animateScrollToItem((index - 1).coerceAtLeast(0))
-    }
-    ProvideSurfaceTone(SurfaceTone.Dark) {
-        Row(
-            modifier
-                .fillMaxWidth()
-                .padding(vertical = if (compact) Space.s else Space.s + Space.xs / 2),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            StripActionTile(
-                icon = Icons.Outlined.GridView,
-                label = "All",
-                description = "All poses",
-                selected = false,
-                onClick = onOpenAll,
-                width = tileWidth,
-                modifier = Modifier.padding(start = Space.m),
+    val list = rememberLazyListState()
+    val index = poses.indexOfFirst { it.id == current?.id }
+    FollowSelection(list, index)
+    PickCentred(list) { poses.getOrNull(it)?.let(onSelect) }
+    Column(
+        modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = if (showName) Arrangement.SpaceBetween else Arrangement.Center,
+    ) {
+        if (showName) {
+            Text(
+                current?.name ?: "No pose",
+                Modifier.padding(horizontal = 24.dp),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.width(Space.s))
-            VerticalHairline(Modifier.height(tileWidth))
+        }
+        Box(Modifier.height(StripPicturesHeight)) {
             LazyRow(
-                state = listState,
-                contentPadding = PaddingValues(horizontal = Space.s),
-                horizontalArrangement = Arrangement.spacedBy(Space.s),
-                // A hard margin, not content padding: scrolled tiles clip just inside the card's round corners.
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = Space.xs),
+                Modifier.fillMaxSize(),
+                state = list,
+                contentPadding = PaddingValues(horizontal = (width - StripItem) / 2),
+                verticalAlignment = Alignment.CenterVertically,
+                flingBehavior = rememberSnapFlingBehavior(list, SnapPosition.Center),
             ) {
-                item(key = "none") {
-                    StripActionTile(
-                        icon = Icons.Outlined.Block,
-                        label = "None",
-                        description = "No pose, plain camera",
-                        selected = selectedId == null,
-                        onClick = { onSelect(null) },
-                        width = tileWidth,
-                    )
-                }
                 items(poses, key = { it.id }) { pose ->
-                    val selected = pose.id == selectedId
-                    val source = remember { MutableInteractionSource() }
-                    PoseTile(
-                        pose = pose,
-                        size = PoseTileSize.Compact,
-                        selected = selected,
-                        onDark = true,
-                        interactionSource = source,
-                        modifier = Modifier
-                            .width(tileWidth)
-                            .selectable(selected = selected, interactionSource = source, indication = null, role = Role.Button) { onSelect(pose) }
-                            .semantics { contentDescription = pose.name },
-                    )
+                    val selected = pose.id == current?.id
+                    StripPicture(pose, selected, if (selected) currentMirrored else mirrored) { onSelect(pose) }
                 }
             }
+            AllPosesButton(onAll, Modifier.align(Alignment.CenterEnd))
         }
     }
 }
 
-/**
- * A strip tile that isn't a pose ("All", "None"): the same inset stage tile, with a cream glyph and a tiny capitals
- * label; the lavender outline when selected.
- */
+/** Brings the current pose to the middle: at once when the strip appears, moving after that. */
 @Composable
-private fun StripActionTile(
-    icon: ImageVector,
-    label: String,
-    description: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    width: Dp = StripTileWidth,
-) {
-    Box(
-        modifier
-            .size(width = width, height = width * 4 / 3)
-            .clip(PoseitShapes.Control)
-            .background(PoseitColors.backgroundStage)
-            .then(if (selected) Modifier.border(2.dp, PoseitColors.accent, PoseitShapes.Control) else Modifier)
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics {
-                contentDescription = description
-                this.selected = selected
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, contentDescription = null, tint = PoseitColors.textPrimaryInverted, modifier = Modifier.size(IconSize.standalone))
-            Spacer(Modifier.height(Space.s))
-            // In sp, so it grows with the user's text size; at the very largest sizes it ends in an ellipsis, and the
-            // glyph and the tile's description still say what it does.
-            CapsLabel(
-                label,
-                color = PoseitColors.textSecondaryInverted,
-                style = PoseitType.caps.copy(letterSpacing = PoseitType.caps.letterSpacing * 0.5f),
-                modifier = Modifier.padding(horizontal = 2.dp),
-            )
+private fun FollowSelection(list: LazyListState, index: Int) {
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(index) {
+        if (index < 0) return@LaunchedEffect
+        if (placed) list.animateScrollToItem(index) else list.scrollToItem(index)
+        placed = true
+    }
+}
+
+@Composable
+private fun PickCentred(list: LazyListState, onPick: (Int) -> Unit) {
+    val pick by rememberUpdatedState(onPick)
+    var swiped by remember { mutableStateOf(false) }
+    LaunchedEffect(list) { list.interactionSource.interactions.collect { if (it is DragInteraction.Start) swiped = true } }
+    LaunchedEffect(list) {
+        snapshotFlow { list.isScrollInProgress }.collectLatest { moving ->
+            if (moving || !swiped) return@collectLatest
+            delay(60) // between the finger and the fling the list is still for a moment
+            swiped = false
+            val info = list.layoutInfo
+            val middle = (info.viewportStartOffset + info.viewportEndOffset) / 2
+            info.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2 - middle) }?.let { pick(it.index) }
         }
     }
 }
 
-/** Last photo (opens the gallery), the shutter and the lens switch: the dock's second card. */
 @Composable
-internal fun ShutterRow(
-    lastPhoto: Uri?,
-    sessionActive: Boolean,
-    timer: TimerOption,
-    capturing: Boolean,
-    onGallery: () -> Unit,
-    onShutter: () -> Unit,
-    onFlip: () -> Unit,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false,
-) {
-    ProvideSurfaceTone(SurfaceTone.Dark) {
-        Row(
-            modifier
-                .fillMaxWidth()
-                .padding(horizontal = Space.l, vertical = if (compact) Space.xs + Space.xs / 2 else Space.s),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val side = if (compact) 48.dp else ShutterSideSize
-            GalleryThumb(lastPhoto, onGallery, side)
-            ShutterButton(sessionActive, timer, capturing, onShutter, if (compact) CompactShutterSize else ShutterSize)
-            FlipLensButton(onFlip, side)
-        }
-    }
-}
-
-/** Diameter of the round controls beside the shutter: the floating pill bar's circles. */
-private val ShutterSideSize: Dp = PillBarItemSize
-
-/** Diameter of the shutter. */
-private val ShutterSize: Dp = 72.dp
-
-/** Diameter of the shutter in the compact dock of a short screen. */
-private val CompactShutterSize: Dp = 64.dp
-
-@Composable
-private fun GalleryThumb(lastPhoto: Uri?, onClick: () -> Unit, size: Dp) {
+private fun StripPicture(pose: PoseTemplate, selected: Boolean, mirrored: Boolean, onClick: () -> Unit) {
+    val ring = MaterialTheme.colorScheme.primary
     Box(
         Modifier
-            .size(size)
-            .clip(PoseitShapes.Circle)
-            .background(PoseitColors.backgroundCard)
-            .then(if (lastPhoto != null) Modifier.border(1.5.dp, PoseitColors.cameraContent, PoseitShapes.Circle) else Modifier)
-            .clickable(role = Role.Button, onClickLabel = "Open gallery", onClick = onClick)
-            .semantics { contentDescription = "Open gallery" },
+            .size(StripItem, StripPicturesHeight)
+            .clip(MaterialTheme.shapes.large)
+            .selectable(selected, role = Role.Tab, onClick = onClick)
+            .semantics { contentDescription = pose.name }
+            .then(if (selected) Modifier.border(2.5.dp, ring, MaterialTheme.shapes.large) else Modifier),
         contentAlignment = Alignment.Center,
     ) {
-        if (lastPhoto != null) {
-            AsyncImage(
-                model = lastPhoto,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(3.dp)
-                    .clip(PoseitShapes.Circle),
-            )
-        } else {
-            Icon(PoseitIcons.photos, contentDescription = null, tint = PoseitColors.textPrimaryInverted, modifier = Modifier.size(IconSize.standalone))
-        }
-    }
-}
-
-/**
- * The shutter: a cream ring around a cream disc. It shows the self-timer delay (or the photoshoot count) as a
- * numeral, and an ink stop square while a timer or photoshoot runs.
- */
-@Composable
-private fun ShutterButton(sessionActive: Boolean, timer: TimerOption, capturing: Boolean, onClick: () -> Unit, size: Dp) {
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        if (pressed || capturing) 0.88f else 1f,
-        PoseitMotion.standard(PoseitMotion.FAST),
-        label = "shutterScale",
-    )
-    val description = when {
-        sessionActive -> if (timer is TimerOption.Photoshoot) "Stop photoshoot" else "Stop timer"
-        timer != TimerOption.Off -> "Start timer"
-        else -> "Take photo"
-    }
-    Box(
-        Modifier
-            .size(size)
-            .border(3.dp, PoseitColors.cameraContent, PoseitShapes.Circle)
-            .padding(6.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(PoseitShapes.Circle)
-            .background(PoseitColors.cameraContent)
-            .clickable(
-                interactionSource = interaction,
-                indication = ripple(color = PoseitColors.textPrimary),
-                role = Role.Button,
-                onClickLabel = description,
-                onClick = onClick,
-            )
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        when {
-            sessionActive -> Box(
-                Modifier
-                    .size(22.dp)
-                    .background(PoseitColors.textPrimary, PoseitShapes.Inner),
-            )
-            timer.shortLabel != null -> {
-                // Inside the fixed shutter graphic: sized in dp so it always fits the disc.
-                val size = with(LocalDensity.current) { 18.dp.toSp() }
-                Text(
-                    timer.shortLabel.orEmpty(),
-                    color = PoseitColors.textPrimary,
-                    style = PoseitType.numeral(size),
-                    maxLines = 1,
-                    overflow = TextOverflow.Clip,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun FlipLensButton(onClick: () -> Unit, size: Dp) {
-    var turns by remember { mutableFloatStateOf(0f) }
-    val rotation by animateFloatAsState(
-        turns * 180f,
-        PoseitMotion.standard(PoseitMotion.SLOW),
-        label = "flipRotation",
-    )
-    // An inset stage disc like the gallery button; only the glyph turns.
-    Box(
-        Modifier
-            .size(size)
-            .clip(PoseitShapes.Circle)
-            .background(PoseitColors.backgroundCard)
-            .clickable(role = Role.Button, onClickLabel = "Switch camera") {
-                turns += 1f
-                onClick()
-            }
-            .semantics { contentDescription = "Switch camera" },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            Icons.Outlined.Cameraswitch,
-            contentDescription = null,
-            tint = PoseitColors.textPrimaryInverted,
-            modifier = Modifier
-                .size(IconSize.standalone)
-                .graphicsLayer { rotationY = rotation },
+        PoseImage(
+            pose,
+            Modifier.size(StripPictureWidth, StripPicturesHeight - 10.dp),
+            shape = MaterialTheme.shapes.medium,
+            mirrored = mirrored,
+            label = null,
         )
     }
 }
+
+/** Stays at the end of the strip; the pictures fade out before it. */
+@Composable
+private fun AllPosesButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val behind = MaterialTheme.colorScheme.scrim
+    Row(modifier) {
+        Spacer(Modifier.size(StripFade, StripPicturesHeight).background(Brush.horizontalGradient(0f to behind.copy(alpha = 0f), 0.75f to behind)))
+        Surface(color = behind) {
+            Surface(
+                onClick = onClick,
+                modifier = Modifier.padding(end = 12.dp, top = 5.dp, bottom = 5.dp).size(56.dp, StripPicturesHeight - 10.dp)
+                    .semantics { contentDescription = "All poses" },
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Sym(PoseitIcons.GridView, null)
+                    Text("All", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+}
+
+// ------------------------------------------------------------------ shutter row
+
+@Composable
+internal fun ShutterRow(
+    lastPhoto: Uri?,
+    running: Boolean,
+    timer: TimerOption,
+    capturing: Boolean,
+    enabled: Boolean,
+    matched: Boolean,
+    frames: CameraFrames,
+    onPhotos: () -> Unit,
+    onShutter: () -> Unit,
+    onFlipLens: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().height(ShutterRowHeight),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LastPhotoButton(lastPhoto, enabled = !capturing, onPhotos)
+        Shutter(running, timer, capturing, enabled, matched, frames, onShutter)
+        FilledTonalIconButton(onFlipLens, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp), enabled = !capturing) {
+            Sym(PoseitIcons.Cameraswitch, "Switch camera")
+        }
+    }
+}
+
+@Composable
+private fun LastPhotoButton(photo: Uri?, enabled: Boolean, onClick: () -> Unit) {
+    if (photo == null) {
+        FilledTonalIconButton(onClick, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp), enabled = enabled) {
+            Sym(PoseitIcons.PhotoLibrary, "Your photos")
+        }
+    } else {
+        Surface(
+            onClick,
+            Modifier.size(56.dp).semantics { contentDescription = "Your photos" },
+            enabled = enabled,
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) { AsyncImage(photo, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    }
+}
+
+/**
+ * The shutter. The ring round it fills as the pose comes closer and turns green when it matches; then it runs down with
+ * the countdown.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Shutter(
+    running: Boolean,
+    timer: TimerOption,
+    capturing: Boolean,
+    enabled: Boolean,
+    matched: Boolean,
+    frames: CameraFrames,
+    onClick: () -> Unit,
+) {
+    val fill = remember { Animatable(0f) }
+    LaunchedEffect(frames) {
+        snapshotFlow {
+            when (val c = frames.capture.value) {
+                is CaptureState.Countdown -> 1f - c.progress
+                is CaptureState.Holding -> 1f
+                else -> (frames.score.value ?: 0) / 100f
+            }
+        }.collectLatest { fill.animateTo(it, spring(stiffness = RING_STIFFNESS)) }
+    }
+    val ring by animateColorAsState(if (matched) PoseitTheme.extra.success else MaterialTheme.colorScheme.primary, label = "ring")
+    Box(contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(
+            progress = { fill.value },
+            modifier = Modifier.size(88.dp).clearAndSetSemantics {},
+            color = ring,
+            strokeWidth = 5.dp,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            gapSize = 0.dp,
+        )
+        val label = when {
+            running -> if (timer is TimerOption.Photoshoot) "Stop the photoshoot" else "Stop the timer"
+            timer == TimerOption.Off -> "Take a photo"
+            else -> "Start the timer"
+        }
+        FilledIconButton(
+            onClick = onClick,
+            shapes = IconButtonDefaults.shapes(shape = CircleShape, pressedShape = MaterialTheme.shapes.large),
+            modifier = Modifier.size(64.dp).semantics {
+                contentDescription = label
+                if (matched) stateDescription = "The pose matches"
+            },
+            enabled = enabled && !capturing,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.onSurface,
+                contentColor = MaterialTheme.colorScheme.surface,
+                disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                disabledContentColor = MaterialTheme.colorScheme.surface,
+            ),
+        ) {
+            when {
+                capturing -> LoadingIndicator(Modifier.size(40.dp), color = MaterialTheme.colorScheme.surface)
+                running -> Sym(PoseitIcons.StopFill, null, Modifier.size(36.dp))
+                timer.shortLabel != null -> Text(timer.shortLabel.orEmpty(), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
+/** Slow enough to hide the jitter of a score that changes with every frame. */
+private const val RING_STIFFNESS = 80f

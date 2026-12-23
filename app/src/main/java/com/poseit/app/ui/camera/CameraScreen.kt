@@ -8,51 +8,26 @@ import androidx.camera.view.PreviewView
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -60,67 +35,56 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.poseit.app.appContainer
+import com.poseit.app.camera.Lens
+import com.poseit.app.camera.SceneAspect
 import com.poseit.app.input.HardwareKeys
-import com.poseit.app.pose.PoseCategory
-import com.poseit.app.pose.PoseTemplate
-import com.poseit.app.ui.components.PoseitSnackbarHost
-import com.poseit.app.ui.components.ProvideSurfaceTone
-import com.poseit.app.ui.theme.LightSystemBarIcons
-import com.poseit.app.ui.theme.LightSystemBarIconsEffect
-import com.poseit.app.ui.theme.PoseitColors
-import com.poseit.app.ui.theme.PoseitMotion
-import com.poseit.app.ui.theme.PoseitShapes
-import com.poseit.app.ui.theme.Space
-import com.poseit.app.ui.theme.SurfaceTone
+import com.poseit.app.pose.coach.CaptureState
+import com.poseit.app.pose.library.BuiltInPoses
+import com.poseit.app.pose.match.HintKind
+import com.poseit.app.ui.openAppSettings
+import com.poseit.app.ui.theme.PoseitDarkTheme
+import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.abs
 
 /**
- * The live pose-guide camera. [initialPoseId] null = last used / first pose; [initialMirrored] starts that pose
- * mirrored (the pose detail screen's Mirror toggle).
+ * The camera: copy a pose, get coached, have the photo taken.
+ *
+ * @param initialPoseId null for the pose used last, or the first one
+ * @param initialMirrored starts that pose flipped, as it was on its page
  */
 @Composable
-fun CameraScreen(initialPoseId: String?, onBack: () -> Unit, onOpenGallery: () -> Unit, initialMirrored: Boolean = false) {
-    // Sheets and dialogs opened from the camera sit over the black surround: give their windows white bar icons.
-    LightSystemBarIcons { CameraScreenContent(initialPoseId, onBack, onOpenGallery, initialMirrored) }
-}
-
-@Composable
-private fun CameraScreenContent(initialPoseId: String?, onBack: () -> Unit, onOpenGallery: () -> Unit, initialMirrored: Boolean) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(PoseitColors.backgroundCamera),
-    ) {
-        CameraPermissionGate(onBack = onBack) {
-            // Only once the black camera UI shows: the permission rationale is on light paper and keeps dark icons.
-            CameraWindowEffects()
-            val context = LocalContext.current
-            val vm: CameraViewModel = viewModel(
-                factory = remember(initialPoseId, initialMirrored) { CameraViewModel.factory(context, initialPoseId, initialMirrored) },
-            )
-            CameraContent(vm, onBack, onOpenGallery)
-        }
+fun CameraScreen(initialPoseId: String?, initialMirrored: Boolean, onBack: () -> Unit, onOpenGallery: () -> Unit) = PoseitDarkTheme {
+    val context = LocalContext.current
+    val picture = remember(initialPoseId) { initialPoseId?.let(BuiltInPoses::byId) ?: BuiltInPoses.all.first() }
+    CameraPermissionGate(picture, onBack) {
+        KeepScreenOn()
+        val vm: CameraViewModel = viewModel(
+            factory = remember(initialPoseId, initialMirrored) { CameraViewModel.factory(context, initialPoseId, initialMirrored) },
+        )
+        LiveCamera(vm, onBack, onOpenGallery)
     }
 }
 
-/** Light system-bar icons on the black camera UI, and keep the screen on (hands-free shooting). */
+/** The phone stands on a shelf and nobody touches it for minutes. */
 @Composable
-private fun CameraWindowEffects() {
-    LightSystemBarIconsEffect()
+private fun KeepScreenOn() {
     val view = LocalView.current
     DisposableEffect(view) {
-        val keepOn = view.keepScreenOn
+        val before = view.keepScreenOn
         view.keepScreenOn = true
-        onDispose { view.keepScreenOn = keepOn }
+        onDispose { view.keepScreenOn = before }
     }
 }
 
+/** Connects the view model and the camera to [CameraContent]. */
 @Composable
-private fun CameraContent(vm: CameraViewModel, onBack: () -> Unit, onOpenGallery: () -> Unit) {
+private fun LiveCamera(vm: CameraViewModel, onBack: () -> Unit, onOpenGallery: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -129,112 +93,78 @@ private fun CameraContent(vm: CameraViewModel, onBack: () -> Unit, onOpenGallery
     val settings by vm.settings.collectAsStateWithLifecycle()
     val poses by vm.poses.collectAsStateWithLifecycle()
     val favorites by vm.favorites.collectAsStateWithLifecycle()
+    val coaching by vm.coaching.collectAsStateWithLifecycle()
+    val countdown by vm.countdown.collectAsStateWithLifecycle()
+    val session by vm.session.collectAsStateWithLifecycle()
     val hasFlash by vm.hasFlash.collectAsStateWithLifecycle()
     val maxZoom by vm.maxZoom.collectAsStateWithLifecycle()
     val exposureRange by vm.exposureRange.collectAsStateWithLifecycle()
-    val exposureStep by vm.exposureStepEv.collectAsStateWithLifecycle()
-    val session by vm.session.collectAsStateWithLifecycle()
+    // The lens in use, which is the other one when the wanted one doesn't exist. The preview is mirrored by this one.
+    val lens by vm.camera.lens.collectAsStateWithLifecycle()
+    val aboutToShoot by remember(vm) { vm.capture.map { it.isAutomatic }.distinctUntilChanged() }.collectAsStateWithLifecycle(false)
+    val frames = CameraFrames(
+        live = vm.live.collectAsStateWithLifecycle(),
+        transform = vm.transform.collectAsStateWithLifecycle(),
+        tilt = vm.tilt.collectAsStateWithLifecycle(),
+        score = vm.scorePercent.collectAsStateWithLifecycle(),
+        capture = vm.capture.collectAsStateWithLifecycle(),
+    ).let { remember(vm) { it } }
 
     val snackbar = remember { SnackbarHostState() }
-    val flashAlpha = remember { Animatable(0f) }
-    var showQuickSettings by rememberSaveable { mutableStateOf(false) }
-    var showAllPoses by rememberSaveable { mutableStateOf(false) }
-    var showTips by rememberSaveable { mutableStateOf(false) }
-    var showPhotoshoot by rememberSaveable { mutableStateOf(false) }
-
-    fun showMessage(text: String, actionLabel: String? = null, onAction: () -> Unit = {}) {
+    fun showMessage(text: String, action: String? = null, onAction: () -> Unit = {}) {
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
-            val result = snackbar.showSnackbar(text, actionLabel = actionLabel, duration = SnackbarDuration.Short)
-            if (result == SnackbarResult.ActionPerformed) onAction()
+            if (snackbar.showSnackbar(text, action, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) onAction()
         }
     }
 
-    // ---- storage permission (Android 9 and below only)
-    var shutterAfterStorageGrant by remember { mutableStateOf(false) }
+    // ---- saving photos on Android 9 and older needs a permission
+    var shootWhenAllowed by remember { mutableStateOf(false) }
     val (storage, requestStorage) = rememberPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) { granted ->
-        if (granted && shutterAfterStorageGrant) vm.onShutterPressed()
-        if (!granted) showMessage("Poseit needs storage access to save photos on this Android version")
-        shutterAfterStorageGrant = false
+        if (granted && shootWhenAllowed) vm.onShutterPressed()
+        if (!granted) showMessage("Photos can't be saved without storage access")
+        shootWhenAllowed = false
     }
     fun askStorage(thenShoot: Boolean) {
-        if (storage.permanentlyDenied) {
+        if (storage.deniedForGood) {
             showMessage("Allow storage access to save photos", "Open settings") { context.openAppSettings() }
         } else {
-            shutterAfterStorageGrant = thenShoot
+            shootWhenAllowed = thenShoot
             requestStorage()
         }
     }
-    LaunchedEffect(Unit) {
-        if (context.needsLegacyStoragePermission() && !storage.askedBefore) askStorage(thenShoot = false)
-    }
-    // Without it the view model keeps auto-capture and the hand-raise trigger off; say so instead of failing silently.
-    val storageBlocked = Build.VERSION.SDK_INT <= Build.VERSION_CODES.P && !storage.granted
+    LaunchedEffect(Unit) { if (context.needsLegacyStoragePermission() && !storage.askedBefore) askStorage(thenShoot = false) }
 
-    val onShutter: () -> Unit = {
-        if (session == null && context.needsLegacyStoragePermission()) askStorage(thenShoot = true) else vm.onShutterPressed()
-    }
-    val currentShutter by rememberUpdatedState(onShutter)
-    val currentOpenGallery by rememberUpdatedState(onOpenGallery)
-
-    // ---- lifecycle: detection + volume-key shutter only while RESUMED
-    DisposableEffect(lifecycleOwner, vm) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> {
-                    HardwareKeys.captureVolumeKeys = true
-                    vm.setActive(true)
-                }
-                Lifecycle.Event.ON_PAUSE -> {
-                    HardwareKeys.captureVolumeKeys = false
-                    vm.setActive(false)
-                }
-                else -> Unit
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose {
-            lifecycleOwner.lifecycle.removeObserver(observer)
-            HardwareKeys.captureVolumeKeys = false
-            vm.setActive(false)
+    // ---- the shutter: on screen, or a volume key (also a selfie stick or remote)
+    var takenByHand by rememberTakenByHand(ui, countdown)
+    fun shoot(byHand: Boolean) {
+        if (session == null && context.needsLegacyStoragePermission()) {
+            askStorage(thenShoot = true)
+        } else {
+            takenByHand = byHand && session == null && ui.timer == TimerOption.Off
+            vm.onShutterPressed()
         }
     }
-    LaunchedEffect(Unit) { HardwareKeys.shutter.collect { currentShutter() } }
 
-    // ---- one-shot events
+    ActiveWhileResumed(vm, lifecycleOwner)
+
+    val flash = remember { Animatable(0f) }
     LaunchedEffect(vm) {
         vm.events.collect { event ->
             when (event) {
-                // With the countdown, the camera's one orchestrated moment: a crisp white flash that decays fast.
                 CameraEvent.Flash -> launch {
-                    flashAlpha.snapTo(0.85f)
-                    flashAlpha.animateTo(0f, tween(durationMillis = 280, easing = LinearOutSlowInEasing))
+                    flash.snapTo(0.85f)
+                    flash.animateTo(0f, tween(durationMillis = 280, easing = LinearOutSlowInEasing))
                 }
-                is CameraEvent.PhotoSaved -> showMessage("Saved to Pictures/Poseit", "View") { currentOpenGallery() }
                 is CameraEvent.Message -> showMessage(event.text)
-                // A grant then takes the photo the coach wanted to take.
                 CameraEvent.RequestStoragePermission -> askStorage(thenShoot = true)
+                // The photo itself shows it was saved: in the review, or beside the shutter during a photoshoot.
+                is CameraEvent.PhotoSaved -> Unit
             }
         }
     }
 
-    // ---- pose pill for ~4 s after a pose change
-    var pillVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(ui.pose?.id) {
-        pillVisible = ui.pose != null
-        if (pillVisible) {
-            delay(POSE_PILL_MILLIS)
-            pillVisible = false
-        }
-    }
-
-    // ---- strip contents: favourites + current category
-    var stripCategory by rememberSaveable { mutableStateOf(PoseCategory.STANDING) }
-    LaunchedEffect(ui.pose) { ui.pose?.let { stripCategory = it.stripCategory } }
-    val stripPoses = remember(poses, favorites, stripCategory, ui.pose) {
-        buildStripPoses(poses, favorites, stripCategory, ui.pose)
-    }
-
+    // ---- the camera itself
     val previewView = remember {
         PreviewView(context).apply {
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -242,300 +172,136 @@ private fun CameraContent(vm: CameraViewModel, onBack: () -> Unit, onOpenGallery
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
     }
-    CameraBinding(vm, previewView, lifecycleOwner, ui)
+    var attempt by remember { mutableIntStateOf(0) }
+    CameraBinding(vm, previewView, lifecycleOwner, ui.lens, ui.aspect, attempt)
 
-    Column(Modifier.fillMaxSize()) {
-        CameraTopBar(
-            flash = ui.flash,
-            hasFlash = hasFlash,
-            grid = settings.grid,
-            aspect = ui.aspect,
-            timer = ui.timer,
-            onBack = onBack,
-            onFlash = vm::cycleFlash,
-            onGrid = vm::cycleGrid,
-            onAspect = { vm.setAspect(ui.aspect.next()) },
-            onTimer = vm::setTimer,
-            onPhotoshoot = { showPhotoshoot = true },
-            onQuickSettings = { showQuickSettings = true },
-        )
-        BoxWithConstraints(
-            Modifier
-                .fillMaxWidth()
-                .weight(1f),
-        ) {
-            val density = LocalDensity.current
-            var controlsHeightPx by remember { mutableIntStateOf(0) }
-            val controlsHeight = with(density) { controlsHeightPx.toDp() }
-            // The viewfinder is a card like the bars around it: 8dp from the sides and below the top bar card.
-            val edge = Space.edge
-            val ratio = ui.aspect.ratio
-            val previewWidth = min(maxWidth - edge * 2, (maxHeight - edge) * ratio)
-            val previewHeight = previewWidth / ratio
-            val free = maxHeight - edge - controlsHeight
-            // Centre the preview above the dock when it fits; otherwise top-align it and let the dock overlap it.
-            val previewTop = edge + if (previewHeight <= free) (free - previewHeight) / 2 else 0.dp
-            val dockTop = maxHeight - controlsHeight + edge
-            // A short screen gets the compact dock (smaller tiles and shutter), so more of the preview stays clear.
-            val compactDock = maxHeight < CompactDockBelow
-            val dockOverPreview = controlsHeightPx > 0 && previewTop + previewHeight > dockTop + 1.dp
+    // Null until the settings are read, so the card doesn't flash up for someone who has seen it.
+    val tipSeen by produceState<Boolean?>(null) { context.appContainer.settingsRepository.settings.collect { value = it.cameraTipSeen } }
 
-            Box(
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .offset(y = previewTop)
-                    .width(previewWidth)
-                    .aspectRatio(ratio)
-                    .clip(PoseitShapes.Card)
-                    .background(PoseitColors.backgroundCamera),
-            ) {
-                AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
-                PoseOverlay(
-                    vm = vm,
-                    ui = ui,
-                    settings = settings,
-                    onTapFocus = { p -> safely { vm.camera.focusAt(previewView, p.x, p.y) } },
-                )
-                PreviewHud(
-                    vm = vm,
-                    ui = ui,
-                    session = session,
-                    pillVisible = pillVisible,
-                    storageBlocked = storageBlocked,
-                    onOpenTips = { showTips = true },
-                    onAllowStorage = { askStorage(thenShoot = false) },
-                    // Where the dock covers the bottom of the preview, the rail and notices centre above it.
-                    bottomInset = if (dockOverPreview) previewTop + previewHeight - dockTop else 0.dp,
-                )
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = flashAlpha.value }
-                        .background(PoseitColors.cameraContent),
-                )
-            }
-
-            Column(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .onSizeChanged { controlsHeightPx = it.height }
-                    // Makes the whole dock area a hit target (without consuming anything), so touches in its gaps and
-                    // margins don't fall through to the preview below (tap-to-focus, dragging the guide).
-                    .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
-                    .navigationBarsPadding()
-                    .padding(start = edge, end = edge, top = edge, bottom = edge),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                CameraDock(overPreview = dockOverPreview) {
-                    PoseStrip(
-                        poses = stripPoses,
-                        selectedId = ui.pose?.id,
-                        favorites = favorites,
-                        onSelect = vm::selectPose,
-                        onOpenAll = { showAllPoses = true },
-                        compact = compactDock,
-                    )
-                    ShutterRow(
-                        lastPhoto = ui.lastPhoto,
-                        sessionActive = session != null,
-                        timer = ui.timer,
-                        capturing = ui.capturing,
-                        onGallery = onOpenGallery,
-                        onShutter = onShutter,
-                        onFlip = vm::flipLens,
-                        compact = compactDock,
-                    )
-                }
-            }
-
-            PoseitSnackbarHost(
-                snackbar,
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = controlsHeight),
-            )
+    val showTip = tipSeen == false && ui.hasPose && ui.cameraError == null
+    val volumeKey by rememberUpdatedState {
+        when {
+            ui.review != null -> vm.closeReview()
+            // The card lies over the shutter.
+            !showTip -> shoot(byHand = false)
         }
     }
+    LaunchedEffect(Unit) { HardwareKeys.shutter.collect { volumeKey() } }
 
-    if (showQuickSettings) {
-        QuickSettingsSheet(
-            settings = settings,
-            ui = ui,
-            maxZoom = maxZoom,
-            exposureRange = exposureRange,
-            exposureStepEv = exposureStep,
-            onUpdateSettings = vm::updateSettings,
-            onAudience = vm::setAudienceMode,
-            onHandRaise = vm::setHandRaiseEnabled,
-            onZoom = vm::setZoom,
-            onExposure = vm::setExposure,
-            onDismiss = { showQuickSettings = false },
+    val currentBack by rememberUpdatedState(onBack)
+    val currentGallery by rememberUpdatedState(onOpenGallery)
+    val currentShoot by rememberUpdatedState(::shoot)
+    val currentAskStorage by rememberUpdatedState(::askStorage)
+    val actions = remember(vm, previewView) {
+        CameraActions(
+            back = { currentBack() },
+            openPhotos = { currentGallery() },
+            shutter = { currentShoot(true) },
+            flipLens = vm::flipLens,
+            cycleFlash = vm::cycleFlash,
+            setTimer = vm::setTimer,
+            selectPose = vm::selectPose,
+            setZoom = vm::setZoom,
+            pinchZoom = vm::zoomBy,
+            focus = { safely { vm.camera.focusAt(previewView, it.x, it.y) } },
+            moveGuide = vm::updateTransform,
+            fitGuide = { vm.setAutoFit(true) },
+            flipPose = vm::togglePoseMirror,
+            matchBackground = vm::toggleSceneLock,
+            changeSettings = vm::updateSettings,
+            setAudience = vm::setAudienceMode,
+            setHandRaise = vm::setHandRaiseEnabled,
+            setExposure = vm::setExposure,
+            setAspect = vm::setAspect,
+            dismissTip = { vm.updateSettings { it.copy(cameraTipSeen = true) } },
+            allowStorage = { currentAskStorage(false) },
+            retryCamera = { attempt++ },
+            setPaused = { vm.setPaused(it) },
+            keepPhoto = vm::closeReview,
+            retakePhoto = vm::deleteReviewed,
+            sharePhoto = { uri -> safely { context.startActivity(context.appContainer.photoRepository.shareIntent(uri)) } },
         )
     }
-    if (showAllPoses) {
-        AllPosesSheet(
+
+    CameraContent(
+        state = CameraScreenState(
+            ui = ui,
+            settings = settings,
             poses = poses,
             favorites = favorites,
-            selected = ui.pose,
-            onSelect = {
-                vm.selectPose(it)
-                showAllPoses = false
-            },
-            onToggleFavorite = vm::toggleFavorite,
-            onDismiss = { showAllPoses = false },
-        )
-    }
-    val tipsPose = ui.pose
-    LaunchedEffect(tipsPose == null) { if (tipsPose == null) showTips = false }
-    if (showTips && tipsPose != null) {
-        PoseTipsSheet(
-            pose = tipsPose,
-            favorite = tipsPose.id in favorites,
-            onToggleFavorite = { vm.toggleFavorite(tipsPose.id) },
-            onDismiss = { showTips = false },
-            mirrored = ui.poseMirrored,
-        )
-    }
-    if (showPhotoshoot) {
-        PhotoshootDialog(
-            initial = ui.timer as? TimerOption.Photoshoot,
-            onConfirm = {
-                vm.setTimer(it)
-                showPhotoshoot = false
-            },
-            onDismiss = { showPhotoshoot = false },
-        )
-    }
+            coaching = coaching,
+            matched = aboutToShoot || coaching.hint?.kind == HintKind.PERFECT,
+            countdown = countdown,
+            session = session,
+            mirrored = lens == Lens.FRONT,
+            hasFlash = hasFlash,
+            zoomRange = 1f..maxZoom.coerceAtLeast(1f),
+            exposureRange = exposureRange,
+            showTip = showTip,
+            storageBlocked = Build.VERSION.SDK_INT <= Build.VERSION_CODES.P && !storage.granted,
+            handsFree = !takenByHand,
+        ),
+        frames = frames,
+        actions = actions,
+        snackbar = snackbar,
+        flash = { flash.value },
+    ) { AndroidView({ previewView }, Modifier.fillMaxSize()) }
 }
 
-/** Everything drawn as Compose UI on top of the preview (badges, hints, rail, countdown). */
+/**
+ * Whether the photo being taken or shown was taken with a finger on this phone, which then stays near it. Every photo
+ * starts without: over as soon as nothing is taken or shown any more, whether it was kept, taken again or failed.
+ */
 @Composable
-private fun PreviewHud(
-    vm: CameraViewModel,
-    ui: CameraUiState,
-    session: SessionInfo?,
-    pillVisible: Boolean,
-    storageBlocked: Boolean,
-    onOpenTips: () -> Unit,
-    onAllowStorage: () -> Unit,
-    bottomInset: Dp = 0.dp,
-) {
-    // Collected here so hint / countdown changes only recompose the HUD.
-    val coaching by vm.coaching.collectAsStateWithLifecycle()
-    val countdown by vm.countdown.collectAsStateWithLifecycle()
-    // The HUD is a dark area: shared components inside pick their on-dark colours.
-    ProvideSurfaceTone(SurfaceTone.Dark) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .padding(bottom = bottomInset)
-                .padding(Space.m),
-        ) {
-            // The pose card and the top-left notices share the top edge, so they take turns: the photoshoot counter wins,
-            // then the pose card (for a few seconds after a pose change), then the detector notice.
-            val photoshoot = session != null && session.isPhotoshoot
-            val showPill = pillVisible && !photoshoot
-            when {
-                photoshoot -> ShotCounter(session!!, vm::stopSession, Modifier.align(Alignment.TopStart))
-                // In the corner, clear of the guide figure; the score badge shows a warning glyph too.
-                ui.detectorError != null && ui.hasPose -> AnimatedVisibility(
-                    visible = !showPill,
-                    enter = fadeIn(PoseitMotion.standard(PoseitMotion.MEDIUM)),
-                    exit = fadeOut(tween(PoseitMotion.FAST, easing = PoseitMotion.EaseExit)),
-                    modifier = Modifier.align(Alignment.TopStart),
-                ) { DetectorNotice() }
+internal fun rememberTakenByHand(ui: CameraUiState, countdown: Int?): MutableState<Boolean> {
+    val byHand = remember { mutableStateOf(false) }
+    val over = !ui.capturing && ui.review == null
+    LaunchedEffect(over) { if (over) byHand.value = false }
+    // A tap that fails at once can begin and end within one frame, which the line above never sees.
+    LaunchedEffect(countdown) { if (countdown != null) byHand.value = false }
+    return byHand
+}
+
+/** The pose matches and the photo comes by itself; a timer counts down whatever the pose is. */
+private val CaptureState.isAutomatic: Boolean
+    get() = this is CaptureState.Holding || (this is CaptureState.Countdown && !manual)
+
+/** Coaching and the volume keys work only while the screen is in front. */
+@Composable
+private fun ActiveWhileResumed(vm: CameraViewModel, lifecycleOwner: LifecycleOwner) {
+    DisposableEffect(lifecycleOwner, vm) {
+        fun set(active: Boolean) {
+            HardwareKeys.captureVolumeKeys = active
+            vm.setActive(active)
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> set(true)
+                Lifecycle.Event.ON_PAUSE -> set(false)
+                else -> Unit
             }
-            if (ui.hasPose) {
-                ScoreBadge(vm, ui.detectorReady, ui.detectorError, Modifier.align(Alignment.TopEnd))
-            }
-            PosePill(
-                pose = ui.pose,
-                visible = showPill,
-                onClick = onOpenTips,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(horizontal = ScoreBadgeSize + Space.s),
-            )
-            Column(
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = ScoreBadgeSize + Space.l),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(Space.s),
-            ) {
-                if (ui.hasPose && countdown == null) HintBanner(coaching.hint)
-                LightingChip(hint = coaching.lighting.takeIf { countdown == null })
-                if (storageBlocked) {
-                    // Persistent, so kept clear of the ToolRail on the right edge (the hint banner above may overlap
-                    // it briefly; this notice stays up for as long as storage is denied).
-                    CameraErrorNotice(
-                        STORAGE_BLOCKED_NOTICE,
-                        Modifier
-                            .padding(horizontal = CameraControlSize + Space.s)
-                            .clip(PoseitShapes.Control)
-                            .clickable(onClickLabel = "Allow storage access", onClick = onAllowStorage),
-                    )
-                }
-            }
-            RailSlot(clearTop = if (ui.hasPose) ScoreBadgeSize + Space.s else 0.dp) {
-                ToolRail(
-                    ui = ui,
-                    onTips = onOpenTips,
-                    onToggleLock = vm::toggleOverlayLock,
-                    onToggleMirror = vm::togglePoseMirror,
-                    onOverlayMode = vm::setOverlayMode,
-                    onToggleSceneLock = vm::toggleSceneLock,
-                )
-            }
-            // Kept clear of the tool rail on the right edge.
-            ui.cameraError?.let {
-                CameraErrorNotice(it, Modifier.align(Alignment.Center).padding(horizontal = CameraControlSize + Space.s))
-            }
-            CountdownNumber(countdown, Modifier.align(Alignment.Center))
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            set(false)
         }
     }
 }
 
 /**
- * Places the tool rail on the right edge: centred on the HUD while that keeps it below the score badge
- * ([clearTop]), else centred in the space under the badge, else (a short screen) right under the badge.
+ * Binds the camera once the preview has its final size, again when the lens, the shape or [attempt] changes, and lets go
+ * of it when the screen leaves.
  */
 @Composable
-private fun RailSlot(clearTop: Dp, content: @Composable () -> Unit) {
-    Layout(content, Modifier.fillMaxSize()) { measurables, constraints ->
-        val top = clearTop.roundToPx()
-        val rail = measurables.first().measure(Constraints(maxWidth = constraints.maxWidth))
-        layout(constraints.maxWidth, constraints.maxHeight) {
-            val height = constraints.maxHeight
-            val centred = (height - rail.height) / 2
-            val below = height - top
-            val y = when {
-                centred >= top -> centred
-                rail.height <= below -> top + (below - rail.height) / 2
-                else -> top
-            }
-            rail.place(constraints.maxWidth - rail.width, y)
-        }
-    }
-}
-
-/**
- * Binds the camera once the PreviewView has its final size; rebinds on lens / aspect change and unbinds when
- * the screen leaves composition.
- */
-@Composable
-private fun CameraBinding(vm: CameraViewModel, previewView: PreviewView, lifecycleOwner: LifecycleOwner, ui: CameraUiState) {
-    val lens = ui.lens
-    val aspect = ui.aspect
-    LaunchedEffect(previewView, lifecycleOwner, lens, aspect) {
+private fun CameraBinding(vm: CameraViewModel, previewView: PreviewView, lifecycleOwner: LifecycleOwner, lens: Lens, aspect: SceneAspect, attempt: Int) {
+    LaunchedEffect(previewView, lifecycleOwner, lens, aspect, attempt) {
         previewView.awaitLayout(aspect.ratio)
         try {
-            // Each binding tags its frames with its own aspect, so frames still arriving from the old binding after
-            // an aspect switch are never mapped into the new scene.
+            // Each binding tags its frames with its own shape: frames of the old binding may still arrive after a change.
             vm.camera.bind(lifecycleOwner, previewView, lens, aspect) { bitmap, timestampMs -> vm.onFrame(bitmap, timestampMs, aspect) }
             vm.onCameraBound()
-            // Some devices finish opening the camera asynchronously: apply flash/zoom/exposure once more.
+            // Some phones finish opening the camera later: apply flash, zoom and brightness once more.
             delay(REAPPLY_DELAY_MILLIS)
             vm.onCameraBound()
         } catch (e: CancellationException) {
@@ -544,35 +310,14 @@ private fun CameraBinding(vm: CameraViewModel, previewView: PreviewView, lifecyc
             vm.onCameraError(e)
         }
     }
-    DisposableEffect(previewView) {
-        onDispose { safely { vm.camera.unbind() } }
-    }
+    DisposableEffect(previewView) { onDispose { safely { vm.camera.unbind() } } }
 }
 
-/** Waits (at most ~0.8 s) until the view is laid out with the requested aspect ratio. */
-private suspend fun View.awaitLayout(targetAspect: Float) {
+/** Waits (at most 0.8 s) until the view is laid out in the wanted shape. */
+private suspend fun View.awaitLayout(ratio: Float) {
     withTimeoutOrNull(800L) {
-        while (!(isLaidOut && width > 0 && height > 0 && abs(width.toFloat() / height - targetAspect) < 0.03f)) {
-            withFrameNanos { }
-        }
+        while (!(isLaidOut && width > 0 && height > 0 && abs(width.toFloat() / height - ratio) < 0.03f)) withFrameNanos { }
     }
 }
 
-/** Favourites first, then the strip category; the current pose is always included. */
-internal fun buildStripPoses(
-    all: List<PoseTemplate>,
-    favorites: Set<String>,
-    category: PoseCategory,
-    current: PoseTemplate?,
-): List<PoseTemplate> {
-    val list = (all.filter { it.id in favorites } + all.filter { it.stripCategory == category }).distinctBy { it.id }
-    return if (current != null && list.none { it.id == current.id }) listOf(current) + list else list
-}
-
-private const val POSE_PILL_MILLIS = 4000L
-
-/** Below this height under the top bar, the dock goes compact. */
-private val CompactDockBelow = 600.dp
 private const val REAPPLY_DELAY_MILLIS = 600L
-internal const val STORAGE_BLOCKED_NOTICE =
-    "Allow storage access to save photos. Auto-capture and hand-raise are paused until then."

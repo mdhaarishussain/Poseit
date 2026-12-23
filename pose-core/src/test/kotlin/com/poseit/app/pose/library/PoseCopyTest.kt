@@ -1,6 +1,7 @@
 package com.poseit.app.pose.library
 
 import com.poseit.app.pose.PoseCategory
+import com.poseit.app.pose.PoseTag
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,6 +40,16 @@ class PoseCopyTest {
     fun categoryLabelsAreSentenceCase() {
         val problems = PoseCategory.entries.filter { sentenceCaseProblems(it.label).isNotEmpty() }.map { it.label }
         assertTrue(problems.toString(), problems.isEmpty())
+    }
+
+    /** Nothing that judges a body, no camera jargon, and British spelling. */
+    @Test
+    fun wordsArePlainAndKind() {
+        val unwanted = Regex("""slim|skinny|leggy|burst|°|\bnear (hand|arm|leg|knee|foot|shoulder)|\bfar (hand|arm|leg|knee|foot|shoulder)|subject|silhouette|\btoward\b""", RegexOption.IGNORE_CASE)
+        val texts = BuiltInPoses.all.flatMap { p -> (listOf(p.name, p.description) + p.tips + listOfNotNull(p.camera.note)).map { "${p.id}: $it" } } +
+            PoseTag.entries.map { it.label }
+        val problems = texts.filter { unwanted.containsMatchIn(it.substringAfter(": ")) }
+        assertTrue(problems.joinToString("\n"), problems.isEmpty())
     }
 
     @Test

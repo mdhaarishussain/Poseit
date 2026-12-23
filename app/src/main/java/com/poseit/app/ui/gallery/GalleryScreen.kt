@@ -1,64 +1,51 @@
 package com.poseit.app.ui.gallery
 
+import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import android.provider.Settings
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.windowInsetsTopHeight
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FabPosition
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.PullToRefreshState
-import androidx.compose.material3.pulltorefresh.pullToRefreshIndicator
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,491 +56,387 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.crossfade
 import com.poseit.app.appContainer
+import com.poseit.app.data.PhotoRepository
 import com.poseit.app.data.SavedPhoto
-import com.poseit.app.ui.components.AccentButton
-import com.poseit.app.ui.components.Badge
-import com.poseit.app.ui.components.Banner
-import com.poseit.app.ui.components.ButtonForm
-import com.poseit.app.ui.components.ButtonSize
-import com.poseit.app.ui.components.EmptyPictureCard
-import com.poseit.app.ui.components.FillingCardStack
-import com.poseit.app.ui.components.PinnedTopBar
-import com.poseit.app.ui.components.rememberTopBarScrolledAway
-import com.poseit.app.ui.components.CardSegment
-import com.poseit.app.ui.components.ConnectedCardStack
+import com.poseit.app.ui.camera.needsLegacyStoragePermission
+import com.poseit.app.ui.components.BackButton
+import com.poseit.app.ui.components.CameraButton
+import com.poseit.app.ui.components.ConfirmDialog
 import com.poseit.app.ui.components.EmptyState
-import com.poseit.app.ui.components.PoseitSnackbarHost
-import com.poseit.app.ui.components.PoseitSpinner
-import com.poseit.app.ui.components.SectionHeading
-import com.poseit.app.ui.components.TertiaryButton
-import com.poseit.app.ui.components.TopBarContent
-import com.poseit.app.ui.theme.PoseitColors
-import com.poseit.app.ui.theme.PoseitMotion
-import com.poseit.app.ui.theme.PoseitShapes
-import com.poseit.app.ui.theme.PoseitType
-import com.poseit.app.ui.theme.Space
+import com.poseit.app.ui.components.Loading
+import com.poseit.app.ui.components.PoseitIcons
+import com.poseit.app.ui.components.Sym
+import com.poseit.app.ui.findActivity
+import com.poseit.app.ui.openAppSettings
+import com.poseit.app.ui.theme.Dimens
+import com.poseit.app.ui.theme.PoseitDarkTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/*
- * Your photos (docs/DESIGN.md, "Screen map"): the top bar card with the photo count, fused to a dark card that starts
- * a review, then the photos under a heading per day as 3:4 tiles with 20dp corners, 8dp apart. Empty, the top bar is
- * fused to a dark card that says what to do. The full-screen viewer opens over it.
- */
+/** What the phone lets Poseit see of its own photos. */
+private enum class PhotoAccess {
+    ALL,
 
-/** Photos taken with Poseit, with a full-screen viewer, share and delete. */
-@OptIn(ExperimentalMaterial3Api::class)
+    /** Android 10 to 12 without the permission: only what this install took, not what an earlier one did. */
+    SOME,
+
+    /** Android 9 and older without the permission. */
+    NONE,
+}
+
+private fun PhotoRepository.access(): PhotoAccess = when {
+    !needsReadPermission() -> PhotoAccess.ALL
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> PhotoAccess.SOME
+    else -> PhotoAccess.NONE
+}
+
+/**
+ * The photos taken with Poseit: a grid by day, picking several to share or delete, and the viewer, which opens over it.
+ *
+ * @param onBack shows a back arrow (opened from the camera); null for the Photos tab, which has [bottomBar] instead
+ */
 @Composable
-fun GalleryScreen(onBack: () -> Unit, onOpenCamera: () -> Unit) {
+fun GalleryScreen(onOpenCamera: () -> Unit, onBack: (() -> Unit)? = null, bottomBar: @Composable () -> Unit = {}) {
     val context = LocalContext.current
     val repository = remember(context) { context.appContainer.photoRepository }
     val viewModel: GalleryViewModel = viewModel { GalleryViewModel(repository) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    val grid = rememberLazyGridState()
+    val days = remember(state.photos) { groupByDay(state.photos) }
 
-    // The viewer is part of this screen; remember the photo it shows across configuration changes.
-    var viewerUri by rememberSaveable { mutableStateOf<String?>(null) }
-    val viewerPhoto = viewerUri?.let { uri -> state.photos.firstOrNull { it.uri.toString() == uri } }
+    var viewing by rememberSaveable { mutableStateOf<Uri?>(null) }
     var viewerOpen by rememberSaveable { mutableStateOf(false) }
+    var zoom by remember { mutableStateOf(TileZoom.Centre) }
+    var confirmDelete by remember { mutableStateOf<List<SavedPhoto>?>(null) }
 
-    // ---- storage permission (Android 12 and older) ------------------------------------------------------------
-    var askedPermission by rememberSaveable { mutableStateOf(false) }
-    var permissionMissing by remember { mutableStateOf(repository.needsReadPermission()) }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        permissionMissing = !granted
+    fun tell(text: String) {
+        // Its own coroutine: a visible message must not hold up what comes after it.
+        scope.launch { snackbar.showSnackbar(text) }
+    }
+
+    fun open(intent: Intent, ifNothingCan: String) = try {
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        tell(ifNothingCan)
+    }
+
+    fun share(photos: List<SavedPhoto>) = open(repository.shareIntent(photos.map { it.uri }), "No app on this phone can share photos")
+
+    // Android 9 and older let an app delete photos from an earlier installation only with this permission. Whoever sees
+    // them has allowed reading already, so Android usually grants it without a question; without it, deleting says so.
+    var toDelete by remember { mutableStateOf<List<SavedPhoto>>(emptyList()) }
+    val writing = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { confirmDelete = toDelete }
+
+    // One question in every case: the system's own, or ours.
+    fun askToDelete(photos: List<SavedPhoto>) {
+        if (context.needsLegacyStoragePermission()) {
+            toDelete = photos
+            writing.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else if (viewModel.systemAsksFor(photos)) {
+            viewModel.delete(photos)
+        } else {
+            confirmDelete = photos
+        }
+    }
+
+    // ---- seeing the photos (a permission only on Android 12 and older) ----------------------------------------------
+    var access by remember { mutableStateOf(repository.access()) }
+    var asked by rememberSaveable { mutableStateOf(false) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        access = repository.access()
         viewModel.refresh()
     }
-    LaunchedEffect(Unit) {
-        val permission = repository.readPermission
-        if (permission != null && repository.needsReadPermission() && !askedPermission) {
-            askedPermission = true
-            permissionLauncher.launch(permission)
+    fun allowAccess() {
+        val name = repository.readPermission ?: return
+        if (asked && context.findActivity()?.shouldShowRequestPermissionRationale(name) == false) {
+            // Refused for good: the system won't ask again, only its settings help.
+            context.openAppSettings()
+        } else {
+            asked = true
+            permission.launch(name)
         }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        permissionMissing = repository.needsReadPermission()
+        access = repository.access()
         viewModel.refresh()
     }
 
-    // ---- delete consent (files from a previous install) ----------------------------------------------------------
-    var consentFor by remember { mutableStateOf<SavedPhoto?>(null) }
-    val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        consentFor?.let { viewModel.onDeleteConsentResult(it, granted = result.resultCode == Activity.RESULT_OK) }
-        consentFor = null
+    // ---- deleting ---------------------------------------------------------------------------------------------------
+    val systemQuestion = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        viewModel.onSystemAnswer(allowed = it.resultCode == Activity.RESULT_OK)
     }
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             when (event) {
-                // Own coroutine: a visible message must not hold up a consent request behind it.
-                is GalleryEvent.Message -> scope.launch { snackbar.showSnackbar(event.text) }
-                is GalleryEvent.RequestDeleteConsent -> {
-                    consentFor = event.photo
+                is GalleryEvent.Message -> tell(event.text)
+                is GalleryEvent.AskSystem -> try {
+                    systemQuestion.launch(IntentSenderRequest.Builder(event.question).build())
+                } catch (_: ActivityNotFoundException) {
+                    viewModel.onSystemAnswer(allowed = false)
+                }
+                is GalleryEvent.OfferUndo -> scope.launch {
+                    // Only the latest can be undone; the one before is finished by its message going away.
+                    snackbar.currentSnackbarData?.dismiss()
+                    var undo = false
                     try {
-                        consentLauncher.launch(IntentSenderRequest.Builder(event.request.intentSender).build())
-                    } catch (e: ActivityNotFoundException) {
-                        consentFor = null
-                        viewModel.onDeleteConsentResult(event.photo, granted = false)
+                        undo = snackbar.showSnackbar(deletedMessage(event.photos.size), "Undo", duration = SnackbarDuration.Long) ==
+                            SnackbarResult.ActionPerformed
+                    } finally {
+                        if (undo) viewModel.undoDelete(event.photos) else viewModel.finishDelete(event.photos)
                     }
+                    if (undo && viewerOpen) viewing = event.photos.first().uri
                 }
             }
         }
     }
 
-    fun startSafely(intent: Intent, failure: String) {
-        try {
-            context.startActivity(intent)
-        } catch (e: ActivityNotFoundException) {
-            scope.launch { snackbar.showSnackbar(failure) }
-        }
+    // ---- the viewer grows out of the photo's tile and goes back into it ---------------------------------------------
+    val edge = with(LocalDensity.current) { Dimens.screen.toPx() }
+    fun openViewer(photo: SavedPhoto) {
+        viewing = photo.uri
+        zoom = grid.zoomTo(photo.uri, edge)
+        viewerOpen = true
     }
-
-    fun requestPermission() {
-        val permission = repository.readPermission ?: return
-        val activity = context.findActivity()
-        if (askedPermission && activity != null && !activity.shouldShowRequestPermissionRationale(permission)) {
-            // "Don't ask again": the system dialog won't show any more, so open the app settings instead.
-            startSafely(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-                "Couldn't open settings. Allow photo access in Android Settings, Apps, Poseit.",
-            )
-        } else {
-            askedPermission = true
-            permissionLauncher.launch(permission)
-        }
+    fun closeViewer() {
+        zoom = grid.zoomTo(viewing, edge)
+        viewerOpen = false
     }
-
-    fun quickDelete(photo: SavedPhoto) {
-        viewModel.deleteDeferred(photo)
-        scope.launch {
-            // Only the latest delete can be undone: finishing the previous snackbar commits that one.
-            snackbar.currentSnackbarData?.dismiss()
-            var undo = false
-            try {
-                undo = snackbar.showSnackbar("Photo deleted", actionLabel = "Undo", duration = SnackbarDuration.Short) ==
-                    SnackbarResult.ActionPerformed
-            } finally {
-                if (undo) viewModel.undoDelete(photo.uri) else viewModel.commitPendingDelete(photo.uri)
-            }
-        }
+    LaunchedEffect(viewing, days) {
+        // Keeps the tile of the photo in the viewer on screen underneath.
+        val index = viewing?.let { gridIndexOf(days, it) } ?: -1
+        if (viewerOpen && index >= 0 && grid.layoutInfo.visibleItemsInfo.none { it.index == index }) grid.scrollToItem(index)
     }
-
-    // Close the viewer once the last photo is gone.
     LaunchedEffect(viewerOpen, state.photos.isEmpty(), state.loading) {
         if (viewerOpen && !state.loading && state.photos.isEmpty()) viewerOpen = false
     }
-    BackHandler(enabled = viewerOpen) { viewerOpen = false }
-    fun openViewer(photo: SavedPhoto) {
-        viewerUri = photo.uri.toString()
-        viewerOpen = true
-    }
-    val gridState = rememberLazyGridState()
-    val barAway = rememberTopBarScrolledAway(gridState) && state.photos.isNotEmpty() && !state.loading
-    Box(Modifier.fillMaxSize().background(PoseitColors.backgroundBody)) {
-        Scaffold(
-            snackbarHost = { if (!viewerOpen) PoseitSnackbarHost(snackbar, Modifier.navigationBarsPadding()) },
-            containerColor = PoseitColors.backgroundBody,
-            contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
-        ) { padding ->
-            val refreshState = rememberPullToRefreshState()
-            PullToRefreshBox(
-                isRefreshing = state.refreshing,
-                onRefresh = { viewModel.refresh(userInitiated = true) },
-                modifier = Modifier.fillMaxSize().padding(padding),
-                state = refreshState,
-                // Below the status bar: the canvas band drawn over it would otherwise hide the spinner for most of a pull.
-                indicator = {
-                    RefreshIndicator(
-                        refreshState,
-                        state.refreshing,
-                        Modifier
-                            .align(Alignment.TopCenter)
-                            .windowInsetsPadding(WindowInsets.statusBars),
-                    )
-                },
-            ) {
-                when {
-                    state.loading -> Column(Modifier.fillMaxSize().padding(top = topInset(), start = Space.edge, end = Space.edge)) {
-                        GalleryHeader(photoCount = 0, onBack = onBack)
-                        Box(Modifier.fillMaxWidth().padding(vertical = Space.xxl), contentAlignment = Alignment.Center) {
-                            PoseitSpinner(color = PoseitColors.textPrimary)
-                        }
-                    }
-                    state.photos.isEmpty() -> EmptyGallery(
-                        permissionMissing = permissionMissing,
-                        onGrantPermission = ::requestPermission,
-                        onOpenCamera = onOpenCamera,
-                        onBack = onBack,
-                    )
-                    else -> PhotoGrid(
-                        state = gridState,
-                        photos = state.photos,
-                        permissionMissing = permissionMissing,
-                        onGrantPermission = ::requestPermission,
-                        onOpen = ::openViewer,
-                        header = {
-                            GalleryHeader(photoCount = state.photos.size, onBack = onBack, hideBarSemantics = barAway) {
-                                ReviewCard(onReview = { openViewer(state.photos.first()) })
-                            }
-                        },
-                    )
-                }
-            }
-        }
-        // The grid scrolls under the status bar onto this canvas band, never through it.
-        Box(
-            Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .windowInsetsTopHeight(WindowInsets.statusBars)
-                .background(PoseitColors.backgroundBody),
-        )
-        // Back and Review stay one tap away once the header has scrolled up under the status bar.
-        PinnedTopBar(
-            visible = barAway && !viewerOpen,
-            title = "Your photos",
-            onBack = onBack,
-            actions = {
-                AccentButton("Review", onClick = { state.photos.firstOrNull()?.let(::openViewer) }, size = ButtonSize.Small)
-            },
-        )
+    BackHandler(enabled = state.selection != null, onBack = viewModel::endSelection)
 
-        AnimatedVisibility(
-            visible = viewerOpen && state.photos.isNotEmpty(),
-            enter = fadeIn(PoseitMotion.standard(PoseitMotion.MEDIUM)) +
-                scaleIn(PoseitMotion.standard(PoseitMotion.MEDIUM), initialScale = 0.96f),
-            exit = fadeOut(tween(PoseitMotion.FAST, easing = PoseitMotion.EaseExit)) +
-                scaleOut(tween(PoseitMotion.FAST, easing = PoseitMotion.EaseExit), targetScale = 0.96f),
-        ) {
+    Box(Modifier.fillMaxSize()) {
+        PhotosPage(
+            state = state,
+            days = days,
+            grid = grid,
+            access = access,
+            snackbar = snackbar.takeUnless { viewerOpen },
+            viewModel = viewModel,
+            onOpenCamera = onOpenCamera,
+            onOpenPhoto = ::openViewer,
+            onShare = ::share,
+            onDelete = ::askToDelete,
+            onAllowAccess = ::allowAccess,
+            onBack = onBack,
+            bottomBar = bottomBar,
+            modifier = if (viewerOpen) Modifier.clearAndSetSemantics {} else Modifier,
+        )
+        val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        val grow = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+        AnimatedVisibility(viewerOpen && state.photos.isNotEmpty(), enter = EnterTransition.None, exit = ExitTransition.None) {
             PhotoViewer(
                 photos = state.photos,
-                initialPhoto = viewerPhoto,
-                snackbarHostState = snackbar,
-                onClose = { viewerOpen = false },
-                onCurrentPhotoChanged = { viewerUri = it.uri.toString() },
-                onShare = { startSafely(repository.shareIntent(it.uri), "No app available to share with") },
-                onOpenExternally = { startSafely(repository.viewIntent(it.uri), "No gallery app found") },
-                onDeleteConfirmed = { viewModel.deleteNow(it) },
-                onQuickDelete = ::quickDelete,
-                onReviewFinished = {
-                    viewerOpen = false
-                    scope.launch { snackbar.showSnackbar("That was the last photo") }
-                },
-            )
-        }
-    }
-}
-
-/** Space above the first card: the status bar plus the edge gap. */
-@Composable
-private fun topInset(): Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + Space.edge
-
-/** "12 photos", "1 photo". */
-internal fun photoCountLabel(count: Int): String = if (count == 1) "1 photo" else "$count photos"
-
-/**
- * The top bar card ("Your photos", back, the count as a lavender badge) with the cards in [joined] fused under it.
- * Place it [Space.edge] in from the screen sides.
- */
-@Composable
-internal fun GalleryHeader(
-    photoCount: Int,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    hideBarSemantics: Boolean = false,
-    joined: (@Composable () -> Unit)? = null,
-) {
-    ConnectedCardStack(modifier.fillMaxWidth()) {
-        TopBarContent(
-            title = "Your photos",
-            // While the pinned bar stands in for it, keep a single Back in the tree.
-            modifier = if (hideBarSemantics) Modifier.clearAndSetSemantics {} else Modifier,
-            onBack = onBack,
-            badge = if (photoCount > 0) {
-                { Badge(photoCountLabel(photoCount)) }
-            } else {
-                null
-            },
-        )
-        joined?.invoke()
-    }
-}
-
-/**
- * The card under the top bar, like the mockups' "New challenge ... START": what Review does, and the block button that
- * starts it at the newest photo. The button sits beside the words while the title still fits on one line there, and
- * moves under them otherwise (large font sizes on a small phone).
- */
-@Composable
-internal fun ReviewCard(onReview: () -> Unit) {
-    CardSegment {
-        Layout(
-            content = {
-                Text("Keep the good ones", style = PoseitType.bodyLarge, color = PoseitColors.textPrimaryInverted)
-                Text(
-                    "Go through your photos one at a time and delete the rest",
-                    style = PoseitType.supporting,
-                    color = PoseitColors.textSecondaryInverted,
-                )
-                AccentButton("Review", onClick = onReview, form = ButtonForm.Block)
-            },
-        ) { measurables, constraints ->
-            val (title, subtitle, button) = measurables
-            val loose = constraints.copy(minWidth = 0, minHeight = 0)
-            val b = button.measure(loose)
-            val width = constraints.maxWidth
-            val gap = Space.l.roundToPx()
-            val besideWidth = width - b.width - gap
-            val beside = besideWidth >= title.maxIntrinsicWidth(Constraints.Infinity)
-            val textWidth = if (beside) besideWidth else width
-            val t = title.measure(loose.copy(maxWidth = textWidth))
-            val s = subtitle.measure(loose.copy(maxWidth = textWidth))
-            val words = t.height + s.height
-            if (beside) {
-                val height = maxOf(words, b.height)
-                val top = (height - words) / 2
-                layout(width, height) {
-                    t.place(0, top)
-                    s.place(0, top + t.height)
-                    b.place(width - b.width, (height - b.height) / 2)
-                }
-            } else {
-                layout(width, words + gap + b.height) {
-                    t.place(0, 0)
-                    s.place(0, t.height)
-                    b.place(0, words + gap)
-                }
-            }
-        }
-    }
-}
-
-/**
- * The photos, newest first, under a heading per day: 3:4 tiles (most photos are portraits, so the whole person shows)
- * with the tile radius, [Space.edge] apart and from the screen sides. [header] is the first, full-width item.
- */
-@Composable
-internal fun PhotoGrid(
-    photos: List<SavedPhoto>,
-    permissionMissing: Boolean,
-    onGrantPermission: () -> Unit,
-    onOpen: (SavedPhoto) -> Unit,
-    header: (@Composable () -> Unit)? = null,
-    state: LazyGridState = rememberLazyGridState(),
-) {
-    val days = remember(photos) { groupByDay(photos) }
-    val context = LocalContext.current
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 104.dp),
-        state = state,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = Space.edge,
-            end = Space.edge,
-            top = topInset(),
-            bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + Space.xl,
-        ),
-        horizontalArrangement = Arrangement.spacedBy(Space.edge),
-        verticalArrangement = Arrangement.spacedBy(Space.edge),
-    ) {
-        if (header != null) {
-            item(key = "header", span = { GridItemSpan(maxLineSpan) }, contentType = "header") { header() }
-        }
-        if (permissionMissing) {
-            item(key = "permission", span = { GridItemSpan(maxLineSpan) }) {
-                Banner(
-                    message = "Some older photos are hidden. Allow photo access to see them all.",
-                    // Pulled left by the text button's own padding, so its words line up with the message.
-                    action = { TertiaryButton("Allow access", onClick = onGrantPermission, modifier = Modifier.offset(x = -Space.m)) },
-                    modifier = Modifier.padding(top = if (header != null) Space.l else 0.dp),
-                )
-            }
-        }
-        days.forEachIndexed { index, day ->
-            item(key = "day_${day.key}", span = { GridItemSpan(maxLineSpan) }, contentType = "day") {
-                SectionHeading(
-                    day.label,
-                    Modifier.padding(
-                        start = Space.cardPadding,
-                        end = Space.cardPadding,
-                        top = if (index == 0) Space.l else Space.xl,
-                    ),
-                )
-            }
-            items(day.photos, key = { it.uri.toString() }, contentType = { "photo" }) { photo ->
-                val request = remember(photo.uri) {
-                    ImageRequest.Builder(context).data(photo.uri).crossfade(true).build()
-                }
-                AsyncImage(
-                    model = request,
-                    contentDescription = "Photo from ${formatPhotoDateTime(photo.dateTakenMillis, context)}",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .aspectRatio(3f / 4f)
-                        .clip(PoseitShapes.Tile)
-                        .background(PoseitColors.backgroundMuted)
-                        .clickable(onClickLabel = "View") { onOpen(photo) },
-                )
-            }
-        }
-    }
-}
-
-/** Nothing to show: the top bar fused to a dark card that says why and offers the one thing to do. */
-@Composable
-private fun EmptyGallery(
-    permissionMissing: Boolean,
-    onGrantPermission: () -> Unit,
-    onOpenCamera: () -> Unit,
-    onBack: () -> Unit,
-) {
-    // Scrollable so pull-to-refresh works and the message fits on small screens. The stack fills the screen: the top
-    // bar, the card that says why it's empty, then a picture card that takes the rest, with the one action at its foot.
-    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val top = topInset()
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val fill = maxHeight - top - navBottom - Space.edge
-        Column(
-            Modifier
-                .verticalScroll(rememberScrollState())
-                .fillMaxWidth()
-                .padding(top = top, start = Space.edge, end = Space.edge, bottom = navBottom + Space.edge),
-        ) {
-            val title = if (permissionMissing) "Let Poseit see your photos" else "No photos yet"
-            val message = if (permissionMissing) {
-                "Allow access to photos to see the shots you took with Poseit. They stay on this phone."
-            } else {
-                "Photos you take with the pose camera show up here, and in Pictures/Poseit on this phone."
-            }
-            FillingCardStack(
-                modifier = Modifier.heightIn(min = fill),
-                minFillHeight = 96.dp,
-                cards = listOf<@Composable () -> Unit>(
-                    { TopBarContent(title = "Your photos", onBack = onBack) },
-                    {
-                        CardSegment(contentPadding = PaddingValues(horizontal = Space.cardPadding)) {
-                            EmptyState(title = title, message = message, horizontalPadding = 0.dp)
-                        }
-                    },
-                    {
-                        EmptyPictureCard(
-                            action = {
-                                if (permissionMissing) {
-                                    AccentButton("Allow access", onClick = onGrantPermission, modifier = Modifier.fillMaxWidth())
-                                } else {
-                                    AccentButton("Open the pose camera", onClick = onOpenCamera, modifier = Modifier.fillMaxWidth())
-                                }
-                            },
-                        )
-                    },
+                current = viewing,
+                onCurrentChange = { viewing = it },
+                snackbar = snackbar,
+                onClose = ::closeViewer,
+                onShare = { share(listOf(it)) },
+                onDelete = { askToDelete(listOf(it)) },
+                onOpenElsewhere = { open(repository.viewIntent(it.uri), "No gallery app on this phone") },
+                // Exactly over its tile at the start and the end, so it needs no fade there.
+                photoModifier = Modifier.animateEnterExit(
+                    enter = scaleIn(grow, zoom.scale, zoom.origin) + if (zoom.fromTile) EnterTransition.None else fadeIn(fade),
+                    exit = scaleOut(grow, zoom.scale, zoom.origin) + if (zoom.fromTile) ExitTransition.None else fadeOut(fade),
                 ),
+                restModifier = Modifier.animateEnterExit(enter = fadeIn(fade), exit = fadeOut(fade)),
             )
+        }
+    }
+
+    confirmDelete?.let { photos ->
+        val dialog = @Composable {
+            val one = photos.size == 1
+            ConfirmDialog(
+                if (one) "Delete this photo?" else "Delete ${photoCount(photos.size)}?",
+                if (one) "It also disappears from your gallery." else "They also disappear from your gallery.",
+                confirm = "Delete",
+                onConfirm = {
+                    confirmDelete = null
+                    viewModel.delete(photos)
+                },
+                onDismiss = { confirmDelete = null },
+                forGood = true,
+            )
+        }
+        if (viewerOpen) PoseitDarkTheme(dialog) else dialog()
+    }
+}
+
+/** Everything under the viewer. */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun PhotosPage(
+    state: GalleryUiState,
+    days: List<PhotoDay>,
+    grid: LazyGridState,
+    access: PhotoAccess,
+    snackbar: SnackbarHostState?,
+    viewModel: GalleryViewModel,
+    onOpenCamera: () -> Unit,
+    onOpenPhoto: (SavedPhoto) -> Unit,
+    onShare: (List<SavedPhoto>) -> Unit,
+    onDelete: (List<SavedPhoto>) -> Unit,
+    onAllowAccess: () -> Unit,
+    onBack: (() -> Unit)?,
+    bottomBar: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val picked = state.selection
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val onTab = onBack == null
+    val hasPhotos = state.photos.isNotEmpty()
+
+    Scaffold(
+        modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = {
+                    when {
+                        picked == null -> Text("Photos")
+                        picked.isEmpty() -> Text("Select photos")
+                        else -> Text("${picked.size} selected", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    }
+                },
+                navigationIcon = {
+                    when {
+                        picked != null -> IconButton(viewModel::endSelection, shapes = IconButtonDefaults.shapes()) { Sym(PoseitIcons.Close, "Stop selecting") }
+                        onBack != null -> BackButton(onBack)
+                    }
+                },
+                actions = {
+                    if (picked == null && hasPhotos) {
+                        IconButton({ viewModel.startSelection() }, shapes = IconButtonDefaults.shapes()) { Sym(PoseitIcons.CheckCircle, "Select photos") }
+                    }
+                },
+                scrollBehavior = scroll,
+            )
+        },
+        bottomBar = bottomBar,
+        snackbarHost = { if (snackbar != null) SnackbarHost(snackbar) },
+        floatingActionButtonPosition = if (picked == null) FabPosition.End else FabPosition.Center,
+        floatingActionButton = {
+            val slide = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
+            AnimatedContent(
+                targetState = picked != null,
+                transitionSpec = { (fadeIn() + slideInVertically(slide) { it / 2 }).togetherWith(ExitTransition.None) },
+                label = "bottom action",
+            ) { selecting ->
+                if (selecting) {
+                    PhotoActions(
+                        enabled = !picked.isNullOrEmpty(),
+                        onShare = { onShare(state.selected) },
+                        onDelete = { onDelete(state.selected) },
+                    )
+                } else if (onTab && hasPhotos) {
+                    CameraButton(grid, onOpenCamera)
+                }
+            }
+        },
+    ) { padding ->
+        when {
+            hasPhotos -> PhotoGrid(
+                days = days,
+                selection = picked,
+                state = grid,
+                contentPadding = PaddingValues(
+                    start = Dimens.screen,
+                    end = Dimens.screen,
+                    top = padding.calculateTopPadding(),
+                    // The last photos scroll clear of the floating button or bar.
+                    bottom = padding.calculateBottomPadding() + if (onTab || picked != null) 96.dp else 16.dp,
+                ),
+                onOpen = onOpenPhoto,
+                onStartSelection = viewModel::startSelection,
+                onToggle = viewModel::toggle,
+                onToggleDay = { viewModel.toggleAll(it.photos) },
+                footer = if (access == PhotoAccess.SOME) ({ OlderPhotos(onAllowAccess) }) else null,
+            )
+            state.loading -> Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) { LateLoading() }
+            else -> NoPhotos(state.failed, access, onOpenCamera, onAllowAccess, viewModel::refresh, Modifier.padding(padding))
         }
     }
 }
 
-/**
- * The pull-to-refresh spinner on a small cream disc without a shadow, so it reads over the dark top bar card as well
- * as over the canvas.
- */
-@OptIn(ExperimentalMaterial3Api::class)
+/** The loading sign, only when the photos take longer than a moment. */
 @Composable
-private fun RefreshIndicator(state: PullToRefreshState, refreshing: Boolean, modifier: Modifier = Modifier) {
-    Box(
-        modifier.pullToRefreshIndicator(
-            state = state,
-            isRefreshing = refreshing,
-            containerColor = PoseitColors.backgroundSurface,
-            elevation = 0.dp,
-        ),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (refreshing) {
-            PoseitSpinner(color = PoseitColors.textPrimary)
-        } else {
-            CircularProgressIndicator(
-                progress = { state.distanceFraction.coerceIn(0f, 1f) },
-                modifier = Modifier.size(24.dp),
-                color = PoseitColors.textPrimary,
-                strokeWidth = 2.dp,
-                trackColor = Color.Transparent,
-            )
+private fun LateLoading() {
+    var late by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(400)
+        late = true
+    }
+    if (late) Loading()
+}
+
+@Composable
+private fun NoPhotos(
+    failed: Boolean,
+    access: PhotoAccess,
+    onOpenCamera: () -> Unit,
+    onAllowAccess: () -> Unit,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
+        when {
+            access == PhotoAccess.NONE -> EmptyState(
+                PoseitIcons.PhotoLibrary,
+                "Let Poseit see your photos",
+                "Poseit shows only the photos you took with it. They stay on this phone.",
+            ) { Button(onAllowAccess) { Text("Allow access") } }
+            failed -> EmptyState(
+                PoseitIcons.Error,
+                "Your photos didn't load",
+                "They are safe in your phone's gallery.",
+            ) { Button(onRetry) { Text("Try again") } }
+            else -> EmptyState(
+                PoseitIcons.PhotoLibrary,
+                "No photos yet",
+                "The photos you take with Poseit show up here, and in your phone's gallery.",
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Button(onOpenCamera) { Text("Open camera") }
+                    if (access == PhotoAccess.SOME) TextButton(onAllowAccess) { Text("Find older photos") }
+                }
+            }
         }
+    }
+}
+
+/** At the end of the grid, where the photos from an earlier install would be. */
+@Composable
+private fun OlderPhotos(onAllowAccess: () -> Unit) {
+    Column(Modifier.padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            "Had Poseit on this phone before? Allow photo access to see those photos too.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        TextButton(onAllowAccess) { Text("Allow access") }
     }
 }

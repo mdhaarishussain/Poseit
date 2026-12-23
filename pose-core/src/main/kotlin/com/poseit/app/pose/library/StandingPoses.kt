@@ -18,13 +18,13 @@ import com.poseit.app.pose.dsl.pose
 object StandingPoses {
     val all: List<PoseTemplate> = listOf(
         pose("stand_hand_on_hip", "Hand on hip", PoseCategory.STANDING) {
-            description = "The go-to confident pose: one hand on the waist creates a flattering triangle of space " +
-                "between arm and body, and the angled stance slims the silhouette."
+            description = "The go-to confident pose: one hand on the waist creates a clear triangle of space " +
+                "between arm and body, and turning a little sideways gives the picture shape."
             tips(
-                "Turn your body about 30° away from the camera",
+                "Turn your body a little to one side, not square to the camera",
                 "Shift your weight onto your back leg and pop the front knee inward",
                 "Rest your back hand on your waist with the elbow pointing back",
-                "Drop your chin slightly and lean it toward the lens",
+                "Drop your chin slightly and lean it towards the lens",
             )
             tags(PoseTag.CONFIDENT, PoseTag.SLIMMING, PoseTag.CITY, PoseTag.TRAVEL)
             camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Shoot from waist height so the legs keep their length.")
@@ -65,8 +65,8 @@ object StandingPoses {
             }
         },
         pose("stand_crossed_ankles", "Crossed ankles", PoseCategory.STANDING) {
-            description = "Crossing the feet at the ankles narrows the base, lengthens the legs and gives a chic, " +
-                "slightly playful stance."
+            description = "Crossing the feet at the ankles is a small change that makes standing still look chic " +
+                "and slightly playful."
             tips(
                 "Cross your front foot over the other at the ankles, toes pointing at the camera",
                 "Hook one hand into your back pocket",
@@ -120,7 +120,7 @@ object StandingPoses {
                 "Relax your shoulders and breathe out before the shot",
             )
             tags(PoseTag.CANDID, PoseTag.CASUAL, PoseTag.NATURE, PoseTag.TRAVEL)
-            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Leave empty space on the side the subject is looking toward.")
+            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Leave empty space on the side they are looking to.")
             difficulty = 1
             figure(cx = 0.46f, bottom = 0.95f, bodyHeight = 0.84f) {
                 facing = 25f
@@ -157,12 +157,12 @@ object StandingPoses {
             }
         },
         pose("stand_hand_in_hair", "Hand in hair", PoseCategory.STANDING) {
-            description = "Raising one hand into the hair opens up the body, lifts the waistline and adds movement " +
+            description = "Raising one hand into the hair opens up the body and adds movement " +
                 "and attitude."
             tips(
                 "Slide one hand into your hair at the side of your head, elbow high and out",
                 "Let the other arm relax with the hand on your thigh",
-                "Pop your hip toward the raised elbow",
+                "Pop your hip towards the raised elbow",
                 "Tilt your head away from the raised arm",
             )
             tags(PoseTag.ELEGANT, PoseTag.PLAYFUL, PoseTag.BEACH, PoseTag.NATURE)
@@ -233,7 +233,7 @@ object StandingPoses {
                 "Angle your face slightly down",
             )
             tags(PoseTag.COOL, PoseTag.CONFIDENT, PoseTag.CITY, PoseTag.BEACH)
-            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Watch for reflections in the lenses; shift a step if you see yourself.")
+            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Look for yourself in the sunglasses, and take a step aside if you are in them.")
             difficulty = 1
             figure(cx = 0.5f, bottom = 0.95f, bodyHeight = 0.82f) {
                 facing = -20f

@@ -1,24 +1,17 @@
 package com.poseit.app.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -33,31 +26,45 @@ import com.poseit.app.pose.Skeleton
 import com.poseit.app.pose.Vec2
 import com.poseit.app.pose.render.FigureShape
 import com.poseit.app.pose.render.FigureShapes
-import com.poseit.app.ui.theme.PoseitColors
 import kotlin.math.max
+
+/** A drawn person: skin, a coral top and navy trousers, so it reads as someone and not as a diagram. */
+object FigureColors {
+    val skin = Color(0xFFE8B08F)
+    val top = Color(0xFFDB340D)
+    val trousers = Color(0xFF2B3A5C)
+    val face = Color(0xFF6B3A24)
+
+    /** The tops of the second, third, ... person of a pose. */
+    val tops = listOf(top, Color(0xFF00696C), Color(0xFFB07A00), Color(0xFF7A4B8F), Color(0xFF3B6939), Color(0xFF9C4162))
+
+    fun person(index: Int = 0): Map<BodyPart, Color> = mapOf(
+        BodyPart.HEAD to skin, BodyPart.TORSO to tops[index % tops.size],
+        BodyPart.LEFT_ARM to skin, BodyPart.RIGHT_ARM to skin,
+        BodyPart.LEFT_LEG to trousers, BodyPart.RIGHT_LEG to trousers,
+    )
+}
 
 enum class FigureStyle { SILHOUETTE, OUTLINE, STICK }
 
 /**
- * How to paint a figure. The defaults are the v2 lay figure, which reads on both the dark stage (by its cream fill)
- * and the cream canvas (by its contour): [PoseitColors.figureFill] fill, [PoseitColors.figureContour] contour and a
- * [PoseitColors.figureFace] dot.
- * @param fill body colour (SILHOUETTE) / line colour (OUTLINE, STICK) when no part colour is given
- * @param outline colour of the contour drawn around a silhouette (Color.Transparent = none)
- * @param partColors optional per-body-part colours (e.g. match feedback); overrides [fill]
- * @param alpha opacity of the whole figure (applied once, so overlapping limbs don't get darker)
- * @param strokeWidthPx contour / line width in pixels (0 = automatic, relative to body size)
- * @param faceColor the dot that shows which way a SILHOUETTE faces (OUTLINE draws it in the head's line colour)
+ * How to paint a figure.
+ * @param fill body colour (SILHOUETTE) or line colour (OUTLINE, STICK) of the parts not in [partColors]
+ * @param outline the contour around a silhouette (Color.Transparent = none)
+ * @param partColors colours per body part: [FigureColors.person], or match feedback in the camera
+ * @param alpha opacity of the whole figure, applied once, so overlapping limbs don't get darker
+ * @param strokeWidthPx contour or line width in pixels (0 = automatic, relative to body size)
+ * @param faceColor the dot that shows which way the head faces
  */
 data class FigurePaint(
     val style: FigureStyle = FigureStyle.SILHOUETTE,
-    val fill: Color = PoseitColors.figureFill,
-    val outline: Color = PoseitColors.figureContour,
-    val partColors: Map<BodyPart, Color> = emptyMap(),
+    val fill: Color = FigureColors.skin,
+    val outline: Color = Color.White,
+    val partColors: Map<BodyPart, Color> = FigureColors.person(),
     val alpha: Float = 1f,
     val strokeWidthPx: Float = 0f,
     val showFaceMarker: Boolean = true,
-    val faceColor: Color = PoseitColors.figureFace,
+    val faceColor: Color = FigureColors.face,
 )
 
 /**
@@ -101,7 +108,7 @@ fun DrawScope.drawPoseFigure(
                 // 2) body: fill (silhouette) or punch a hole (outline)
                 for (s in shapes) {
                     if (paint.style == FigureStyle.OUTLINE) {
-                        drawShape(s, ::px, h, inflatePx = 0f, color = PoseitColors.textPrimary, blendMode = BlendMode.Clear)
+                        drawShape(s, ::px, h, inflatePx = 0f, color = Color.Black, blendMode = BlendMode.Clear)
                     } else {
                         drawShape(s, ::px, h, inflatePx = 0f, color = colorFor(s.part))
                     }
@@ -227,58 +234,17 @@ fun fitFrameRect(size: Size, aspect: Float): Rect {
     }
 }
 
-/**
- * A whole pose template (all figures) standing on the stage, each figure on a flat floor spot. Respects the
- * template's frame aspect; letterboxed inside the given modifier bounds. People in a multi-person pose take
- * [PoseitColors.figureTones] in order.
- * @param background fill behind the figures, the dark stage ([PoseitColors.backgroundStage]) by default; null draws
- *   nothing (the caller paints it)
- * @param showGround draws the floor spots
- * @param floorColor the floor spot: [PoseitColors.figureFloorOnDark] on the stage, [PoseitColors.figureFloorOnLight]
- *   on cream
- */
+/** All the people of [pose], drawn, in the pose's own frame, centred in [modifier]'s bounds. */
 @Composable
-fun PoseThumbnail(
-    template: PoseTemplate,
-    modifier: Modifier = Modifier,
-    style: FigureStyle = FigureStyle.SILHOUETTE,
-    mirrored: Boolean = false,
-    background: Brush? = StageBrush,
-    showGround: Boolean = true,
-    floorColor: Color = PoseitColors.figureFloorOnDark,
-) {
-    val figures = remember(template, mirrored) { if (mirrored) template.figures.map { it.mirrored() } else template.figures }
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        Box(
-            Modifier
-                .aspectRatio(template.frameAspect, matchHeightConstraintsFirst = maxWidth / maxHeight > template.frameAspect)
-                .let { if (background != null) it.background(background) else it },
-        ) {
-            Canvas(Modifier.fillMaxSize()) {
-                val rect = Rect(Offset.Zero, size)
-                clipRect {
-                    if (showGround) figures.forEach { drawFloorSpot(it, floorColor) }
-                    figures.forEachIndexed { i, sk ->
-                        drawPoseFigure(
-                            sk, template.frameAspect, rect,
-                            FigurePaint(style = style, fill = PoseitColors.figureTones[i % PoseitColors.figureTones.size]),
-                        )
-                    }
-                }
+fun PoseFigure(pose: PoseTemplate, modifier: Modifier = Modifier, mirrored: Boolean = false) {
+    val figures = remember(pose, mirrored) { if (mirrored) pose.figures.map { it.mirrored() } else pose.figures }
+    val contour = MaterialTheme.colorScheme.surfaceContainerLowest
+    Canvas(modifier) {
+        val rect = fitFrameRect(size, pose.frameAspect)
+        clipRect(rect.left, rect.top, rect.right, rect.bottom) {
+            figures.forEachIndexed { i, figure ->
+                drawPerson(figure, pose.frameAspect, rect, PersonLook.of(i), contour)
             }
         }
     }
-}
-
-private val StageBrush = SolidColor(PoseitColors.backgroundStage)
-
-/** A flat oval under the feet that puts the figure on the floor (v2 has no shadows and no gradients). */
-private fun DrawScope.drawFloorSpot(sk: Skeleton, color: Color) {
-    val l = sk[Joint.LEFT_ANKLE] ?: return
-    val r = sk[Joint.RIGHT_ANKLE] ?: return
-    if (l.y !in 0f..1.02f) return
-    val center = Offset((l.x + r.x) / 2f * size.width, max(l.y, r.y) * size.height + size.height * 0.014f)
-    val rx = size.width * 0.17f
-    val ry = rx * 0.16f
-    drawOval(color, topLeft = Offset(center.x - rx, center.y - ry), size = Size(rx * 2f, ry * 2f))
 }

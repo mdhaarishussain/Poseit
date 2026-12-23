@@ -32,15 +32,15 @@ class HintDirectionReviewTest {
     fun framingDirections() {
         for (facing in listOf(0f, 180f)) {
             val t = fig { this.facing = facing }
-            val right = t.mapPoints { Vec2(it.x + 0.25f, it.y) } // person too far toward the image right
+            val right = t.mapPoints { Vec2(it.x + 0.35f, it.y) } // person too far toward the image right
             val subj = texts(m(t, right, FramingAudience.SUBJECT))
             val phot = texts(m(t, right, FramingAudience.PHOTOGRAPHER))
             println("facing=$facing tooRight subject=$subj photographer=$phot")
             // Person must move toward the image LEFT: facing the camera that is their RIGHT, back to camera their LEFT.
-            val expected = if (facing == 0f) "Step to your right" else "Step to your left"
+            val expected = if (facing == 0f) "Move to your right" else "Move to your left"
             assertTrue("$facing $subj", subj.contains(expected))
             // Content must move left in the image: pan the phone right.
-            assertTrue(phot.toString(), phot.contains("Move the phone right"))
+            assertTrue(phot.toString(), phot.contains("Turn the phone right"))
         }
     }
 
@@ -53,9 +53,10 @@ class HintDirectionReviewTest {
             val d = fig { this.facing = facing; leftArm(upper = side / 9f) }
             val r = m(t, d, FramingAudience.SUBJECT, strict = false)
             println("facing=$facing ${texts(r)}")
-            assertTrue(texts(r).toString(), texts(r).any { it == "Raise your left arm" })
+            assertTrue(texts(r).toString(), texts(r).any { it == "Left arm out to the side" })
+            // Said aloud to the person posing, whoever holds the phone.
             val p = m(t, d, FramingAudience.PHOTOGRAPHER, strict = false)
-            assertTrue(texts(p).toString(), texts(p).any { it == "Ask them to raise their left arm" })
+            assertTrue(texts(p).toString(), texts(p).any { it == "Left arm out to the side" })
         }
     }
 

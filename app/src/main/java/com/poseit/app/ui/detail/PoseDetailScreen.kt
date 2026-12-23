@@ -1,495 +1,394 @@
 package com.poseit.app.ui.detail
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Flip
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import coil3.compose.AsyncImage
 import com.poseit.app.appContainer
+import com.poseit.app.data.PosePhoto
+import com.poseit.app.pose.CameraAdvice
 import com.poseit.app.pose.PoseTemplate
-import com.poseit.app.ui.components.AccentButton
-import com.poseit.app.ui.components.Badge
-import com.poseit.app.ui.components.ButtonPair
-import com.poseit.app.ui.components.CameraSetup
-import com.poseit.app.ui.components.CardSegment
-import com.poseit.app.ui.components.CardVariant
-import com.poseit.app.ui.components.ConnectedCardRow
-import com.poseit.app.ui.components.Stat
-import com.poseit.app.ui.components.DestructiveButton
+import com.poseit.app.pose.ShotType
+import com.poseit.app.ui.components.BackButton
+import com.poseit.app.ui.components.ConfirmDialog
 import com.poseit.app.ui.components.EmptyState
-import com.poseit.app.ui.components.IconToggle
-import com.poseit.app.ui.components.PhotoCompanionCard
-import com.poseit.app.ui.components.PillTabs
-import com.poseit.app.ui.components.PlainIconButton
-import com.poseit.app.ui.components.PoseSteps
-import com.poseit.app.ui.components.PoseThumbnail
-import com.poseit.app.ui.components.PoseitAlertDialog
-import com.poseit.app.ui.components.PoseitCard
+import com.poseit.app.ui.components.FavoriteButton
+import com.poseit.app.ui.components.Loading
+import com.poseit.app.ui.components.MainButton
+import com.poseit.app.ui.components.PoseCard
 import com.poseit.app.ui.components.PoseitIcons
-import com.poseit.app.ui.components.PoseitSnackbarHost
-import com.poseit.app.ui.components.PoseitSpinner
-import com.poseit.app.ui.components.PrimaryButton
-import com.poseit.app.ui.components.SecondaryButton
-import com.poseit.app.ui.components.SectionHeading
-import com.poseit.app.ui.components.SegmentedProgress
-import com.poseit.app.ui.components.TertiaryButton
-import com.poseit.app.ui.components.TopBarCard
-import com.poseit.app.ui.components.frameMarks
-import com.poseit.app.ui.components.rememberPosePhoto
-import com.poseit.app.ui.library.Difficulty
+import com.poseit.app.ui.components.PopupMenu
+import com.poseit.app.ui.components.SectionTitle
+import com.poseit.app.ui.components.ShowMessage
+import com.poseit.app.ui.components.Sym
 import com.poseit.app.ui.library.isCustom
-import com.poseit.app.ui.library.tileDetail
-import com.poseit.app.ui.theme.PoseitColors
-import com.poseit.app.ui.theme.PoseitMotion
-import com.poseit.app.ui.theme.PoseitType
-import com.poseit.app.ui.theme.Space
-import java.io.File
-import kotlinx.coroutines.launch
+import com.poseit.app.ui.library.isWide
+import com.poseit.app.ui.library.rowAspect
+import com.poseit.app.ui.theme.Dimens
 
 /**
- * Pose details: big preview, tips, camera advice, favourite, "Try this pose".
- * @param onTryPose opens the camera with the pose id, mirrored when the preview's Mirror toggle is on
+ * The page of a pose: its picture, how to do it, where to put the phone, and the way into the camera.
+ *
+ * @param onTryPose opens the camera with the pose, mirrored or not
+ * @param onOpenPose opens another pose's page (similar poses)
+ * @param message a one-off confirmation ("Pose saved"); call [onMessageShown] once shown
  */
 @Composable
 fun PoseDetailScreen(
     poseId: String,
     onBack: () -> Unit,
+    onDeleted: () -> Unit,
     onTryPose: (id: String, mirrored: Boolean) -> Unit,
     onEdit: (String) -> Unit,
-    onDeleted: () -> Unit = onBack,
+    onOpenPose: (String) -> Unit,
     message: String? = null,
     onMessageShown: () -> Unit = {},
 ) {
-    val appContext = LocalContext.current.applicationContext
+    val context = LocalContext.current.applicationContext
     val vm: PoseDetailViewModel = viewModel(
-        key = "pose_detail_$poseId",
-        factory = viewModelFactory { initializer { PoseDetailViewModel(poseId, appContext.appContainer.poseRepository) } },
+        key = "pose_$poseId",
+        factory = viewModelFactory { initializer { PoseDetailViewModel(poseId, context.appContainer.poseRepository) } },
     )
     val state by vm.state.collectAsStateWithLifecycle()
     val deleted by vm.deleted.collectAsStateWithLifecycle()
     LaunchedEffect(deleted) { if (deleted) onDeleted() }
 
-    PoseDetailContent(
-        state = state,
-        onBack = onBack,
-        onTryPose = onTryPose,
-        onEdit = onEdit,
-        onToggleFavorite = vm::toggleFavorite,
-        onDelete = vm::delete,
-        message = message,
-        onMessageShown = onMessageShown,
-    )
-}
-
-/** The same names as the camera's guide menu and the create review. */
-private enum class PreviewMode(val label: String) { MANNEQUIN("Mannequin"), PHOTO("Photo"), OUTLINE("Photo outline") }
-
-@Composable
-private fun PoseDetailContent(
-    state: PoseDetailUiState,
-    onBack: () -> Unit,
-    onTryPose: (id: String, mirrored: Boolean) -> Unit,
-    onEdit: (String) -> Unit,
-    onToggleFavorite: () -> Unit,
-    onDelete: () -> Unit,
-    message: String?,
-    onMessageShown: () -> Unit,
-) {
-    // Here, not in the preview, so "Try this pose" opens the camera with the orientation the user picked.
-    var mirrored by rememberSaveable { mutableStateOf(false) }
-    val pose = (state as? PoseDetailUiState.Ready)?.details?.pose
-    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
-    val messageScope = rememberCoroutineScope()
-    LaunchedEffect(message) {
-        if (message != null) {
-            // Shown in its own scope: clearing the message restarts this effect, which must not cut the snackbar off.
-            onMessageShown()
-            messageScope.launch { snackbar.showSnackbar(message) }
-        }
-    }
+    ShowMessage(message, snackbar, onMessageShown)
 
-    when (state) {
-        PoseDetailUiState.Loading -> PlainScreen(onBack, snackbar) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { PoseitSpinner(color = PoseitColors.textPrimary) }
-        }
-
-        PoseDetailUiState.NotFound -> PlainScreen(onBack, snackbar) {
-            EmptyState(
-                title = "Pose not found",
-                message = "It may have been deleted, or it isn't on this device. Pick another one in the library.",
-                action = { PrimaryButton("Back to the library", onClick = onBack) },
-            )
-        }
-
-        is PoseDetailUiState.Ready -> ReadyContent(
-            state = state,
-            mirrored = mirrored,
-            onMirroredChange = { mirrored = it },
-            snackbar = snackbar,
+    when (val s = state) {
+        is PoseDetailUiState.Ready -> PosePage(
+            state = s,
+            photo = remember(s.pose) { context.appContainer.posePhotos.photoFor(s.pose) },
             onBack = onBack,
-            onTry = { onTryPose(state.details.pose.id, mirrored) },
-            onEdit = { onEdit(state.details.pose.id) },
-            onToggleFavorite = onToggleFavorite,
-            onRequestDelete = { confirmDelete = true },
+            onTryPose = { mirrored -> onTryPose(s.pose.id, mirrored) },
+            onEdit = { onEdit(s.pose.id) },
+            onDelete = vm::delete,
+            onToggleFavorite = vm::toggleFavorite,
+            onOpenPose = onOpenPose,
+            snackbar = snackbar,
         )
-    }
 
-    if (confirmDelete && pose != null) {
-        PoseitAlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = "Delete this pose?",
-            text = "“${pose.name}” will be removed from My poses. This can't be undone.",
-            confirmButton = {
-                DestructiveButton(
-                    "Delete pose",
-                    onClick = {
-                        confirmDelete = false
-                        onDelete()
-                    },
-                    filled = true,
-                )
-            },
-            dismissButton = { TertiaryButton("Cancel", onClick = { confirmDelete = false }) },
-        )
+        else -> NoPose(loading = s is PoseDetailUiState.Loading, onBack = onBack)
     }
 }
 
-/** Loading and not found: the bare top bar card with Back, and [content] on the canvas. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PlainScreen(onBack: () -> Unit, snackbar: SnackbarHostState, content: @Composable () -> Unit) {
+internal fun NoPose(loading: Boolean, onBack: () -> Unit) {
     Scaffold(
-        containerColor = PoseitColors.backgroundBody,
-        topBar = { TopBarCard(title = "", onBack = onBack) },
-        snackbarHost = { PoseitSnackbarHost(snackbar) },
-    ) { padding ->
-        Box(
-            Modifier
-                .fillMaxSize()
-                .padding(padding),
-        ) { content() }
+        topBar = { TopAppBar(title = {}, navigationIcon = { BackButton(onBack) }) },
+    ) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) {
+            if (loading) {
+                Loading()
+            } else {
+                EmptyState(
+                    icon = PoseitIcons.Search,
+                    title = "This pose isn’t available any more",
+                    body = "It may have been deleted. There are plenty of others to try.",
+                    action = { Button(onBack, shapes = ButtonDefaults.shapes()) { Text("Back to poses") } },
+                )
+            }
+        }
     }
 }
 
-/**
- * The pose, as the mockups' stack: the top bar card (Back, the category badge, the favourite heart) fused to the
- * name card (the name in Display Light with the facts as label / value pairs) and to the preview card (the figure
- * on the dark stage inside cream frame marks, the Mirror toggle in its corner), and, for a built-in pose with a
- * sample photo, the "See it on a person" card with the photo and its credit. Below, on the canvas: the
- * description, the steps in a dark card, the camera setup in an outlined card, and what the pose is good for.
- * "Customise" and "Try this pose" stay pinned at the foot.
- */
 @Composable
-private fun ReadyContent(
+internal fun PosePage(
     state: PoseDetailUiState.Ready,
-    mirrored: Boolean,
-    onMirroredChange: (Boolean) -> Unit,
-    snackbar: SnackbarHostState,
+    photo: PosePhoto?,
     onBack: () -> Unit,
-    onTry: () -> Unit,
+    onTryPose: (mirrored: Boolean) -> Unit,
     onEdit: () -> Unit,
+    onDelete: () -> Unit,
     onToggleFavorite: () -> Unit,
-    onRequestDelete: () -> Unit,
+    onOpenPose: (String) -> Unit,
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    val details = state.details
-    val pose = details.pose
-    val photo = rememberPosePhoto(pose)
-    val favourite: @Composable RowScope.() -> Unit = {
-        PlainIconButton(
-            icon = if (state.isFavorite) PoseitIcons.favouriteOn else PoseitIcons.favouriteOff,
-            contentDescription = if (state.isFavorite) "Remove ${pose.name} from favourites" else "Add ${pose.name} to favourites",
-            onClick = onToggleFavorite,
-        )
-    }
-    ScrollingStackScreen(
-        pinnedTitle = pose.name,
-        onBack = onBack,
-        badge = { Badge(pose.tileDetail) },
-        actions = favourite,
-        snackbarHostState = snackbar,
-        bottomBar = { DetailActions(isCustom = pose.isCustom, onEdit = onEdit, onTry = onTry) },
-        joined = {
-            NameCard(pose)
-            val preview = previewHeight(withPhoto = photo != null)
-            PreviewCard(details, height = preview, mirrored = mirrored, onMirroredChange = onMirroredChange)
-            // The figure stays the hero (it is what the camera matches); a built-in pose's sample photo follows it
-            // as a smaller companion card, fused under the preview, never taller than half the preview, so it
-            // shrinks with the figure on a short phone. Without a photo the stack ends at the figure.
-            if (photo != null) PhotoCompanionCard(photo, figureMirrored = mirrored, maxPhotoHeight = preview * CompanionPhotoShare)
+    val pose = state.pose
+    var mirrored by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val scroll = rememberScrollState()
+    var pictureHeight by remember { mutableIntStateOf(0) }
+    val pictures = rememberPagerState { if (photo == null) 1 else 2 }
+
+    Scaffold(
+        topBar = {
+            PoseTopBar(pose, scroll, pictureHeight, onBack) { pictureGone ->
+                // Only the picture flips. The photo can't: its credit lists every change made to it.
+                if (!pictureGone && pictures.currentPage == 0) FlipButton(mirrored, { mirrored = it })
+                FavoriteButton(pose.name, state.isFavorite, onToggleFavorite, Modifier.padding(horizontal = 4.dp))
+                PoseMenu(pose, onEdit, onDelete = { confirmDelete = true })
+            }
         },
-    ) {
-        PoseFacts(pose, Modifier.padding(start = Space.edge, end = Space.edge, top = Space.edge))
-        if (pose.description.isNotBlank()) {
-            Text(
-                pose.description,
-                style = PoseitType.body,
-                color = PoseitColors.textPrimary,
-                modifier = Modifier.padding(start = Space.textInset, end = Space.textInset, top = Space.section),
-            )
-        }
-        Spacer(Modifier.height(Space.section))
-        if (pose.tips.isNotEmpty()) {
-            PoseitCard(
-                modifier = Modifier
-                    .padding(horizontal = Space.edge)
-                    .fillMaxWidth(),
-                contentPadding = PaddingValues(start = Space.cardPadding, end = Space.cardPadding, top = Space.l + Space.xs, bottom = Space.l),
-            ) { PoseSteps(pose.tips) }
-            Spacer(Modifier.height(Space.edge))
-        }
-        PoseitCard(
-            modifier = Modifier
-                .padding(horizontal = Space.edge)
-                .fillMaxWidth(),
-            variant = CardVariant.Outlined,
-            contentPadding = PaddingValues(start = Space.cardPadding, end = Space.cardPadding, top = Space.l + Space.xs, bottom = Space.s),
-        ) { CameraSetup(pose.camera) }
-        if (pose.tags.isNotEmpty()) {
-            Spacer(Modifier.height(Space.section))
-            GoodFor(pose, Modifier.padding(horizontal = Space.textInset))
-        }
-        if (pose.isCustom) {
-            Spacer(Modifier.height(Space.l))
-            // Pulled in by the text button's 12dp inner padding so the label starts on the text inset.
-            DestructiveButton("Delete pose", onClick = onRequestDelete, modifier = Modifier.padding(start = Space.textInset - Space.m))
-        }
-        Spacer(Modifier.height(Space.xl))
-    }
-}
-
-/**
- * The preview card's height: 44% of the screen, or 40% when the photo card follows it, so on a phone about 800dp
- * tall or more the figure and its companion photo both fit the first screen; the photo is at most
- * [CompanionPhotoShare] of this height, so the figure stays clearly the larger of the two on any phone.
- */
-/** The companion photo's largest height, as a share of the preview card's (the figure's) height. */
-internal const val CompanionPhotoShare = 0.5f
-
-@Composable
-private fun previewHeight(withPhoto: Boolean) = LocalConfiguration.current.screenHeightDp.let { h ->
-    (h * if (withPhoto) 0.40f else 0.44f).coerceIn(240f, 480f).dp
-}
-
-/**
- * "Customise" (or "Edit") beside the screen's one accent action, on the canvas band at the foot; stacked, the accent
- * on top, when large text won't let them share a line.
- */
-@Composable
-private fun DetailActions(isCustom: Boolean, onEdit: () -> Unit, onTry: () -> Unit) {
-    PinnedActions {
-        ButtonPair(
-            first = { SecondaryButton(if (isCustom) "Edit" else "Customise", onClick = onEdit) },
-            second = { AccentButton("Try this pose", onClick = onTry, icon = PoseitIcons.camera) },
-        )
-    }
-}
-
-/** The name in Display Light, alone on its card like the mockups' "Bohdan, welcome back". */
-@Composable
-private fun NameCard(pose: PoseTemplate) {
-    CardSegment(contentPadding = PaddingValues(start = Space.cardPadding, end = Space.cardPadding, top = Space.l + Space.xs, bottom = Space.cardPadding)) {
-        Text(
-            pose.name,
-            style = PoseitType.display,
-            color = PoseitColors.textPrimaryInverted,
-            modifier = Modifier.semantics { heading() },
-        )
-    }
-}
-
-/**
- * The mockups' stat pair ("Best score 7,593 | Reaction speed 285 ms"): two dark cards side by side, fused by the
- * neck between them. Level (the word in light numerals over a three-segment meter) and People (the count). The
- * camera setup below gives the shot.
- */
-@Composable
-private fun PoseFacts(pose: PoseTemplate, modifier: Modifier = Modifier) {
-    val level = Difficulty.label(pose.difficulty)
-    ConnectedCardRow(modifier.fillMaxWidth()) {
-        CardSegment(
-            // Read as one phrase; the meter repeats the word.
-            modifier = Modifier.clearAndSetSemantics { contentDescription = "Difficulty: $level" },
-            contentPadding = PaddingValues(start = Space.cardPadding, end = Space.l, top = Space.l + Space.xs, bottom = Space.cardPadding),
-        ) {
-            Stat(label = "Level", value = level, valueStyle = FactValueStyle, spacing = Space.m, minValueSize = 18.sp)
-            Spacer(Modifier.height(Space.m))
-            SegmentedProgress(
-                progress = pose.difficulty.coerceIn(1, 3) / 3f,
-                segments = 3,
-                height = 6.dp,
-                modifier = Modifier.width(64.dp),
-            )
-        }
-        CardSegment(contentPadding = PaddingValues(start = Space.cardPadding, end = Space.l, top = Space.l + Space.xs, bottom = Space.cardPadding)) {
-            Stat(label = "People", value = "${pose.personCount}", valueStyle = FactValueStyle, spacing = Space.m, minValueSize = 18.sp)
-        }
-    }
-}
-
-/** The stat pair's values: light numerals, a size down from the mockups' 7,593 so "Advanced" fits half a phone. */
-private val FactValueStyle = PoseitType.numeral(30.sp)
-
-/**
- * The pose on the dark stage, inside cream viewfinder frame marks at the corners of its photo frame, with the
- * Mirror toggle in the card's corner. For a pose made from a photo, the Mannequin / Photo / Photo outline tabs sit
- * at the card's foot.
- */
-@Composable
-private fun PreviewCard(details: PoseDetails, height: Dp, mirrored: Boolean, onMirroredChange: (Boolean) -> Unit) {
-    val pose = details.pose
-    val modes = remember(details) {
-        buildList {
-            add(PreviewMode.MANNEQUIN)
-            if (details.photoPath != null) add(PreviewMode.PHOTO)
-            if (details.outlinePath != null) add(PreviewMode.OUTLINE)
-        }
-    }
-    var selected by rememberSaveable { mutableStateOf(PreviewMode.MANNEQUIN) }
-    val mode = if (selected in modes) selected else PreviewMode.MANNEQUIN
-    val flip by animateFloatAsState(
-        targetValue = if (mirrored) -1f else 1f,
-        animationSpec = PoseitMotion.standard(PoseitMotion.SLOW),
-        label = "mirror",
-    )
-
-    Column(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(height),
-        ) {
-            Crossfade(targetState = mode, animationSpec = PoseitMotion.standard(PoseitMotion.MEDIUM), label = "previewMode") { m ->
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        // The top leaves the Mirror toggle clear of the frame's corners.
-                        .padding(start = Space.xl, end = Space.xl, top = Space.xxl + Space.s, bottom = if (modes.size > 1) Space.m else Space.xl)
-                        .graphicsLayer { scaleX = flip },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    FrameBox(pose.frameAspect) {
-                        when (m) {
-                            PreviewMode.MANNEQUIN -> PoseThumbnail(
-                                template = pose,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .semantics { contentDescription = "Mannequin showing the ${pose.name} pose" },
-                                background = null,
-                            )
-                            PreviewMode.PHOTO -> AsyncImage(
-                                model = details.photoPath?.let(::File),
-                                contentDescription = "Your reference photo for ${pose.name}",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                            PreviewMode.OUTLINE -> {
-                                if (details.photoPath != null) {
-                                    AsyncImage(
-                                        model = File(details.photoPath),
-                                        contentDescription = null,
-                                        contentScale = ContentScale.Crop,
-                                        alpha = 0.3f,
-                                        modifier = Modifier.fillMaxSize(),
-                                    )
-                                }
-                                AsyncImage(
-                                    model = details.outlinePath?.let(::File),
-                                    contentDescription = "Outline of ${pose.name}",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
-                        }
-                    }
+        bottomBar = {
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                MainButton(
+                    "Try this pose",
+                    onClick = { onTryPose(mirrored) },
+                    modifier = Modifier.navigationBarsPadding().padding(horizontal = Dimens.screen, vertical = 12.dp),
+                    icon = PoseitIcons.PhotoCameraFill,
+                )
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { pad ->
+        val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {
+            // The people of a wide picture would be behind the buttons: it starts below them.
+            val top = if (pose.isWide) statusBar + TopAppBarDefaults.TopAppBarExpandedHeight else statusBar
+            // The picture leaves room for the name and the first line about it.
+            val room = maxHeight - top - with(LocalDensity.current) { NAME_ROOM.toDp() }
+            Column(Modifier.verticalScroll(scroll).padding(top = top, bottom = 24.dp)) {
+                PosePictures(
+                    pose = pose,
+                    photo = photo,
+                    pager = pictures,
+                    mirrored = mirrored,
+                    room = room,
+                    modifier = Modifier.onSizeChanged { pictureHeight = it.height },
+                )
+                Text(
+                    pose.name,
+                    Modifier.padding(start = Dimens.screen, end = Dimens.screen, top = if (photo == null) 20.dp else 4.dp).semantics { heading() },
+                    style = MaterialTheme.typography.headlineMedium,
+                )
+                if (pose.description.isNotBlank()) {
+                    Text(
+                        pose.description,
+                        Modifier.padding(start = Dimens.screen, end = Dimens.screen, top = 8.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (pose.tips.isNotEmpty()) {
+                    SectionTitle("How to do it", Modifier.padding(top = SECTION))
+                    Steps(pose.tips)
+                }
+                SectionTitle("Where to put the phone", Modifier.padding(top = SECTION))
+                PhonePlacement(pose.camera)
+                if (state.similar.isNotEmpty()) {
+                    SectionTitle("More like this", Modifier.padding(top = SECTION))
+                    SimilarPoses(state.similar, onOpenPose)
                 }
             }
-            // Mirrors the preview, and "Try this pose" opens the camera the same way round.
-            IconToggle(
-                icon = Icons.Outlined.Flip,
-                contentDescription = "Mirror",
-                checked = mirrored,
-                onCheckedChange = onMirroredChange,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = Space.xs, end = Space.xs)
-                    .semantics { stateDescription = if (mirrored) "Mirrored" else "Original" },
-            )
-        }
-        if (modes.size > 1) {
-            PillTabs(
-                labels = modes.map { it.label },
-                selectedIndex = modes.indexOf(mode),
-                onSelect = { selected = modes[it] },
-                edgePadding = Space.l,
-                modifier = Modifier.padding(bottom = Space.l),
-            )
         }
     }
-}
 
-/** Letterboxes [content] into a box of the template's frame [aspect], with cream frame marks at its corners. */
-@Composable
-private fun FrameBox(aspect: Float, content: @Composable () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val safeAspect = if (aspect.isFinite() && aspect > 0f) aspect else 0.75f
-        val widerThanFrame = maxHeight.value > 0f && maxWidth / maxHeight > safeAspect
-        Box(
-            Modifier
-                .aspectRatio(safeAspect, matchHeightConstraintsFirst = widerThanFrame)
-                .frameMarks(),
-        ) { content() }
+    if (confirmDelete) {
+        ConfirmDialog(
+            "Delete this pose?",
+            "“${pose.name}” goes from My poses for good. Photos you took with it stay.",
+            confirm = "Delete",
+            onConfirm = { confirmDelete = false; onDelete() },
+            onDismiss = { confirmDelete = false },
+            forGood = true,
+        )
     }
 }
 
-/** Places first, then moods, as one plain phrase: "Beach, city street, casual". */
+/** What the name and the first line below the picture need, growing with the font size. */
+private val NAME_ROOM = 96.sp
+
+/** A section title is 48dp tall with its text centred, so this leaves about 32dp above the letters. */
+private val SECTION = 20.dp
+
+/**
+ * Buttons that float on the picture. Once the picture has scrolled away, an ordinary bar with the pose's name. The
+ * status bar's strip is always solid: a picture under the clock would make it unreadable in light or dark.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GoodFor(pose: PoseTemplate, modifier: Modifier = Modifier) {
-    val labels = pose.tags.sortedWith(compareBy({ !it.isLocation }, { it.ordinal })).map { it.label }
-    val phrase = labels.mapIndexed { i, label -> if (i == 0) label else label.lowercase() }.joinToString(", ")
-    Column(modifier) {
-        SectionHeading("Good for")
-        Text(phrase, style = PoseitType.body, color = PoseitColors.textPrimary)
+private fun PoseTopBar(pose: PoseTemplate, scroll: ScrollState, pictureHeight: Int, onBack: () -> Unit, actions: @Composable (pictureGone: Boolean) -> Unit) {
+    val barHeight = with(LocalDensity.current) { TopAppBarDefaults.TopAppBarExpandedHeight.roundToPx() }
+    val solid by remember(pictureHeight, pose) { derivedStateOf { pictureHeight > 0 && scroll.value > pictureHeight - if (pose.isWide) 0 else barHeight } }
+    val surface = MaterialTheme.colorScheme.surface
+    val color by animateColorAsState(if (solid) surface else surface.copy(alpha = 0f), MaterialTheme.motionScheme.defaultEffectsSpec(), label = "bar")
+    Column {
+        Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(surface))
+        TopAppBar(
+            title = {
+                if (solid) Text(pose.name, Modifier.clearAndSetSemantics {}, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
+            navigationIcon = {
+                FilledTonalIconButton(
+                    onBack,
+                    shapes = IconButtonDefaults.shapes(),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(onPicture(), MaterialTheme.colorScheme.onSurface),
+                ) { Sym(PoseitIcons.ArrowBack, "Back") }
+            },
+            actions = { actions(solid) },
+            windowInsets = WindowInsets(0),
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = color, scrolledContainerColor = color),
+        )
     }
 }
 
+/** The container of a button on a picture, like [FavoriteButton]'s: readable on any of them, gone on the solid bar. */
+@Composable
+private fun onPicture(): Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
+
+@Composable
+private fun FlipButton(mirrored: Boolean, onChange: (Boolean) -> Unit) {
+    FilledTonalIconToggleButton(
+        checked = mirrored,
+        onCheckedChange = onChange,
+        shapes = IconButtonDefaults.toggleableShapes(),
+        colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
+            containerColor = onPicture(),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            checkedContainerColor = onPicture(),
+            checkedContentColor = MaterialTheme.colorScheme.primary,
+        ),
+    ) { Sym(PoseitIcons.Flip, "Flip left and right") }
+}
+
+@Composable
+private fun PoseMenu(pose: PoseTemplate, onEdit: () -> Unit, onDelete: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    fun choose(action: () -> Unit) {
+        open = false
+        action()
+    }
+    Box {
+        FilledTonalIconButton(
+            { open = true },
+            shapes = IconButtonDefaults.shapes(),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(onPicture(), MaterialTheme.colorScheme.onSurface),
+        ) { Sym(PoseitIcons.MoreVert, "More") }
+        PopupMenu(open, onDismiss = { open = false }) {
+            if (pose.isCustom) {
+                DropdownMenuItem({ Text("Edit") }, { choose(onEdit) }, leadingIcon = { Sym(PoseitIcons.Edit, null) })
+                DropdownMenuItem({ Text("Delete") }, { choose(onDelete) }, leadingIcon = { Sym(PoseitIcons.Delete, null) })
+            } else {
+                DropdownMenuItem({ Text("Edit a copy") }, { choose(onEdit) }, leadingIcon = { Sym(PoseitIcons.Edit, null) })
+            }
+        }
+    }
+}
+
+/** The tips, one after the other, with numbers you can find again at a glance while you get into place. */
+@Composable
+private fun Steps(tips: List<String>) {
+    Column(Modifier.padding(horizontal = Dimens.screen, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        tips.forEachIndexed { i, tip ->
+            Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+                Surface(Modifier.size(40.dp), shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                    Box(contentAlignment = Alignment.Center) { Text("${i + 1}", style = MaterialTheme.typography.titleMedium) }
+                }
+                Spacer(Modifier.width(16.dp))
+                Text(tip, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhonePlacement(camera: CameraAdvice) {
+    Column(
+        Modifier.padding(horizontal = Dimens.screen, vertical = 4.dp).clip(MaterialTheme.shapes.large),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        PlacementRow(PoseitIcons.Height, camera.height.label, camera.height.advice)
+        PlacementRow(PoseitIcons.FramePerson, camera.shot.label, camera.shot.howTo)
+        // Always: the camera screen stays in portrait, and nobody can be followed lying on their side.
+        PlacementRow(PoseitIcons.Mobile, "Phone upright", if (camera.landscape) "This one is wide, so step back until everyone fits." else null)
+        camera.note?.let { PlacementRow(PoseitIcons.Lightbulb, "Good to know", it) }
+    }
+}
+
+private val ShotType.howTo: String
+    get() = when (this) {
+        ShotType.FULL_BODY -> "Step back until everything from head to toe is in the picture."
+        ShotType.THREE_QUARTER -> "Show everything from the knees up."
+        ShotType.HALF_BODY -> "Show everything from the waist up."
+        ShotType.CLOSE_UP -> "Come close, so head and shoulders fill the picture."
+    }
+
+@Composable
+private fun PlacementRow(@DrawableRes icon: Int, title: String, detail: String? = null) {
+    ListItem(
+        headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium) },
+        supportingContent = if (detail != null) ({ Text(detail) }) else null,
+        leadingContent = { Sym(icon, null, tint = MaterialTheme.colorScheme.primary) },
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    )
+}
+
+@Composable
+private fun SimilarPoses(poses: List<PoseTemplate>, onOpenPose: (String) -> Unit) {
+    LazyRow(contentPadding = PaddingValues(horizontal = Dimens.screen), horizontalArrangement = Arrangement.spacedBy(Dimens.gutter)) {
+        items(poses, key = { it.id }) { pose ->
+            PoseCard(pose, { onOpenPose(pose.id) }, Modifier.width(SIMILAR_HEIGHT * pose.rowAspect), aspect = pose.rowAspect)
+        }
+    }
+}
+
+private val SIMILAR_HEIGHT = 192.dp

@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- v2 tokens needed before Compose draws (launch window, launcher icon). Keep in sync with ui/theme/Color.kt. -->
-    <color name="canvas">#FFF4F3EF</color>
-    <color name="card">#FF0A2125</color>
-    <color name="ic_launcher_background">@color/card</color>
+    <!-- Needed before Compose draws (launch window, launcher icon). Keep in sync with ui/theme/Color.kt. -->
+    <color name="canvas">#FFFFF8F5</color>
+    <color name="ic_launcher_background">#FFC92D08</color>
 </resources>

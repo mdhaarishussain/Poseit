@@ -21,10 +21,10 @@ object CouplePoses {
             description = "Standing side by side with an arm around each other is relaxed, warm and works for " +
                 "every kind of couple. The go-to for travel and event photos."
             tips(
-                "Stand hip to hip, both turned slightly toward each other",
+                "Stand hip to hip, both turned slightly towards each other",
                 "Taller partner: wrap your arm around your partner's shoulders",
                 "Shorter partner: slide your arm around their waist",
-                "Lean your heads a little toward each other",
+                "Lean your heads a little towards each other",
             )
             tags(PoseTag.CASUAL, PoseTag.ROMANTIC, PoseTag.TRAVEL, PoseTag.CITY, PoseTag.PARTY)
             camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Centre the pair and leave space on both sides.")
@@ -121,13 +121,13 @@ object CouplePoses {
             description = "Walking side-on while holding hands, one partner glancing back: natural movement that " +
                 "hides camera nerves. Great on beaches, bridges and streets."
             tips(
-                "Walk slowly across the frame holding hands",
+                "Walk slowly past the camera, holding hands",
                 "Front partner: look back over your shoulder at your partner",
                 "Take small, relaxed steps and let your free arms swing",
                 "Walk past the camera several times and pick the best step",
             )
             tags(PoseTag.CANDID, PoseTag.ROMANTIC, PoseTag.BEACH, PoseTag.CITY, PoseTag.TRAVEL)
-            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Shoot side-on in burst mode as they walk past.")
+            camera(CameraHeight.WAIST, ShotType.FULL_BODY, note = "Shoot from the side and take several photos as they walk past.")
             difficulty = 1
             figure(cx = 0.33f, bottom = 0.95f, bodyHeight = 0.86f) {
                 facing = 75f
@@ -252,7 +252,7 @@ object CouplePoses {
                 "Sit close together on a bench or step",
                 "Taller partner: put your arm around your partner's shoulders",
                 "Shorter partner: lean in and rest your head on their shoulder",
-                "Keep your knees angled slightly toward each other",
+                "Keep your knees angled slightly towards each other",
             )
             tags(PoseTag.ROMANTIC, PoseTag.CASUAL, PoseTag.NATURE, PoseTag.STAIRS, PoseTag.HOME)
             camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Get down to the couple's eye level.")
@@ -278,15 +278,15 @@ object CouplePoses {
             }
         },
         pose("couple_walk_toward", "Walk and chat", PoseCategory.COUPLE) {
-            description = "Walking toward the camera hand in hand while chatting looks effortless and alive. The " +
+            description = "Walking towards the camera hand in hand while chatting looks effortless and alive. The " +
                 "photographer simply walks backwards and keeps shooting."
             tips(
-                "Hold hands and walk slowly toward the camera",
+                "Hold hands and walk slowly towards the camera",
                 "Turn your heads and talk or laugh with each other",
                 "Take small steps and let your free arms swing naturally",
             )
             tags(PoseTag.CANDID, PoseTag.CASUAL, PoseTag.CITY, PoseTag.NATURE, PoseTag.TRAVEL)
-            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Walk backwards with them and shoot in burst mode.")
+            camera(CameraHeight.CHEST, ShotType.FULL_BODY, note = "Walk backwards in front of them and take several photos.")
             difficulty = 1
             figure(cx = 0.33f, bottom = 0.95f, bodyHeight = 0.86f) {
                 facing = 10f
@@ -311,10 +311,10 @@ object CouplePoses {
             description = "One partner plants a kiss on the other's cheek while they smile at the camera. Sweet, " +
                 "fun and easy for camera-shy couples."
             tips(
-                "Kissing partner: turn toward your partner and lean in to their cheek",
+                "Kissing partner: turn towards your partner and lean in to their cheek",
                 "Hold your partner's waist with both hands",
                 "Other partner: face the camera and smile big",
-                "Lean your head slightly toward the kiss",
+                "Lean your head slightly towards the kiss",
             )
             tags(PoseTag.ROMANTIC, PoseTag.PLAYFUL, PoseTag.CITY, PoseTag.PARTY, PoseTag.TRAVEL)
             camera(CameraHeight.CHEST, ShotType.THREE_QUARTER, note = "Focus on the smiling partner's eyes.")

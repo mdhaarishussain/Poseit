@@ -1,32 +1,42 @@
 package com.poseit.app.ui.gallery
 
+import android.net.Uri
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,260 +47,175 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.poseit.app.data.SavedPhoto
-import com.poseit.app.ui.components.CapsLabel
-import com.poseit.app.ui.components.CircleIconButton
-import com.poseit.app.ui.components.CircleVariant
-import com.poseit.app.ui.components.DestructiveButton
-import com.poseit.app.ui.components.IconSize
-import com.poseit.app.ui.components.PoseitAlertDialog
+import com.poseit.app.ui.components.BackButton
 import com.poseit.app.ui.components.PoseitIcons
-import com.poseit.app.ui.components.PoseitMenu
-import com.poseit.app.ui.components.PoseitMenuItem
-import com.poseit.app.ui.components.PoseitSnackbarHost
-import com.poseit.app.ui.components.PrimaryButton
-import com.poseit.app.ui.components.ProvideSurfaceTone
-import com.poseit.app.ui.components.SecondaryButton
-import com.poseit.app.ui.components.TertiaryButton
-import com.poseit.app.ui.theme.LightSystemBarIconsEffect
-import com.poseit.app.ui.theme.PoseitColors
-import com.poseit.app.ui.theme.PoseitMotion
-import com.poseit.app.ui.theme.PoseitShapes
-import com.poseit.app.ui.theme.PoseitType
-import com.poseit.app.ui.theme.Space
-import com.poseit.app.ui.theme.SurfaceTone
-import kotlinx.coroutines.flow.distinctUntilChanged
+import com.poseit.app.ui.components.PopupMenu
+import com.poseit.app.ui.components.Sym
+import com.poseit.app.ui.theme.PoseitDarkTheme
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 /**
- * Full-screen photo viewer (Astryx Lightbox: the media, a close button and a position counter): swipe between photos,
- * pinch / double-tap to zoom, share, delete, open in another app, plus a quick review pair (Delete / Keep) to cull a
- * burst of shots fast.
+ * One photo at a time on black: swipe to the next, pinch or double-tap to zoom, tap to put the bars away. Zooming in
+ * puts them away too.
  *
- * True black around the photo, like the camera's live view, with white system-bar icons. No bars or scrims across
- * the photo: each control carries its own dark disc or pill, like the camera's controls, and a tap on the photo hides
- * them.
+ * @param current the photo to show; [onCurrentChange] follows the swipes
+ * @param photoModifier moves the photo while the viewer opens and closes; [restModifier] fades the black and the bars
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PhotoViewer(
     photos: List<SavedPhoto>,
-    initialPhoto: SavedPhoto?,
-    snackbarHostState: SnackbarHostState,
+    current: Uri?,
+    onCurrentChange: (Uri) -> Unit,
+    snackbar: SnackbarHostState,
     onClose: () -> Unit,
-    onCurrentPhotoChanged: (SavedPhoto) -> Unit,
     onShare: (SavedPhoto) -> Unit,
-    onOpenExternally: (SavedPhoto) -> Unit,
-    onDeleteConfirmed: (SavedPhoto) -> Unit,
-    onQuickDelete: (SavedPhoto) -> Unit,
-    onReviewFinished: () -> Unit,
+    onDelete: (SavedPhoto) -> Unit,
+    onOpenElsewhere: (SavedPhoto) -> Unit,
     modifier: Modifier = Modifier,
+    photoModifier: Modifier = Modifier,
+    restModifier: Modifier = Modifier,
 ) {
-    val initialIndex = remember { photos.indexOfFirst { it.uri == initialPhoto?.uri }.coerceAtLeast(0) }
-    val pagerState = rememberPagerState(initialPage = initialIndex) { photos.size }
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val currentPhotos by rememberUpdatedState(photos)
-    var chromeVisible by rememberSaveable { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+    val latest by rememberUpdatedState(photos)
+    val pager = rememberPagerState(photos.indexOfFirst { it.uri == current }.coerceAtLeast(0)) { latest.size }
+    var barsWanted by rememberSaveable { mutableStateOf(true) }
     var zoomed by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf<SavedPhoto?>(null) }
-    var menuOpen by remember { mutableStateOf(false) }
-    var lastUri by remember { mutableStateOf(initialPhoto?.uri) }
+    val backProgress = remember { Animatable(0f) }
+    val leaving by remember { derivedStateOf { backProgress.value > 0f } }
+    val shown = photos.getOrNull(pager.currentPage.coerceAtMost(photos.lastIndex))
 
-    val current = photos.getOrNull(pagerState.currentPage.coerceAtMost(photos.lastIndex))
-
-    // Remember which photo is on screen so a refresh that reorders the list keeps it in place.
-    LaunchedEffect(pagerState) {
-        snapshotFlow { currentPhotos.getOrNull(pagerState.currentPage) }
-            .filterNotNull()
-            .distinctUntilChanged()
-            .collect {
-                lastUri = it.uri
-                onCurrentPhotoChanged(it)
-            }
+    // The photo on screen decides what "current" is, except when current is set from outside (Undo).
+    LaunchedEffect(pager) {
+        snapshotFlow { latest.getOrNull(pager.settledPage)?.uri }.filterNotNull().collect(onCurrentChange)
     }
-    // A zoomed photo blocks paging; never leave that lock behind when the page changes (Keep / delete).
-    LaunchedEffect(pagerState.currentPage) { zoomed = false }
-    LaunchedEffect(photos) {
-        val idx = photos.indexOfFirst { it.uri == lastUri }
-        if (idx >= 0 && idx != pagerState.currentPage) pagerState.scrollToPage(idx)
+    LaunchedEffect(current, photos) {
+        val page = photos.indexOfFirst { it.uri == current }
+        if (page >= 0 && page != pager.settledPage && !pager.isScrollInProgress) pager.scrollToPage(page)
+    }
+    PredictiveBackHandler { progress ->
+        try {
+            progress.collect { backProgress.snapTo(it.progress) }
+            onClose()
+        } catch (e: CancellationException) {
+            scope.launch { backProgress.animateTo(0f) }
+            throw e
+        }
     }
 
-    LightSystemBarIconsEffect()
-    ProvideSurfaceTone(SurfaceTone.Dark) {
-        Box(modifier.fillMaxSize().background(PoseitColors.backgroundCamera)) {
+    PoseitDarkTheme {
+        val bars = barsWanted && !leaving
+        val fast = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+        val slide = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
+        Box(modifier.fillMaxSize()) {
+            // The back gesture lets the grid show through before it is finished.
+            Box(restModifier.fillMaxSize().graphicsLayer { alpha = 1f - 0.6f * backProgress.value }.background(MaterialTheme.colorScheme.scrim))
             HorizontalPager(
-                state = pagerState,
-                key = { photos.getOrNull(it)?.uri?.toString() ?: "page_$it" },
+                state = pager,
+                key = { latest.getOrNull(it)?.uri?.toString() ?: it },
                 userScrollEnabled = !zoomed,
-                modifier = Modifier.fillMaxSize(),
+                pageSpacing = 16.dp,
+                modifier = photoModifier.fillMaxSize().graphicsLayer {
+                    scaleX = 1f - 0.1f * backProgress.value
+                    scaleY = scaleX
+                },
             ) { page ->
                 val photo = photos.getOrNull(page) ?: return@HorizontalPager
-                val isCurrent = page == pagerState.currentPage
+                val settled = page == pager.settledPage
                 ZoomableImage(
                     model = photo.uri,
-                    contentDescription = "Photo ${page + 1} of ${photos.size}",
-                    resetKey = isCurrent,
-                    onZoomChanged = { if (isCurrent) zoomed = it },
-                    onTap = { chromeVisible = !chromeVisible },
+                    placeholderKey = thumbnailKey(photo),
+                    contentDescription = photoDescription(context, photo) + ", ${page + 1} of ${photos.size}",
+                    resetKey = settled,
+                    onZoomChanged = {
+                        if (page == pager.currentPage && it != zoomed) {
+                            zoomed = it
+                            barsWanted = !it
+                        }
+                    },
+                    onTap = { barsWanted = !barsWanted },
                 )
             }
-
-            // ---- top controls ------------------------------------------------------------------------------
-            AnimatedVisibility(
-                visible = chromeVisible,
-                enter = fadeIn(PoseitMotion.standard(PoseitMotion.FAST)),
-                exit = fadeOut(PoseitMotion.standard(PoseitMotion.FAST)),
-                modifier = Modifier.align(Alignment.TopCenter),
-            ) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = Space.edge, vertical = Space.edge),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    CircleIconButton(PoseitIcons.back, "Close viewer", onClose, variant = CircleVariant.Camera)
-                    Spacer(Modifier.width(Space.xs))
-                    Box(Modifier.weight(1f)) {
-                        PhotoPosition(
-                            position = if (photos.isEmpty()) "" else "${(pagerState.currentPage + 1).coerceAtMost(photos.size)} / ${photos.size}",
-                            date = current?.let { formatPhotoDateTime(it.dateTakenMillis, context, omitCurrentYear = true) }.orEmpty(),
-                        )
-                    }
-                    Spacer(Modifier.width(Space.xs))
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                        CircleIconButton(PoseitIcons.share, "Share", { current?.let(onShare) }, variant = CircleVariant.Camera, enabled = current != null)
-                        CircleIconButton(PoseitIcons.delete, "Delete", { confirmDelete = current }, variant = CircleVariant.Camera, enabled = current != null)
-                        Box {
-                            CircleIconButton(PoseitIcons.moreHorizontal, "More options", { menuOpen = true }, variant = CircleVariant.Camera)
-                            PoseitMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                PoseitMenuItem("Open in gallery app", leadingIcon = Icons.AutoMirrored.Outlined.OpenInNew) {
-                                    menuOpen = false
-                                    current?.let(onOpenExternally)
-                                }
-                            }
-                        }
-                    }
-                }
+            AnimatedVisibility(bars, restModifier.align(Alignment.TopCenter), enter = fadeIn(fast), exit = fadeOut(fast)) {
+                TopAppBar(
+                    title = { Text(shown?.let { dayLabel(it.dateTakenMillis) }.orEmpty(), maxLines = 1) },
+                    subtitle = { Text(shown?.let { timeLabel(context, it.dateTakenMillis) }.orEmpty()) },
+                    navigationIcon = { BackButton(onClose) },
+                    // See-through, so a tall photo or a zoomed one is not cut by a bar.
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f)),
+                )
             }
-
-            // ---- review pair + snackbar ----------------------------------------------------------------------
             Column(
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding(),
+                restModifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // A dark card with a cream hairline, legible on black.
-                PoseitSnackbarHost(snackbarHostState, Modifier.padding(bottom = if (chromeVisible) 0.dp else Space.s))
+                SnackbarHost(snackbar)
                 AnimatedVisibility(
-                    visible = chromeVisible,
-                    enter = fadeIn(PoseitMotion.standard(PoseitMotion.FAST)),
-                    exit = fadeOut(PoseitMotion.standard(PoseitMotion.FAST)),
+                    bars && shown != null,
+                    enter = fadeIn(fast) + slideInVertically(slide) { it },
+                    exit = fadeOut(fast) + slideOutVertically(slide) { it },
                 ) {
-                    ReviewButtons(
-                        enabled = current != null,
-                        isLast = pagerState.currentPage >= photos.lastIndex,
-                        onDelete = { current?.let(onQuickDelete) },
-                        onKeep = {
-                            if (pagerState.currentPage < photos.lastIndex) {
-                                scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
-                            } else {
-                                onReviewFinished()
-                            }
-                        },
+                    PhotoActions(
+                        enabled = true,
+                        onShare = { shown?.let(onShare) },
+                        onDelete = { shown?.let(onDelete) },
+                        modifier = Modifier.padding(bottom = 16.dp),
+                        onOpenElsewhere = { shown?.let(onOpenElsewhere) },
                     )
                 }
             }
         }
     }
-
-    confirmDelete?.let { photo ->
-        PoseitAlertDialog(
-            onDismissRequest = { confirmDelete = null },
-            title = "Delete this photo?",
-            text = "It's removed from your phone's gallery. This can't be undone.",
-            confirmButton = {
-                DestructiveButton(
-                    text = "Delete photo",
-                    filled = true,
-                    onClick = {
-                        confirmDelete = null
-                        onDeleteConfirmed(photo)
-                    },
-                )
-            },
-            dismissButton = { TertiaryButton("Cancel", onClick = { confirmDelete = null }) },
-        )
-    }
 }
 
 /**
- * "2 / 12" and the date taken on an opaque dark-card pill, so the words keep their contrast over a white wall or a
- * bright sky (a see-through scrim would let a bright photo wash them out; the icon-only discs can stay see-through).
+ * The floating bar with what you can do with a photo, or with the picked ones. Sharing is the one people come for.
+ *
+ * @param onOpenElsewhere null leaves the menu out
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun PhotoPosition(position: String, date: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier
-            .heightIn(min = 48.dp)
-            .background(PoseitColors.backgroundCard, PoseitShapes.Pill)
-            .padding(horizontal = Space.l, vertical = Space.xs),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(position, style = PoseitType.numeral(15.sp), color = PoseitColors.cameraContent, maxLines = 1)
-        if (date.isNotEmpty()) {
-            Text(
-                date,
-                style = PoseitType.supporting,
-                color = PoseitColors.textSecondaryInverted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+internal fun PhotoActions(
+    enabled: Boolean,
+    onShare: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+    onOpenElsewhere: (() -> Unit)? = null,
+) {
+    HorizontalFloatingToolbar(expanded = true, modifier = modifier) {
+        val centred = Modifier.align(Alignment.CenterVertically)
+        IconButton(onDelete, shapes = IconButtonDefaults.shapes(), enabled = enabled, modifier = centred) { Sym(PoseitIcons.Delete, "Delete") }
+        Button(onShare, shapes = ButtonDefaults.shapes(), enabled = enabled, modifier = centred.padding(horizontal = 4.dp)) {
+            Sym(PoseitIcons.Share, null, Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text("Share")
         }
+        if (onOpenElsewhere != null) MoreMenu(onOpenElsewhere, centred)
     }
 }
 
-/**
- * Delete / Keep, the mockups' outlined-and-filled pill pair. Delete is the outlined pill on an opaque dark-card fill
- * (so its label keeps its contrast over any photo) with the bright Miss red (the signal for dark surroundings) and a
- * bin glyph; Keep is the primary action, a cream pill
- * with ink capitals and a check, taking the remaining width so "Keep and finish" fits (on two lines at most).
- */
 @Composable
-private fun ReviewButtons(enabled: Boolean, isLast: Boolean, onDelete: () -> Unit, onKeep: () -> Unit) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Space.l, vertical = Space.l),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            Modifier.widthIn(max = 480.dp).fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Space.s),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val red = if (enabled) PoseitColors.signalMissBright else PoseitColors.textDisabledInverted
-            SecondaryButton(
-                onClick = onDelete,
-                enabled = enabled,
-                modifier = Modifier.background(PoseitColors.backgroundCard, PoseitShapes.Pill),
-            ) {
-                Icon(PoseitIcons.delete, contentDescription = null, tint = red, modifier = Modifier.size(IconSize.inline))
-                Spacer(Modifier.width(Space.s))
-                CapsLabel("Delete", color = red, style = PoseitType.capsButton)
-            }
-            PrimaryButton(onClick = onKeep, enabled = enabled, modifier = Modifier.weight(1f)) {
-                Icon(PoseitIcons.check, contentDescription = null, modifier = Modifier.size(IconSize.inline))
-                Spacer(Modifier.width(Space.s))
-                CapsLabel(if (isLast) "Keep and finish" else "Keep", maxLines = 2, style = PoseitType.capsButton)
-            }
+private fun MoreMenu(onOpenElsewhere: () -> Unit, modifier: Modifier = Modifier) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        IconButton({ open = true }, shapes = IconButtonDefaults.shapes()) { Sym(PoseitIcons.MoreVert, "More") }
+        PopupMenu(open, onDismiss = { open = false }, gap = (-16).dp) {
+            DropdownMenuItem(
+                text = { Text("Open in gallery app") },
+                onClick = {
+                    open = false
+                    onOpenElsewhere()
+                },
+                leadingIcon = { Sym(PoseitIcons.OpenInNew, null) },
+            )
         }
     }
 }

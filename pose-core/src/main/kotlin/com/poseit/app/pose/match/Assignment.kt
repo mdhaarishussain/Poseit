@@ -22,6 +22,28 @@ internal object Assignment {
         return if (figures <= EXACT_LIMIT && detections <= EXACT_LIMIT) exact(cost, detections) else greedy(cost, detections)
     }
 
+    /**
+     * Every way to give [people] people a different one of [figures] figures (people <= figures), as the figure of
+     * each person. Only for the handful of people a pose has.
+     */
+    fun arrangements(figures: Int, people: Int): List<IntArray> {
+        val out = mutableListOf<IntArray>()
+        val current = IntArray(people)
+        fun place(person: Int, used: Int) {
+            if (person == people) {
+                out += current.copyOf()
+                return
+            }
+            for (f in 0 until figures) {
+                if (used and (1 shl f) != 0) continue
+                current[person] = f
+                place(person + 1, used or (1 shl f))
+            }
+        }
+        place(0, 0)
+        return out
+    }
+
     private fun exact(cost: Array<FloatArray>, detections: Int): IntArray {
         val n = cost.size
         val current = IntArray(n) { -1 }
