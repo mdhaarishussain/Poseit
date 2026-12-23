@@ -42,13 +42,13 @@ import com.poseit.app.pose.coach.CaptureState
 import com.poseit.app.pose.library.BuiltInPoses
 import com.poseit.app.pose.match.HintKind
 import com.poseit.app.ui.theme.PoseitDarkTheme
+import kotlin.math.abs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.abs
 
 /**
  * The camera: copy a pose, get coached, have the photo taken.

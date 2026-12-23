@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,7 +26,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -42,7 +42,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,10 +53,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -77,9 +73,9 @@ import com.poseit.app.ui.components.PoseImage
 import com.poseit.app.ui.components.PoseitIcons
 import com.poseit.app.ui.components.Sym
 import com.poseit.app.ui.theme.PoseitTheme
+import kotlin.math.abs
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlin.math.abs
 
 // ------------------------------------------------------------------ top row
 
@@ -344,8 +340,8 @@ private fun LastPhotoButton(photo: Uri?, onClick: () -> Unit) {
 }
 
 /**
- * The shutter. The ring round it fills as the pose comes closer, wavy while there is something to correct, and settles
- * into a plain green circle when it matches; then it runs down with the countdown.
+ * The shutter. The ring round it fills as the pose comes closer and turns green when it matches; then it runs down with
+ * the countdown.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -369,19 +365,14 @@ private fun Shutter(
         }.collectLatest { fill.animateTo(it, spring(stiffness = RING_STIFFNESS)) }
     }
     val ring by animateColorAsState(if (matched) PoseitTheme.extra.success else MaterialTheme.colorScheme.primary, label = "ring")
-    val stroke = with(LocalDensity.current) { Stroke(5.dp.toPx(), cap = StrokeCap.Round) }
     Box(contentAlignment = Alignment.Center) {
-        CircularWavyProgressIndicator(
+        CircularProgressIndicator(
             progress = { fill.value },
             modifier = Modifier.size(88.dp).clearAndSetSemantics {},
             color = ring,
+            strokeWidth = 5.dp,
             trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            stroke = stroke,
-            trackStroke = stroke,
             gapSize = 0.dp,
-            amplitude = { if (matched || running) 0f else 0.5f },
-            wavelength = 22.dp,
-            waveSpeed = 0.dp,
         )
         val label = when {
             running -> if (timer is TimerOption.Photoshoot) "Stop the photoshoot" else "Stop the timer"

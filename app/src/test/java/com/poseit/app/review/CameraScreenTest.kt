@@ -3,6 +3,7 @@ package com.poseit.app.review
 import android.Manifest
 import android.net.Uri
 import android.provider.Settings
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -81,6 +82,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLog
 
 /** What the camera screen does when it is touched, and that it survives a phone whose camera and detector fail. */
 @RunWith(RobolectricTestRunner::class)
@@ -111,6 +113,22 @@ class CameraScreenTest {
     private fun ui(change: (CameraUiState) -> CameraUiState) {
         state = state.copy(ui = change(state.ui))
         compose.waitForIdle()
+    }
+
+    /** Lets waits inside effects pass too. */
+    private fun settle() {
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+    }
+
+    private fun waitFor(what: String, condition: () -> Boolean) {
+        repeat(200) {
+            settle()
+            if (condition()) return
+            Thread.sleep(50)
+        }
+        throw AssertionError("Not true in time: $what. ${ShadowLog.getLogs().filter { it.type >= Log.WARN }.takeLast(8).map { "${it.tag}: ${it.msg}" }}")
     }
 
     private fun tap(label: String) = compose.onNode(hasContentDescription(label) and hasClickAction()).performClick()
@@ -254,7 +272,7 @@ class CameraScreenTest {
         compose.waitForIdle()
         assertEquals(next.id, state.ui.pose?.id)
         compose.onNode(hasScrollToIndexAction()).performTouchInput { swipeLeft(startX = centerX, endX = centerX - 200f, durationMillis = 400) }
-        compose.waitForIdle()
+        settle()
         assertNotEquals("a swipe picks the pose that stops in the middle", next.id, state.ui.pose?.id)
         assertTrue(poses.indexOfFirst { it.id == state.ui.pose?.id } > 5)
     }
@@ -368,7 +386,7 @@ class CameraScreenTest {
         tap("More")
         compose.waitForIdle()
         compose.onNode(hasText("Spoken help") and hasClickAction()).performScrollTo().performClick()
-        compose.waitUntil(10_000) { !runBlocking { app.container.settingsRepository.settings.first() }.voiceGuidance }
+        waitFor("the setting is saved") { !runBlocking { app.container.settingsRepository.settings.first() }.voiceGuidance }
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitForIdle()

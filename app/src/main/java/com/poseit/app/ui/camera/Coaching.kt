@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -140,7 +141,7 @@ private fun BigCue(cue: Cue) {
         Text(
             cue.text,
             Modifier.weight(1f, fill = false),
-            style = MaterialTheme.typography.headlineLarge.copy(lineHeight = 1.12.em, letterSpacing = 0.sp),
+            style = MaterialTheme.typography.headlineLarge.copy(lineHeight = 1.12.em, letterSpacing = 0.sp, lineBreak = LineBreak.Heading),
             autoSize = TextAutoSize.StepBased(minFontSize = 16.sp, maxFontSize = largest, stepSize = 1.sp),
             textAlign = if (cue.icon == null) TextAlign.Center else TextAlign.Start,
             maxLines = 2,
@@ -157,7 +158,7 @@ private fun SmallCue(cue: Cue) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         cue.icon?.let { Sym(it, null) }
-        Text(cue.text, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium)
+        Text(cue.text, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium.copy(lineBreak = LineBreak.Heading))
     }
 }
 
@@ -242,7 +243,7 @@ internal fun ZoomChip(zoom: Float, range: ClosedFloatingPointRange<Float>, onZoo
 @Composable
 internal fun TipCard(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     Surface(modifier, shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("How it works", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             TipLine(PoseitIcons.Mobile, "Put the phone down or hand it to someone.")
             TipLine(PoseitIcons.DirectionsWalk, "Step back until the outline fits you.")
@@ -262,7 +263,7 @@ private fun TipLine(@DrawableRes icon: Int, text: String) {
         Surface(Modifier.size(TipIconSize), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
             Sym(icon, null, Modifier.padding(8.dp))
         }
-        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Heading))
     }
 }
 
@@ -277,7 +278,9 @@ internal fun CameraProblem(message: String, onRetry: () -> Unit) {
                 message,
                 Modifier.verticalScroll(rememberScrollState()).semantics { liveRegion = LiveRegionMode.Polite },
             ) {
-                Button(onRetry, shapes = ButtonDefaults.shapes(), modifier = Modifier.heightIn(min = 56.dp)) { Text("Try again") }
+                Button(onRetry, shapes = ButtonDefaults.shapes(), modifier = Modifier.heightIn(min = 56.dp)) {
+                    Text("Try again", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.titleMedium)
+                }
             }
         }
     }

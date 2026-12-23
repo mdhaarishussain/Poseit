@@ -291,7 +291,7 @@ private fun Viewfinder(
                 .align(Alignment.TopCenter)
                 .padding(top = TopRowHeight + layout.gap, bottom = ShutterRowHeight)
                 .widthIn(max = 480.dp)
-                .fillMaxSize(),
+                .fillMaxWidth(),
             enter = scaleIn(MaterialTheme.motionScheme.defaultSpatialSpec(), 0.3f, SampleCorner) + fadeIn(),
             exit = scaleOut(MaterialTheme.motionScheme.fastSpatialSpec(), 0.3f, SampleCorner) + fadeOut(),
         ) {
@@ -312,7 +312,7 @@ private fun stripHeight(): Dp = with(LocalDensity.current) { StripNameHeight.toD
 @Composable
 private fun PreviewHud(state: CameraScreenState, actions: CameraActions, previewWidth: Dp, onEnlarge: () -> Unit) {
     val ui = state.ui
-    Box(Modifier.fillMaxSize().padding(12.dp)) {
+    Box(Modifier.fillMaxSize().padding(10.dp)) {
         ui.pose?.takeIf { ui.hasPose }?.let { pose ->
             SmallSample(pose, state.sampleMirrored, width = (previewWidth * 0.27f).coerceIn(72.dp, 96.dp), onClick = onEnlarge)
         }
@@ -321,9 +321,12 @@ private fun PreviewHud(state: CameraScreenState, actions: CameraActions, preview
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            state.session?.takeIf { it.isPhotoshoot }?.let { ShotCount(it) }
-            if (ui.hasPose && !ui.autoFit) FitToMeButton(actions.fitGuide)
-            ZoomChip(ui.zoom, state.zoomRange, actions.setZoom)
+            if (state.session?.isPhotoshoot == true) {
+                ShotCount(state.session)
+            } else {
+                if (ui.hasPose && !ui.autoFit) FitToMeButton(actions.fitGuide)
+                ZoomChip(ui.zoom, state.zoomRange, actions.setZoom)
+            }
         }
         CountdownNumber(state.countdown, Modifier.align(Alignment.Center))
         if (state.showTip && ui.hasPose) {

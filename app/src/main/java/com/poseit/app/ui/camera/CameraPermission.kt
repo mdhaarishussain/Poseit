@@ -156,25 +156,31 @@ internal fun CameraPermissionScreen(
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim).safeDrawingPadding()) {
         IconButton(onBack, shapes = IconButtonDefaults.shapes(), modifier = Modifier.padding(horizontal = 4.dp)) { Sym(PoseitIcons.Close, "Close camera") }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val pictureHeight = (maxHeight - 220.dp).coerceIn(200.dp, 420.dp)
+            val pictureHeight = (maxHeight - 220.dp).coerceIn(180.dp, 420.dp)
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Box(Modifier.height(pictureHeight).aspectRatio(3f / 4f)) {
-                    PoseImage(pose, Modifier.fillMaxSize(), shape = MaterialTheme.shapes.extraLarge)
-                    CuePill(Cue("Hold still", CueTone.MATCHED, PoseitIcons.Check), {}, Modifier.align(Alignment.BottomCenter).padding(12.dp))
+                Box(contentAlignment = Alignment.BottomCenter) {
+                    // The pill hangs over the picture's edge, clear of the legs; a small picture has no room for it.
+                    val withCue = pictureHeight >= 280.dp
+                    PoseImage(
+                        pose,
+                        Modifier.padding(bottom = if (withCue) 28.dp else 0.dp).height(pictureHeight - if (withCue) 28.dp else 0.dp).aspectRatio(3f / 4f),
+                        shape = MaterialTheme.shapes.extraLarge,
+                    )
+                    if (withCue) CuePill(Cue("Hold still", CueTone.MATCHED, PoseitIcons.Check), {}, Modifier.widthIn(max = 260.dp))
                 }
                 Text(
-                    "Let Poseit see your pose",
-                    Modifier.padding(top = 24.dp, bottom = 8.dp).semantics { heading() },
+                    "Let Poseit see you",
+                    Modifier.padding(top = 20.dp, bottom = 8.dp).semantics { heading() },
                     style = MaterialTheme.typography.headlineMedium,
                     textAlign = TextAlign.Center,
                 )
                 Text(
                     if (deniedForGood) {
-                        "The camera is switched off for Poseit. Open the settings, then Permissions, and allow the camera."
+                        "The camera is switched off for Poseit. Allow it in the settings, under Permissions."
                     } else {
                         "The camera compares you with the picture and tells you what to change. Nothing leaves your phone."
                     },

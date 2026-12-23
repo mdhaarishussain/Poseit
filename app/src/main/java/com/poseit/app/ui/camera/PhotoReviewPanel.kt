@@ -83,18 +83,11 @@ internal fun PhotoReviewPanel(photo: Uri, ratio: Float, handsFree: Boolean, onKe
                 }
             }
             .safeDrawingPadding()
-            .padding(bottom = 12.dp),
+            // The photo is where the preview was: the picture stops, nothing jumps.
+            .padding(top = TopRowHeight, bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Box(Modifier.heightIn(min = TopRowHeight + 8.dp).padding(horizontal = Dimens.screen), contentAlignment = Alignment.Center) {
-            Text(
-                "Keep this one?",
-                Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite },
-                style = MaterialTheme.typography.headlineSmall,
-            )
-        }
-        Box(Modifier.weight(1f).padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
             AsyncImage(
                 photo,
                 "The photo you just took",
@@ -102,8 +95,13 @@ internal fun PhotoReviewPanel(photo: Uri, ratio: Float, handsFree: Boolean, onKe
                 contentScale = ContentScale.Crop,
             )
         }
+        Text(
+            "Keep this one?",
+            Modifier.padding(horizontal = Dimens.screen, vertical = 16.dp).semantics { heading(); liveRegion = LiveRegionMode.Polite },
+            style = MaterialTheme.typography.headlineSmall,
+        )
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = Dimens.screen, vertical = 8.dp),
+            Modifier.fillMaxWidth().padding(horizontal = Dimens.screen),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

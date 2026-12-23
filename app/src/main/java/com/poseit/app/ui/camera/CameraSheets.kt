@@ -43,6 +43,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -181,12 +182,11 @@ private fun SwitchRow(
 /** A few short choices, all in view. */
 @Composable
 private fun <T> ChoiceRow(@DrawableRes icon: Int, title: String, choices: List<T>, chosen: T, label: (T) -> String, onChoose: (T) -> Unit) {
-    ListItem(
-        headlineContent = { Text(title) },
-        leadingContent = { Sym(icon, null) },
-        supportingContent = { Choices(choices, chosen, label, onChoose, Modifier.padding(top = 8.dp)) },
-        colors = rowColors(),
-    )
+    Column(Modifier.padding(bottom = 8.dp)) {
+        ListItem(headlineContent = { Text(title) }, leadingContent = { Sym(icon, null) }, colors = rowColors())
+        // Under the title, past the icon.
+        Choices(choices, chosen, label, onChoose, Modifier.padding(start = Dimens.screen + 40.dp, end = Dimens.screen))
+    }
 }
 
 /** Connected buttons of which one is on. */
@@ -211,6 +211,7 @@ private fun <T> Choices(
                     choices.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
+                colors = ToggleButtonDefaults.toggleButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
                 contentPadding = PaddingValues(horizontal = 4.dp),
             ) { Text(label(choice), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
