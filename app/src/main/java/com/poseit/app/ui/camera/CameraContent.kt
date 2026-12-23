@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,12 +49,10 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.poseit.app.camera.DeviceTilt
-import com.poseit.app.camera.Lens
 import com.poseit.app.camera.SceneAspect
 import com.poseit.app.data.AppSettings
 import com.poseit.app.pose.PoseTemplate
 import com.poseit.app.pose.coach.CaptureState
-import com.poseit.app.pose.match.FramingAudience
 import com.poseit.app.pose.scene.OverlayTransform
 
 /** What the camera screen shows and what changes only now and then; [CameraFrames] has what changes all the time. */
@@ -82,8 +81,6 @@ internal data class CameraScreenState(
 ) {
     /** Guide, sample picture and mirror image all show the same side, so copying is "do what you see". */
     val sampleMirrored: Boolean get() = ui.poseMirrored != mirrored
-
-    val audience: FramingAudience get() = ui.audienceMode.resolve(if (mirrored) Lens.FRONT else Lens.BACK)
 }
 
 /** What changes with every camera frame. Only read these inside draw lambdas or effects, never while composing. */
@@ -260,7 +257,10 @@ private fun Viewfinder(
                 }
                 Canvas(Modifier.fillMaxSize()) { flash().let { if (it > 0f) drawRect(Color.White, alpha = it.coerceAtMost(1f)) } }
             }
-            if (layout.showStrip) {
+            // The large sample reaches over the strip, which then steps aside instead of showing half its pictures.
+            if (layout.showStrip && showLarge) {
+                Spacer(Modifier.height(stripHeight()))
+            } else if (layout.showStrip) {
                 PoseStrip(
                     poses = state.poses,
                     current = ui.pose,

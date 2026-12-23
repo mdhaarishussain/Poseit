@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.poseit.app.pose.match.FramingAudience
 import com.poseit.app.pose.match.HintKind
 import com.poseit.app.ui.components.EmptyState
 import com.poseit.app.ui.components.PoseitIcons
@@ -79,7 +78,8 @@ internal fun cueFor(state: CameraScreenState): Cue? {
     return when {
         state.storageBlocked -> Cue("Allow storage access to save photos", CueTone.STORAGE)
         state.matched -> Cue("Hold still", CueTone.MATCHED, PoseitIcons.Check)
-        hint?.kind == HintKind.NO_PERSON && state.audience == FramingAudience.SUBJECT ->
+        // Right for whoever is alone with the phone on a shelf, and clear enough to someone holding it.
+        hint?.kind == HintKind.NO_PERSON && state.ui.audienceMode != AudienceMode.PHOTOGRAPHER ->
             Cue("Step into the picture", CueTone.CORRECTION, PoseitIcons.DirectionsWalk)
         hint != null -> Cue(hint.text, CueTone.CORRECTION, directionIcon(hint.text))
         state.ui.detectorError != null && state.ui.hasPose ->

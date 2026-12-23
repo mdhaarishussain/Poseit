@@ -149,7 +149,7 @@ class CameraScreenTest {
         assertEquals("lighting only when there is nothing else", light.text, cue(null)?.text)
         assertEquals("without a pose there is nothing to correct", light.text, cue(hint) { copy(ui = ui.copy(pose = null)) }?.text)
         val nobody = CoachHint("Point the camera at the person", HintKind.NO_PERSON, 1f)
-        assertEquals("Step into the picture", cue(nobody) { copy(mirrored = true) }?.text)
+        assertEquals("Step into the picture", cue(nobody)?.text)
         assertEquals(nobody.text, cue(nobody) { copy(ui = ui.copy(audienceMode = AudienceMode.PHOTOGRAPHER)) }?.text)
         assertNull(cueFor(state))
     }

@@ -28,7 +28,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.test.espresso.Espresso
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.poseit.app.camera.DeviceTilt
 import com.poseit.app.camera.FlashMode
 import com.poseit.app.camera.SceneAspect
@@ -49,7 +52,6 @@ import com.poseit.app.pose.match.FigureMatch
 import com.poseit.app.pose.match.HintKind
 import com.poseit.app.pose.match.MatchResult
 import com.poseit.app.pose.scene.OverlayTransform
-import com.poseit.app.ui.camera.AudienceMode
 import com.poseit.app.ui.camera.CameraActions
 import com.poseit.app.ui.camera.CameraContent
 import com.poseit.app.ui.camera.CameraFrames
@@ -87,9 +89,7 @@ class CameraShots : Shots() {
         hint = hint("Lower your left arm", part = null), tilt = DeviceTilt(4f, 0f),
     ) { it.copy(ui = it.ui.copy(autoFit = false)) }
 
-    @Test fun nobody() = camera("nobody", photo = null, hint = hint("Step into the frame", HintKind.NO_PERSON), score = null) {
-        it.copy(ui = it.ui.copy(audienceMode = AudienceMode.SUBJECT))
-    }
+    @Test fun nobody() = camera("nobody", photo = null, hint = hint("Step into the frame", HintKind.NO_PERSON), score = null)
 
     @Test fun lighting() = camera("lighting", score = 88, lighting = "Too dark. Find more light or turn on the flash")
 
@@ -151,7 +151,20 @@ class CameraShots : Shots() {
     @Test @Config(qualifiers = SMALL)
     fun permissionDenied() = page("permission_denied", 1.3f) { CameraPermissionScreen(BuiltInPoses.all.first(), true, {}, {}, {}) }
 
-    // The sheets' contents; the sheet itself is a window of its own.
+    // Menus and sheets are windows of their own: the whole screen is pictured.
+    @OptIn(ExperimentalRoborazziApi::class)
+    @Test fun windows() {
+        show(1f) { Screen("stand_hand_on_hip", screen("stand_hand_on_hip"), frames("stand_hand_on_hip")) }
+        listOf("Timer off" to "timer_menu", "More" to "more_sheet", "All poses" to "picker_sheet").forEach { (button, name) ->
+            compose.onNodeWithContentDescription(button).performClick()
+            compose.waitForIdle()
+            captureScreenRoboImage("build/screenshots/camera_$name.png")
+            Espresso.pressBack()
+            compose.waitForIdle()
+        }
+    }
+
+    // The sheets' contents in full.
     @Test fun more() = sheet("more") { MoreOptions(screen("stand_hand_on_hip"), CameraActions()) }
 
     @Test fun moreLargeText() = sheet("more_large_text", 1.3f) { MoreOptions(screen("stand_hand_on_hip"), CameraActions()) }
