@@ -1,0 +1,143 @@
+
+== Service global info: ==
+
+Number of camera devices: 2
+Number of normal camera devices: 2
+Active Camera Clients:
+[]
+Allowed user IDs: 0
+
+== Camera service events log (most recent at top): ==
+  12-23 04:28:14 : DISCONNECT device 0 client for package com.poseit.app (PID 4712)
+  12-23 04:28:14 : CONNECT device 0 client for package com.poseit.app (PID 4712)
+  12-23 04:28:14 : DISCONNECT device 0 client for package com.poseit.app (PID 4712)
+  12-23 04:28:07 : CONNECT device 0 client for package com.poseit.app (PID 4712)
+  12-23 04:28:02 : DISCONNECT device 0 client for package com.poseit.app (PID 4712)
+  12-23 04:28:02 : CONNECT device 0 client for package com.poseit.app (PID 4712)
+  12-23 04:28:02 : DISCONNECT device 0 client for package com.poseit.app (PID 4712)
+  12-23 04:27:55 : CONNECT device 0 client for package com.poseit.app (PID 4712)
+  12-23 04:27:55 : DISCONNECT device 1 client for package com.poseit.app (PID 4712)
+  12-23 04:27:55 : CONNECT device 1 client for package com.poseit.app (PID 4712)
+  12-23 04:27:55 : DISCONNECT device 1 client for package com.poseit.app (PID 4712)
+  12-23 04:27:47 : CONNECT device 1 client for package com.poseit.app (PID 4712)
+  12-23 04:27:47 : DISCONNECT device 0 client for package com.poseit.app (PID 4712)
+  12-23 04:27:47 : CONNECT device 0 client for package com.poseit.app (PID 4712)
+  12-23 04:27:47 : DISCONNECT device 0 client for package com.poseit.app (PID 4712)
+  12-23 04:24:49 : CONNECT device 0 client for package com.poseit.app (PID 4712)
+  12-23 04:22:51 : DISCONNECT device 1 client for package cameraserver (PID 1560)
+  12-23 04:22:51 : DISCONNECT device 0 client for package cameraserver (PID 1560)
+  12-23 04:22:56 : USER_SWITCH previous allowed user IDs: <None>, current allowed user IDs: 0
+
+== Camera device 0 dynamic info: ==
+  Camera1 API shim is using parameters:
+        CameraParameters::dump: mMap.size = 40
+	antibanding: auto
+	antibanding-values: auto
+	effect: none
+	effect-values: none
+	exposure-compensation: 0
+	exposure-compensation-step: 0.5
+	focal-length: 4.90
+	focus-distances: Infinity,Infinity,Infinity
+	focus-mode: fixed
+	focus-mode-values: fixed
+	horizontal-view-angle: 61.0
+	jpeg-quality: 90
+	jpeg-thumbnail-height: 240
+	jpeg-thumbnail-quality: 90
+	jpeg-thumbnail-size-values: 320x240,0x0
+	jpeg-thumbnail-width: 320
+	max-exposure-compensation: 6
+	min-exposure-compensation: -6
+	picture-format: jpeg
+	picture-format-values: jpeg
+	picture-size: 1280x960
+	picture-size-values: 640x480,352x288,320x240,1280x720,1280x960
+	preferred-preview-size-for-video: 640x480
+	preview-format: yuv420sp
+	preview-format-values: yuv420sp,yuv420p,rgba8888
+	preview-fps-range: 30000,30000
+	preview-fps-range-values: (30000,30000)
+	preview-frame-rate: 30
+	preview-frame-rate-values: 30,24,20,15,10,5
+	preview-size: 640x480
+	preview-size-values: 640x480,352x288,320x240,1280x720,1280x960
+	prop-facing: back
+	prop-orientation: 90
+	recording-hint: false
+	rotation: 0
+	vertical-view-angle: 45.8
+	video-frame-format: yuv420p
+	video-size-values: 640x480,352x288,320x240,1280x720,1280x960
+	whitebalance: auto
+	whitebalance-values: auto,incandescent,daylight,twilight
+  Device 0 is closed, no client instance
+== Camera device 1 dynamic info: ==
+  Camera1 API shim is using parameters:
+        CameraParameters::dump: mMap.size = 40
+	antibanding: auto
+	antibanding-values: auto
+	effect: none
+	effect-values: none
+	exposure-compensation: 0
+	exposure-compensation-step: 0.5
+	focal-length: 4.90
+	focus-distances: Infinity,Infinity,Infinity
+	focus-mode: fixed
+	focus-mode-values: fixed
+	horizontal-view-angle: 61.0
+	jpeg-quality: 90
+	jpeg-thumbnail-height: 240
+	jpeg-thumbnail-quality: 90
+	jpeg-thumbnail-size-values: 320x240,0x0
+	jpeg-thumbnail-width: 320
+	max-exposure-compensation: 6
+	min-exposure-compensation: -6
+	picture-format: jpeg
+	picture-format-values: jpeg
+	picture-size: 640x480
+	picture-size-values: 640x480,352x288,320x240,1280x720
+	preferred-preview-size-for-video: 640x480
+	preview-format: yuv420sp
+	preview-format-values: yuv420sp,yuv420p,rgba8888
+	preview-fps-range: 30000,30000
+	preview-fps-range-values: (30000,30000)
+	preview-frame-rate: 30
+	preview-frame-rate-values: 30,24,20,15,10,5
+	preview-size: 640x480
+	preview-size-values: 640x480,352x288,320x240,1280x720
+	prop-facing: front
+	prop-orientation: 90
+	recording-hint: false
+	rotation: 0
+	vertical-view-angle: 45.8
+	video-frame-format: yuv420p
+	video-size-values: 640x480,352x288,320x240,1280x720
+	whitebalance: auto
+	whitebalance-values: auto,incandescent,daylight,twilight
+  Device 1 is closed, no client instance
+== Camera Provider HAL legacy/0 (v2.4, remote) static info: 2 devices: ==
+== Camera HAL device device@1.0/legacy/0 (v1.0) static information: ==
+  Resource cost: 100
+  Conflicting devices: None
+  API1 info:
+    Has a flash unit: false
+    Facing: Back
+    Orientation: 90
+  API2 not directly supported
+== Camera HAL device device@1.0/legacy/1 (v1.0) static information: ==
+  Resource cost: 100
+  Conflicting devices: None
+  API1 info:
+    Has a flash unit: false
+    Facing: Front
+    Orientation: 90
+  API2 not directly supported
+
+== Vendor tags: ==
+
+  Dumping vendor tag descriptors for vendor with id 3854507339 
+  Dumping configured vendor tag descriptors: None set
+
+== Camera error traces (0): ==
+  No camera traces collected.
