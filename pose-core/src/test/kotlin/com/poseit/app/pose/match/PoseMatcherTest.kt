@@ -10,6 +10,8 @@ import com.poseit.app.pose.TestFixtures.figure
 import com.poseit.app.pose.Vec2
 import com.poseit.app.pose.dsl.pose
 import com.poseit.app.pose.scaledAbout
+import com.poseit.app.pose.scene.GuideFit
+import com.poseit.app.pose.scene.OverlayTransform
 import com.poseit.app.pose.scene.SceneMapping
 import com.poseit.app.pose.shifted
 import com.poseit.app.pose.torsoCentre
@@ -63,7 +65,7 @@ class PoseMatcherTest {
         val r = match(t, detected(t))
         assertTrue("score ${r.score}", r.score >= 0.95f)
         assertEquals(HintKind.PERFECT, r.hints.first().kind)
-        assertEquals("Perfect. Hold it", r.hints.first().text)
+        assertEquals("Hold still", r.hints.first().text)
         assertEquals(1, r.hints.size)
         assertEquals(1, r.peopleDetected)
         val fig = r.figures.single()
@@ -89,7 +91,7 @@ class PoseMatcherTest {
         val d = detected(figure { })
         val r = match(t, d)
         assertHintInvariants(r)
-        assertTrue(r.score < 0.8f)
+        assertTrue(r.score < MatchThresholds.EASY)
         val top = r.firstPose()
         assertNotNull(top)
         assertEquals("Raise your left arm", top!!.text)
@@ -99,8 +101,8 @@ class PoseMatcherTest {
         assertTrue(fig.partScores.getValue(BodyPart.LEFT_ARM) < 0.2f)
         assertTrue(fig.partScores.getValue(BodyPart.RIGHT_ARM) > 0.95f)
 
-        val p = match(t, d, photographer)
-        assertEquals("Ask them to raise their left arm", p.firstPose()!!.text)
+        // The phone says it aloud to the person posing, whoever holds it.
+        assertEquals("Raise your left arm", match(t, d, photographer).firstPose()!!.text)
     }
 
     @Test
@@ -108,14 +110,17 @@ class PoseMatcherTest {
         // Template arm down, person has it up -> lower.
         val lower = match(figure { }, detected(figure { rightArm(-165f, -170f) }))
         assertEquals("Lower your right arm", lower.firstPose()!!.text)
-        // Arm should be out to the side; person keeps it by the body -> move it away.
-        val away = match(figure { leftArm(50f) }, detected(figure { leftArm(5f) }))
-        assertEquals("Move your left arm away from your body", away.firstPose()!!.text)
-        val closer = match(figure { leftArm(5f) }, detected(figure { leftArm(50f) }))
-        assertEquals("Bring your left arm closer to your body", closer.firstPose()!!.text)
+        // Arm should be out to the side; person keeps it by the body -> move it out.
+        val out = match(figure { leftArm(50f) }, detected(figure { leftArm(5f) }))
+        assertEquals("Move your left arm out", out.firstPose()!!.text)
+        val closer = match(figure { leftArm(5f) }, detected(figure { leftArm(50f) }), config = strict)
+        assertEquals("Move your left arm in", closer.firstPose()!!.text)
         // Back to the camera: the left arm's outward side is the image LEFT.
-        val awayBack = match(figure { facing = 180f; leftArm(-50f) }, detected(figure { facing = 180f; leftArm(-5f) }))
-        assertEquals("Move your left arm away from your body", awayBack.firstPose()!!.text)
+        val outBack = match(figure { facing = 180f; leftArm(-50f) }, detected(figure { facing = 180f; leftArm(-5f) }))
+        assertEquals("Move your left arm out", outBack.firstPose()!!.text)
+        // Seen from the side, left and right in the picture are forward and back.
+        val forward = match(figure { facing = 90f; leftArm(50f) }, detected(figure { facing = 90f; leftArm(0f) }))
+        assertEquals("Move your left arm forward", forward.firstPose()!!.text)
     }
 
     @Test
@@ -128,11 +133,20 @@ class PoseMatcherTest {
         val lift = match(figure { leftLeg(thigh = 120f, shin = 10f) }, detected(figure { }))
         assertEquals("Lift your left knee", lift.firstPose()!!.text)
         val stepOut = match(figure { rightLeg(thigh = -35f, shin = -35f) }, detected(figure { }))
-        assertEquals("Step your right foot out", stepOut.firstPose()!!.text)
-        val bendKnee = match(figure { leftLeg(thigh = 10f, shin = -80f) }, detected(figure { leftLeg(10f, 10f) }))
+        assertEquals("Move your right foot out", stepOut.firstPose()!!.text)
+        val bendKnee = match(figure { leftLeg(thigh = 35f, shin = -20f) }, detected(figure { leftLeg(10f, 10f) }), config = strict)
         assertEquals("Bend your left knee more", bendKnee.firstPose()!!.text)
-        val straightLeg = match(figure { leftLeg(10f, 10f) }, detected(figure { leftLeg(thigh = 10f, shin = -80f) }))
+        val liftFoot = match(figure { leftLeg(thigh = 10f, shin = -80f) }, detected(figure { leftLeg(10f, 10f) }))
+        assertEquals("Lift your left foot", liftFoot.firstPose()!!.text)
+        val straightLeg = match(figure { leftLeg(10f, 10f) }, detected(figure { leftLeg(thigh = 35f, shin = -20f) }), config = strict)
         assertEquals("Straighten your left leg", straightLeg.firstPose()!!.text)
+
+        val cross = match(figure { leftLeg(-14f, -8f); rightLeg(14f, 8f) }, detected(figure { }), config = strict)
+        assertEquals("Cross your legs", cross.firstPose()!!.text)
+        val sit = match(figure { leftLeg(85f, 5f); rightLeg(80f, 0f) }, detected(figure { }))
+        assertEquals("Go lower, like the picture", sit.hints.first().text)
+        val rise = match(figure { }, detected(figure { leftLeg(85f, 5f); rightLeg(80f, 0f) }))
+        assertEquals("Stand up", rise.hints.first().text)
     }
 
     @Test
@@ -145,7 +159,7 @@ class PoseMatcherTest {
         val same = match(t, detected(t)).score
         val mirrored = match(t, detected(t.mirrored())).score
         assertTrue("same $same", same >= 0.95f)
-        assertTrue("mirrored $mirrored vs $same", mirrored < 0.75f && mirrored < same - 0.25f)
+        assertTrue("mirrored $mirrored vs $same", mirrored < MatchThresholds.EASY && mirrored < same - 0.25f)
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -162,42 +176,43 @@ class PoseMatcherTest {
         assertEquals("Lean to your right", back.firstPose()!!.text)
 
         val upright = match(figure { }, detected(figure { torsoLean = -35f }))
-        assertEquals("Stand up straight", upright.firstPose()!!.text)
+        assertEquals("Straighten your back", upright.firstPose()!!.text)
     }
 
     @Test
     fun backFacingSubjectFlipsStepDirection() {
         val front = figure { }
         val frontResult = match(front, detected(front).shifted(0.25f, 0f), config = strict)
-        assertEquals("Step to your right", frontResult.firstFraming()!!.text)
+        assertEquals("Move to your right", frontResult.firstFraming()!!.text)
 
         val back = figure { facing = 180f }
         val backResult = match(back, detected(back).shifted(0.25f, 0f), config = strict)
-        assertEquals("Step to your left", backResult.firstFraming()!!.text)
+        assertEquals("Move to your left", backResult.firstFraming()!!.text)
     }
 
     @Test
     fun facingTheWrongWayAsksToTurn() {
         val r = match(figure { }, detected(figure { facing = 180f }))
         assertHintInvariants(r)
-        assertEquals("Turn around to face the camera", r.hints.first().text)
+        assertEquals("Turn to face the camera", r.hints.first().text)
+        assertTrue("showing the back is no match: ${r.score}", r.score < MatchThresholds.NORMAL)
         val p = match(figure { facing = 180f }, detected(figure { }), photographer)
-        assertEquals("Ask them to turn their back to the camera", p.hints.first().text)
+        assertEquals("Turn around", p.hints.first().text)
     }
 
     @Test
     fun headTiltAndShoulderHints() {
         // Head and shoulder-line errors are minor, so use a strict config to see their hints.
-        val tilt = match(figure { headTilt = 30f }, detected(figure { }), config = strict)
+        val tilt = match(figure { headTilt = 45f }, detected(figure { }), config = strict)
         assertEquals("Tilt your head to your left", tilt.firstPose()!!.text)
         val tiltBackFacing = match(figure { facing = 160f; headYaw = 180f; headTilt = 30f }, detected(figure { facing = 160f; headYaw = 180f }))
         // Back-facing heads have no visible nose, so the head is not compared at all.
         assertTrue(tiltBackFacing.figures.single().segments.none { it.segment == Segment.HEAD && it.required })
 
         // Positive tilt = image-right shoulder lower = the LEFT shoulder of someone facing the camera.
-        val drop = match(figure { shoulderTilt = 25f }, detected(figure { }), config = strict)
+        val drop = match(figure { shoulderTilt = 35f }, detected(figure { }), config = strict)
         assertEquals("Drop your left shoulder", drop.firstPose()!!.text)
-        val dropRight = match(figure { shoulderTilt = -25f }, detected(figure { }), config = strict)
+        val dropRight = match(figure { shoulderTilt = -35f }, detected(figure { }), config = strict)
         assertEquals("Drop your right shoulder", dropRight.firstPose()!!.text)
     }
 
@@ -205,36 +220,33 @@ class PoseMatcherTest {
     // Visibility
     // ---------------------------------------------------------------------------------------------------------------
 
-    @Test
-    fun missingLegsGiveFeetVisibilityHint() {
-        val t = figure { }
-        val d = detected(t).without(
-            Joint.LEFT_KNEE, Joint.RIGHT_KNEE, Joint.LEFT_ANKLE, Joint.RIGHT_ANKLE, Joint.LEFT_FOOT, Joint.RIGHT_FOOT,
-        )
-        val r = match(t, d)
-        assertHintInvariants(r)
-        assertTrue(r.figures.single().coverage < 0.7f)
-        assertTrue(r.score < 0.8f)
-        val vis = r.hints.first { it.kind == HintKind.VISIBILITY }
-        assertEquals("Your feet are cut off. Step back", vis.text)
+    /** Detector extrapolates what is below the edge, with low confidence. */
+    private fun cutBelow(s: Skeleton, vararg joints: Joint) = Skeleton(
+        points = s.points.mapValues { (j, p) -> if (j in joints) Vec2(p.x, maxOf(p.y, 1.08f)) else p },
+        visibility = s.visibility.mapValues { (j, v) -> if (j in joints) 0.2f else v },
+    )
 
-        val p = match(t, d, photographer)
-        assertTrue(p.texts().toString(), "Their feet are cut off. Step back or tilt down" in p.texts())
+    @Test
+    fun cutOffFeetAskToStepBack() {
+        val t = figure { leftArm(100f, 170f) }
+        val d = cutBelow(detected(t), Joint.LEFT_ANKLE, Joint.RIGHT_ANKLE, Joint.LEFT_FOOT, Joint.RIGHT_FOOT)
+        val r = match(t, d, config = strict)
+        assertHintInvariants(r)
+        assertEquals("Step back", r.hints.first().text)
+        assertEquals(HintKind.VISIBILITY, r.hints.first().kind)
+        assertEquals("Move the phone back", match(t, d, photographer, strict).hints.first().text)
+        // In a small room the feet may stay out: that costs something, but the photo is still taken.
+        assertTrue("score ${r.score}", r.score in MatchThresholds.STRICT..0.95f)
     }
 
     @Test
-    fun feetBelowTheFrameAreCutOff() {
-        val t = figure { }
-        // Detector extrapolates the feet below the image with low confidence.
-        val d = detected(t).let { s ->
-            val low = listOf(Joint.LEFT_ANKLE, Joint.RIGHT_ANKLE, Joint.LEFT_FOOT, Joint.RIGHT_FOOT)
-            Skeleton(
-                points = s.points.mapValues { (j, p) -> if (j in low) Vec2(p.x, 1.08f) else p },
-                visibility = s.visibility.mapValues { (j, v) -> if (j in low) 0.2f else v },
-            )
-        }
-        val r = match(t, d)
-        assertTrue(r.texts().toString(), "Your feet are cut off. Step back" in r.texts())
+    fun legsThatMakeThePoseMustBeInThePicture() {
+        val legs = arrayOf(Joint.LEFT_KNEE, Joint.RIGHT_KNEE, Joint.LEFT_ANKLE, Joint.RIGHT_ANKLE, Joint.LEFT_FOOT, Joint.RIGHT_FOOT)
+        val lunge = figure { leftLeg(45f, 10f); leftArm(120f) }
+        assertTrue(match(lunge, cutBelow(detected(lunge), *legs)).score < MatchThresholds.NORMAL)
+        val standing = figure { leftArm(120f) }
+        val upperBody = match(standing, cutBelow(detected(standing), *legs))
+        assertTrue("${upperBody.score}", upperBody.score >= MatchThresholds.NORMAL)
     }
 
     @Test
@@ -243,12 +255,74 @@ class PoseMatcherTest {
         val d = detected(t).shifted(0f, -0.25f)
         val r = match(t, d)
         assertHintInvariants(r)
-        assertEquals("Your head is out of frame", r.hints.first().text)
+        assertEquals("Tilt the phone up", r.hints.first().text)
         assertEquals(HintKind.VISIBILITY, r.hints.first().kind)
-        assertTrue("a cut-off head is never a match: ${r.score}", r.score < 0.8f)
-        assertEquals("Their head is cut off. Tilt the phone up", match(t, d, photographer).hints.first().text)
+        assertTrue("a cut-off head is never a match: ${r.score}", r.score < MatchThresholds.EASY)
+        // Head and feet both out: too close.
+        assertEquals("Step back", match(t, detected(t).scaledAbout(Vec2(0.5f, 0.5f), 2f)).hints.first().text)
         val offLeft = detected(t).shifted(-0.62f, 0f)
-        assertTrue(match(t, offLeft, photographer).texts().contains("Their head is cut off. Move the phone left"))
+        assertEquals("Turn the phone left", match(t, offLeft, photographer).hints.first().text)
+        assertEquals("Move to your left", match(t, offLeft).hints.first().text)
+    }
+
+    @Test
+    fun someoneStandingWhereTheyShouldSitIsToldToGoLower() {
+        // Their head is out of the picture, but only because they still stand.
+        val t = figure(top = 0.12f, bodyHeight = 0.95f) { leftLeg(85f, 5f); rightLeg(80f, 0f) }
+        val standing = figure(bottom = 0.98f, bodyHeight = 1.15f) { }
+        assertTrue(standing.points.getValue(Joint.NOSE).y < 0f)
+        assertEquals("Go lower, like the picture", match(t, detected(standing)).hints.first().text)
+    }
+
+    @Test
+    fun aHandBelowTheEdgeOfAPortraitHasToBeRaised() {
+        val t = figure(top = 0.05f, bodyHeight = 1.9f) { leftArm(20f, -160f) }
+        val d = detected(figure(top = 0.05f, bodyHeight = 1.9f) { })
+        val r = match(t, d)
+        assertTrue(d.points.getValue(Joint.LEFT_WRIST).y > 1f)
+        assertEquals("Raise your left hand", r.hints.first().text)
+        assertTrue(r.score < MatchThresholds.EASY)
+    }
+
+    @Test
+    fun hiddenJointsCountLessButAreNotMissing() {
+        // One arm behind the back: MediaPipe guesses where it is and says so.
+        val t = figure { leftArm(100f, 170f); rightArm(-30f, 40f) }
+        fun hiding(s: Skeleton) = Skeleton(s.points, s.visibility + mapOf(Joint.RIGHT_ELBOW to 0.2f, Joint.RIGHT_WRIST to 0.15f))
+        val right = match(t, hiding(detected(t)))
+        assertTrue("score ${right.score}", right.score >= 0.95f)
+        assertEquals(1f, right.figures.single().coverage, 1e-4f)
+        val wrongSeen = figure { leftArm(100f, 170f); rightArm(-150f, -170f) }
+        val seen = match(t, detected(wrongSeen)).score
+        val hidden = match(t, hiding(detected(wrongSeen))).score
+        assertTrue("$seen < $hidden < 0.95", seen < hidden && hidden < 0.95f)
+        assertTrue("one plainly wrong arm fails: $seen", seen < MatchThresholds.NORMAL)
+    }
+
+    @Test
+    fun justStandingThereIsNoPose() {
+        // Only one shin differs from plain standing, so nearly every angle is right.
+        val footOnWall = figure { leftLeg(thigh = 30f, shin = -25f) }
+        val r = match(footOnWall, detected(figure { }))
+        assertTrue("score ${r.score}", r.score < MatchThresholds.EASY)
+        assertEquals(BodyPart.LEFT_LEG, r.hints.first().part)
+        // Plain standing itself is matched by plain standing.
+        assertTrue(match(figure { }, detected(figure { })).score > 0.95f)
+    }
+
+    @Test
+    fun limbsPointingAtTheCameraAreJudgedByWhereTheyEnd() {
+        // Thighs of someone sitting face on: a few centimetres turn the angle by a lot.
+        val t = figure { leftLeg(thigh = 50f, shin = 0f, thighLen = 0.25f); rightLeg(thigh = -50f, shin = 0f, thighLen = 0.25f) }
+        val d = detected(figure { leftLeg(thigh = 0f, shin = 0f, thighLen = 0.25f); rightLeg(thigh = 0f, shin = 0f, thighLen = 0.25f) })
+        assertTrue("score ${match(t, d).score}", match(t, d).score >= 0.9f)
+    }
+
+    @Test
+    fun anHonestTryMatches() {
+        val t = figure { facing = 15f; leftArm(upper = 40f, fore = -50f); rightLeg(thigh = -12f, shin = -4f) }
+        val d = detected(figure { facing = 25f; torsoLean = 5f; leftArm(upper = 55f, fore = -35f); rightArm(-18f, -10f); rightLeg(thigh = -2f, shin = -12f) })
+        assertTrue("score ${match(t, d).score}", match(t, d).score >= MatchThresholds.STRICT)
     }
 
     @Test
@@ -287,53 +361,60 @@ class PoseMatcherTest {
     // Framing
     // ---------------------------------------------------------------------------------------------------------------
 
+    private val placed = MatchConfig(perfectScore = 1f)
+
     @Test
-    fun translatedDetectionGivesFramingDirectionForBothAudiences() {
-        val t = figure { }
-        val right = detected(t).shifted(0.25f, 0f)
-        assertEquals("Step to your right", match(t, right, subject, strict).firstFraming()!!.text)
-        assertEquals("Move the phone right", match(t, right, photographer, strict).firstFraming()!!.text)
-
-        val left = detected(t).shifted(-0.25f, 0f)
-        assertEquals("Step to your left", match(t, left, subject, strict).firstFraming()!!.text)
-        assertEquals("Move the phone left", match(t, left, photographer, strict).firstFraming()!!.text)
-
-        val high = detected(t).shifted(0f, -0.12f)
-        assertEquals("Tilt the phone up", match(t, high, photographer, strict).firstFraming()!!.text)
-        // The subject can't fix a vertical offset by stepping, so they get a phone instruction too (once, unprefixed).
-        val r = match(t, high, subject, strict)
-        assertEquals(listOf("Raise the phone a little"), r.hints.filter { it.text.contains("phone") }.map { it.text })
-        val low = detected(t).shifted(0f, 0.04f)
-        assertTrue(match(t, low, subject, strict).hints.none { it.text.contains("phone") }) // within tolerance
+    fun aGuideThatWasPlacedByHandHasToBeReached() {
+        val t = figure(bodyHeight = 0.6f, bottom = 0.8f) { }
+        val right = detected(t).shifted(0.3f, 0f)
+        assertEquals("Move to your right", match(t, right, subject, placed).firstFraming()!!.text)
+        assertEquals("Turn the phone right", match(t, right, photographer, placed).firstFraming()!!.text)
+        val left = detected(t).shifted(-0.3f, 0f)
+        assertEquals("Move to your left", match(t, left, subject, placed).firstFraming()!!.text)
+        assertEquals("Turn the phone left", match(t, left, photographer, placed).firstFraming()!!.text)
+        assertEquals("Tilt the phone up", match(t, detected(t).shifted(0f, -0.15f), photographer, placed).firstFraming()!!.text)
+        assertEquals("Tilt the phone down", match(t, detected(t).shifted(0f, 0.17f), subject, placed).firstFraming()!!.text)
+        // Within reach nobody is pushed around.
+        assertTrue(match(t, detected(t).shifted(0.05f, 0.03f), subject, placed).hints.none { it.kind == HintKind.FRAMING })
     }
 
     @Test
-    fun subjectVerticalHintIsEmittedOncePerMatch() {
-        // Two people both too high in the picture: a single, unprefixed "Raise the phone" hint, never "Lower".
-        val a = figure(cx = 0.3f, bodyHeight = 0.6f) { }
-        val b = figure(cx = 0.72f, bodyHeight = 0.6f) { }
-        val r = PoseMatcher.match(
-            listOf(a, b),
-            listOf(detected(a).shifted(0f, -0.15f), detected(b).shifted(0f, -0.15f)),
-            ASPECT,
-            subject,
-            strict,
-        )
-        val phone = r.hints.filter { it.text.contains("phone") }
-        assertEquals(listOf("Raise the phone a little"), phone.map { it.text })
-        assertNull(phone.single().figureIndex)
+    fun whereSomeoneStandsDoesNotMatterWhenTheGuideFollows() {
+        val template = pose("t", "T", PoseCategory.STANDING) { figure(bodyHeight = 0.8f) { leftArm(100f, 170f) } }
+        val person = detected(SceneMapping.templateToScene(template, ASPECT, OverlayTransform(0.2f, 0.12f, 0.6f)).single())
+        val fit = requireNotNull(GuideFit.fit(template, false, listOf(person), ASPECT))
+        val guide = GuideContext(fit.scale, SceneMapping.jointsInFrame(template))
+        val r = PoseMatcher.match(SceneMapping.templateToScene(template, ASPECT, fit), listOf(person), ASPECT, guide = guide, config = placed)
+        assertTrue("score ${r.score}", r.score >= 0.95f)
+        assertTrue(r.texts().toString(), r.hints.none { it.kind == HintKind.FRAMING })
+
+        // A person who is tiny in the picture is asked to come closer all the same.
+        val far = detected(SceneMapping.templateToScene(template, ASPECT, OverlayTransform(scale = 0.42f)).single())
+        val farFit = requireNotNull(GuideFit.fit(template, false, listOf(far), ASPECT))
+        val farResult = PoseMatcher.match(SceneMapping.templateToScene(template, ASPECT, farFit), listOf(far), ASPECT, guide = GuideContext(farFit.scale, guide.shown), config = placed)
+        assertEquals("Come closer", farResult.hints.first().text)
+    }
+
+    @Test
+    fun theLegsOfAPortraitAreNotAskedForWhenThePersonStandsFurtherAway() {
+        val portrait = pose("p", "P", PoseCategory.PORTRAIT) { figure(top = 0.05f, bodyHeight = 1.7f) { leftArm(20f, -160f) } }
+        // The whole body is in view, sitting: only the part the portrait shows is compared.
+        val person = detected(figure(top = 0.1f, bodyHeight = 0.9f) { leftArm(20f, -160f); leftLeg(85f, 5f); rightLeg(-85f, -5f) })
+        val fit = requireNotNull(GuideFit.fit(portrait, false, listOf(person), ASPECT))
+        val r = PoseMatcher.match(SceneMapping.templateToScene(portrait, ASPECT, fit), listOf(person), ASPECT, guide = GuideContext(fit.scale, SceneMapping.jointsInFrame(portrait)))
+        assertEquals(HintKind.PERFECT, r.hints.first().kind)
     }
 
     @Test
     fun personNumbersFollowTheMirroredView() {
         // Person 2 (right in the scene) keeps the arm down. On a mirrored (front-camera) preview that figure is drawn
-        // on the LEFT of the screen, so it is "Person 1" there.
+        // on the LEFT of the screen, so it is the left person there.
         val (a, b) = SceneMapping.templateToScene(couple, ASPECT)
         val bWrong = detected(figure(cx = 0.72f, bodyHeight = 0.6f) { facing = -20f })
         val plain = PoseMatcher.match(listOf(a, b), listOf(detected(a), bWrong), ASPECT)
-        assertEquals("Person 2: Raise your right arm", plain.firstPose()!!.text)
+        assertEquals("Right person: raise your right arm", plain.firstPose()!!.text)
         val mirrored = PoseMatcher.match(listOf(a, b), listOf(detected(a), bWrong), ASPECT, mirroredView = true)
-        assertEquals("Person 1: Raise your right arm", mirrored.firstPose()!!.text)
+        assertEquals("Left person: raise your right arm", mirrored.firstPose()!!.text)
         assertEquals(1, mirrored.firstPose()!!.figureIndex)
     }
 
@@ -341,34 +422,16 @@ class PoseMatcherTest {
     fun sizeHints() {
         val t = figure(bottom = 0.8f, bodyHeight = 0.6f) { }
         val centre = t.torsoCentre()
-        val small = detected(t).scaledAbout(centre, 0.7f)
-        assertEquals("Step closer", match(t, small, subject, strict).firstFraming()!!.text)
-        assertEquals("Move closer or zoom in", match(t, small, photographer, strict).firstFraming()!!.text)
-
-        val big = detected(t).scaledAbout(centre, 1.35f)
-        assertEquals("Step back", match(t, big, subject, strict).firstFraming()!!.text)
-        assertEquals("Step back or zoom out", match(t, big, photographer, strict).firstFraming()!!.text)
-
-        val same = match(t, detected(t), subject, strict)
-        assertTrue(same.hints.none { it.kind == HintKind.FRAMING })
-    }
-
-    @Test
-    fun photographerIsToldNotToCropAtTheKnees() {
-        val t = figure { }
-        // Person framed so that the bottom edge runs through the knees.
-        val d = detected(t).let { s ->
-            val knee = s.points.getValue(Joint.LEFT_KNEE).y
-            s.shifted(0f, 1f - knee)
+        val small = detected(t).scaledAbout(centre, 0.45f)
+        assertEquals("Come closer", match(t, small, subject, placed).firstFraming()!!.text)
+        assertEquals("Move the phone closer", match(t, small, photographer, placed).firstFraming()!!.text)
+        // Half the size and up is fine: the guide is only a help.
+        for (factor in listOf(0.6f, 1.3f)) {
+            assertTrue(match(t, detected(t).scaledAbout(centre, factor), subject, placed).hints.none { it.kind == HintKind.FRAMING })
         }
-        val r = match(t, d, photographer)
-        assertTrue(r.texts().toString(), r.texts().any { it.startsWith("Their feet are cut off") })
-        // A knees-up template whose knees sit below the frame: the person is framed so the edge cuts the knees.
-        val threeQuarter = figure(top = 0.03f, bodyHeight = 1.5f) { }
-        assertTrue(threeQuarter.points.getValue(Joint.LEFT_KNEE).y in 1.07f..1.2f)
-        val dq = detected(threeQuarter).let { s -> s.shifted(0f, 1f - s.points.getValue(Joint.LEFT_KNEE).y) }
-        val rq = match(threeQuarter, dq, photographer, MatchConfig(perfectScore = 1f))
-        assertTrue(rq.texts().toString(), "Don't crop at the joints. Show the feet or frame above the knees" in rq.texts())
+        val portrait = figure(top = 0.3f, bodyHeight = 0.5f) { }
+        val big = detected(portrait).scaledAbout(portrait.points.getValue(Joint.NOSE), 2.0f)
+        assertEquals("Step back", match(portrait, big, subject, placed).hints.first().text)
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -408,12 +471,12 @@ class PoseMatcherTest {
         val one = PoseMatcher.match(listOf(a, b), listOf(detected(a)), ASPECT)
         assertHintInvariants(one)
         assertEquals(HintKind.MISSING_PERSON, one.hints.first().kind)
-        assertEquals("1 of 2 people in the frame", one.hints.first().text)
+        assertEquals("Get both in the picture", one.hints.first().text)
         assertEquals(0.5f, one.score, 0.05f)
         assertNull(one.figures[1].detectedIndex)
         assertEquals(0f, one.figures[1].score)
         val oneP = PoseMatcher.match(listOf(a, b), listOf(detected(a)), ASPECT, photographer)
-        assertEquals("1 of 2 people in the frame. Get both in", oneP.hints.first().text)
+        assertEquals("Get both in the picture", oneP.hints.first().text)
         // Even a very lenient strictness never calls it perfect while someone is missing.
         val lenient = PoseMatcher.match(listOf(a, b), listOf(detected(a)), ASPECT, config = MatchConfig(perfectScore = 0.3f))
         assertEquals(HintKind.MISSING_PERSON, lenient.hints.first().kind)
@@ -422,11 +485,26 @@ class PoseMatcherTest {
         val bWrong = detected(figure(cx = 0.72f, bodyHeight = 0.6f) { facing = -20f })
         val r = PoseMatcher.match(listOf(a, b), listOf(detected(a), bWrong), ASPECT)
         val top = r.firstPose()!!
-        assertEquals("Person 2: Raise your right arm", top.text)
+        assertEquals("Right person: raise your right arm", top.text)
         assertEquals(1, top.figureIndex)
-        assertEquals("Person 2, Raise your right arm", top.speech)
+        assertEquals("Right person, raise your right arm", top.speech)
         val rp = PoseMatcher.match(listOf(a, b), listOf(detected(a), bWrong), ASPECT, photographer)
-        assertEquals("Person 2: Ask them to raise their right arm", rp.firstPose()!!.text)
+        assertEquals("Right person: raise your right arm", rp.firstPose()!!.text)
+    }
+
+    @Test
+    fun aTightHugMayBeSeenAsOnePerson() {
+        // MediaPipe regularly reports two people this close as one body, so the second one can't be asked for.
+        val hug = pose("hug", "Hug", PoseCategory.COUPLE) {
+            figure(cx = 0.46f, bodyHeight = 0.7f) { leftArm(40f, -60f) }
+            figure(cx = 0.56f, bodyHeight = 0.66f) { rightArm(-40f, 60f) }
+        }
+        val (a, b) = SceneMapping.templateToScene(hug, ASPECT)
+        val r = PoseMatcher.match(listOf(a, b), listOf(detected(a)), ASPECT)
+        assertEquals(HintKind.PERFECT, r.hints.first().kind)
+        assertTrue(r.figures[1].detectedIndex == null)
+        // Somebody alone who doesn't do either pose still isn't a match.
+        assertTrue(PoseMatcher.match(listOf(a, b), listOf(detected(figure(cx = 0.5f, bodyHeight = 0.7f) { })), ASPECT).score < MatchThresholds.EASY)
     }
 
     @Test
@@ -448,13 +526,13 @@ class PoseMatcherTest {
         val r = PoseMatcher.match(listOf(t), emptyList(), ASPECT)
         assertEquals(0f, r.score)
         assertEquals(0, r.peopleDetected)
-        assertEquals(listOf("Step into the frame"), r.texts())
+        assertEquals(listOf("Step into the picture"), r.texts())
         assertEquals(HintKind.NO_PERSON, r.hints.single().kind)
         assertNull(r.figures.single().detectedIndex)
         assertTrue(r.figures.single().segments.isNotEmpty())
 
         val p = PoseMatcher.match(listOf(t), emptyList(), ASPECT, photographer)
-        assertEquals(listOf("Point the camera at the person"), p.texts())
+        assertEquals(listOf("Point the phone at them"), p.texts())
 
         // A "person" with nothing confidently visible counts as nobody.
         val ghost = Skeleton(t.points, t.points.keys.associateWith { 0.1f })
@@ -478,13 +556,13 @@ class PoseMatcherTest {
             PoseMatcher.match(listOf(Skeleton(emptyMap())), listOf(detected(t)), ASPECT),
             PoseMatcher.match(listOf(nan), listOf(detected(t)), Float.NaN),
             PoseMatcher.match(listOf(t), listOf(detected(t)), -1f),
-            PoseMatcher.match(listOf(t), listOf(detected(t)), ASPECT, config = MatchConfig(Float.NaN, 50f, 10f, Float.NaN)),
+            PoseMatcher.match(listOf(t), listOf(detected(t)), ASPECT, config = MatchConfig(Float.NaN, Float.NaN)),
             PoseMatcher.match(List(5) { t }, List(6) { detected(t) }, ASPECT),
             PoseMatcher.match(List(8) { t }, List(7) { detected(t) }, ASPECT),
         )
         cases.forEach(::assertHintInvariants)
         assertEquals(0f, cases[0].score)
-        assertEquals("Pick a pose to get started", cases[1].hints.single().text)
+        assertEquals("Pick a pose to start", cases[1].hints.single().text)
         assertTrue(cases[2].score.isFinite())
     }
 
@@ -512,10 +590,7 @@ class PoseMatcherTest {
     }
 
     @Test
-    fun phrasingTurnsSubjectImperativesIntoPhotographerRequests() {
-        assertEquals("Raise your left arm", Phrasing.instruct("Raise your left arm", subject))
-        assertEquals("Ask them to raise their left arm", Phrasing.instruct("Raise your left arm", photographer))
-        assertEquals("Ask them to tilt their head to their right", Phrasing.instruct("Tilt your head to your right", photographer))
+    fun sidesAreThePersonsOwn() {
         assertEquals("left", Phrasing.subjectSide(towardImageRight = true, facing = Facing.FRONT))
         assertEquals("right", Phrasing.subjectSide(towardImageRight = true, facing = Facing.BACK))
         assertEquals("right", Phrasing.subjectSide(towardImageRight = false, facing = Facing.UNKNOWN))

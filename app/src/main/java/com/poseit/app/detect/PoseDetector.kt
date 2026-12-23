@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import java.io.Closeable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -44,13 +43,16 @@ data class DetectionResult(
  * Wrapper around MediaPipe Pose Landmarker (models in assets/models/pose_landmarker_{lite,full}.task).
  *
  * - Live mode: feed upright, NON-mirrored camera frames with [detectLive]; results arrive asynchronously on
- *   [results]. Frames arriving while the previous one is still being processed may be dropped.
+ *   [results]. One frame is in the detector at a time; frames that arrive meanwhile are skipped.
  * - Still mode: [detectStill] for photos picked from the gallery (blocking; call off the main thread).
  *
- * Creating the landmarker is slow (~100-500 ms); construct off the main thread. Falls back from GPU to CPU
- * delegate if GPU init fails, and rebuilds the live landmarker (on the CPU) if it stops producing results.
- * Never throws from detect calls – errors are logged and reported via [errors].
- * The constructor throws if no landmarker can be created at all (e.g. the model asset is missing).
+ * Runs on the CPU (XNNPACK): 25-40 ms per frame with the lite model on a mid-range phone, which is plenty. The GPU
+ * delegate is left alone on purpose. On many Mali phones (most Samsung ones) it initialises and then stalls or returns
+ * nothing, without an error.
+ *
+ * Creating the landmarker is slow (~100-500 ms); construct off the main thread. The constructor throws if it can't be
+ * created. Detect calls never throw: errors are logged and reported via [errors]. A graph that silently stops
+ * producing results shows in [silentFor]; the owner then replaces the detector.
  *
  * Landmarker setup adapted from the MediaPipe Pose Landmarker Android sample (PoseLandmarkerHelper.kt,
  * Copyright 2023 The TensorFlow Authors, Apache License 2.0), without its front-camera mirroring: frames are fed
@@ -58,7 +60,6 @@ data class DetectionResult(
  *
  * @param accurate true = full model, false = lite model
  * @param maxPoses maximum number of people to detect (2 for couples, 3 for groups)
- * @param preferGpu try the GPU delegate first for live detection (falls back to CPU automatically)
  * @param liveStream build the live-stream landmarker up front; false for still-photo-only use ([detectLive] is then
  *   a no-op and nothing is loaded until the first [detectStill])
  */
@@ -66,7 +67,6 @@ class PoseDetector(
     context: Context,
     val accurate: Boolean,
     val maxPoses: Int = 2,
-    preferGpu: Boolean = true,
     liveStream: Boolean = true,
 ) : Closeable {
 
@@ -90,27 +90,12 @@ class PoseDetector(
 
     private val closed = AtomicBoolean(false)
 
-    // Live landmarker; guarded by liveLock. The result/error listeners never take the lock: closing a landmarker
-    // waits for MediaPipe's graph thread, which may be inside a listener at that moment.
+    // Guarded by liveLock. The result/error listeners never take the lock: closing a landmarker waits for MediaPipe's
+    // graph thread, which may be inside a listener at that moment.
     private val liveLock = Any()
     private var live: PoseLandmarker? = null
-    @Volatile private var liveDelegate = Delegate.CPU
 
-    /** Set by the error listener when the GPU graph fails before producing anything; handled on the next frame. */
-    @Volatile private var gpuRuntimeFailure = false
-    @Volatile private var hadLiveResult = false
-
-    /**
-     * Set when the live graph has stopped producing output (see [STALLED_SENDS]); handled on the next frame.
-     * MediaPipe doesn't report a graph that died while running (e.g. a GPU delegate failure or reset): its error
-     * listener only sees result-conversion errors, and detectAsync just logs and drops every later frame.
-     */
-    @Volatile private var liveStalled = false
-
-    /** Consecutive frames sent because the previous result never arrived; reset by any result or error. */
-    private val staleSends = AtomicInteger(0)
-
-    // Still landmarker (IMAGE mode, CPU), created on first use; guarded by stillLock.
+    // Still landmarker (IMAGE mode), created on first use; guarded by stillLock.
     private val stillLock = Any()
     private var still: PoseLandmarker? = null
 
@@ -121,11 +106,29 @@ class PoseDetector(
     private val pendingFrames = ConcurrentHashMap<Long, PendingFrame>()
     private val lastErrorReportAt = AtomicLong(Long.MIN_VALUE)
 
+    /** Uptime of the first frame that has had no answer since, or [NEVER]. */
+    @Volatile private var unansweredSince = NEVER
+
+    /** True once the landmarker has answered at all; the first frame takes a slow phone a second or two. */
+    @Volatile var hasAnswered = false
+        private set
+
     private class PendingFrame(val width: Int, val height: Int, val sceneAspect: Float, val sentAtMs: Long)
 
     init {
-        if (liveStream) live = createLiveLandmarker(if (preferGpu) Delegate.GPU else Delegate.CPU)
+        if (liveStream) {
+            live = try {
+                buildLandmarker(RunningMode.LIVE_STREAM)
+            } catch (e: Exception) {
+                throw IllegalStateException("Couldn't load the pose model $modelPath", e)
+            } catch (e: LinkageError) {
+                throw IllegalStateException("Pose detection isn't supported on this device", e)
+            }
+        }
     }
+
+    /** How long (ms) frames have been going in without any result coming out; 0 while everything is fine. */
+    fun silentFor(nowUptimeMs: Long): Long = unansweredSince.let { if (it == NEVER) 0L else (nowUptimeMs - it).coerceAtLeast(0L) }
 
     /**
      * @param uprightBitmap ARGB_8888 frame already rotated upright, NOT mirrored
@@ -140,23 +143,14 @@ class PoseDetector(
         // MediaPipe's live stream requires strictly increasing timestamps.
         if (timestampMs <= lastSentTimestamp) return
         val now = SystemClock.uptimeMillis()
-        if (!inFlight.compareAndSet(false, true)) {
-            // Busy with the previous frame. If its result never arrived, stop waiting for it after a while.
-            if (now - inFlightSince < STALE_FRAME_MS) return
-            pendingFrames.clear()
-            if (staleSends.incrementAndGet() >= STALLED_SENDS) liveStalled = true
-        }
+        // Busy with the previous frame. If its result never arrives, stop waiting for it after a while.
+        if (!inFlight.compareAndSet(false, true) && now - inFlightSince < LOST_FRAME_MS) return
         val aspect = if (sceneAspect.isFinite() && sceneAspect > 0f) sceneAspect else width.toFloat() / height
         var input: Bitmap? = null
         try {
             synchronized(liveLock) {
-                if (closed.get()) {
-                    inFlight.set(false)
-                    return
-                }
-                if (gpuRuntimeFailure || liveStalled) rebuildLiveLocked()
                 val landmarker = live
-                if (landmarker == null) {
+                if (closed.get() || landmarker == null) {
                     inFlight.set(false)
                     return
                 }
@@ -164,7 +158,9 @@ class PoseDetector(
                 input = argb
                 inFlightSince = now
                 lastSentTimestamp = timestampMs
+                if (pendingFrames.size >= MAX_PENDING) pendingFrames.clear()
                 pendingFrames[timestampMs] = PendingFrame(width, height, aspect, now)
+                if (unansweredSince == NEVER) unansweredSince = now
                 // MediaPipe copies the pixels into its own buffer before detectAsync returns, so the caller may
                 // reuse the bitmap right after this call.
                 landmarker.detectAsync(BitmapImageBuilder(argb).build(), timestampMs)
@@ -228,13 +224,13 @@ class PoseDetector(
      */
     private fun onLiveResult(result: PoseLandmarkerResult, input: MPImage) {
         try {
-            staleSends.set(0)
+            unansweredSince = NEVER
+            hasAnswered = true
             val timestamp = result.timestampMs()
             val frame = pendingFrames.remove(timestamp)
             if (pendingFrames.isNotEmpty()) pendingFrames.keys.removeAll { it < timestamp }
             if (timestamp >= lastSentTimestamp) inFlight.set(false)
             if (closed.get() || frame == null) return
-            hadLiveResult = true
             val people = toSkeletons(result, frame.width, frame.height, frame.sceneAspect)
             val inferenceMs = SystemClock.uptimeMillis() - frame.sentAtMs
             _results.tryEmit(DetectionResult(people, timestamp, inferenceMs, frame.sceneAspect))
@@ -252,70 +248,15 @@ class PoseDetector(
     }
 
     private fun onLiveError(error: RuntimeException) {
-        // The graph is still producing output (this listener only sees result-conversion errors), so it isn't stalled.
-        staleSends.set(0)
         pendingFrames.clear()
         inFlight.set(false)
-        if (closed.get()) return
-        if (liveDelegate == Delegate.GPU && !hadLiveResult) gpuRuntimeFailure = true
-        report("Live pose detection failed", error)
+        if (!closed.get()) report("Live pose detection failed", error)
     }
 
     // ------------------------------------------------------------------ landmarkers
 
-    /** Creates the live landmarker, falling back from GPU to CPU. Throws if neither works. */
-    private fun createLiveLandmarker(preferred: Delegate): PoseLandmarker {
-        if (preferred == Delegate.GPU) {
-            try {
-                return buildLandmarker(RunningMode.LIVE_STREAM, Delegate.GPU).also { liveDelegate = Delegate.GPU }
-            } catch (e: Exception) {
-                Log.w(TAG, "GPU delegate unavailable, using CPU", e)
-            } catch (e: LinkageError) {
-                Log.w(TAG, "GPU delegate unavailable, using CPU", e)
-            }
-        }
-        try {
-            return buildLandmarker(RunningMode.LIVE_STREAM, Delegate.CPU).also { liveDelegate = Delegate.CPU }
-        } catch (e: Exception) {
-            throw IllegalStateException("Couldn't load the pose model $modelPath", e)
-        } catch (e: LinkageError) {
-            throw IllegalStateException("Pose detection isn't supported on this device", e)
-        }
-    }
-
-    /**
-     * Rebuilds the live landmarker (under [liveLock], from [detectLive], which then sends its frame to the new one):
-     * - the GPU graph failed before producing anything (some drivers): switch to the CPU;
-     * - the graph stopped producing output: a GPU graph is rebuilt on the CPU (GPU delegate failure or reset is
-     *   the likely cause), a CPU graph on the CPU again.
-     * Leaves [inFlight] alone: the calling detectLive owns it.
-     */
-    private fun rebuildLiveLocked() {
-        val stalled = liveStalled
-        gpuRuntimeFailure = false
-        liveStalled = false
-        staleSends.set(0)
-        if (!stalled && liveDelegate != Delegate.GPU) return
-        Log.w(TAG, if (stalled) "Live pose detection stopped producing results; restarting it" else "GPU pose detection failed at run time; switching to CPU")
-        live?.closeQuietly()
-        live = null
-        pendingFrames.clear()
-        // A new graph accepts any timestamp.
-        lastSentTimestamp = Long.MIN_VALUE
-        live = try {
-            buildLandmarker(RunningMode.LIVE_STREAM, Delegate.CPU).also { liveDelegate = Delegate.CPU }
-        } catch (e: Exception) {
-            report("Couldn't restart pose detection", e)
-            return
-        } catch (e: LinkageError) {
-            report("Couldn't restart pose detection", e)
-            return
-        }
-        if (stalled) report("Pose detection restarted", IllegalStateException("no results for a few seconds"))
-    }
-
     private fun createStillLandmarker(): PoseLandmarker? = try {
-        buildLandmarker(RunningMode.IMAGE, Delegate.CPU)
+        buildLandmarker(RunningMode.IMAGE)
     } catch (e: Exception) {
         report("Couldn't load the pose model", e)
         null
@@ -324,10 +265,10 @@ class PoseDetector(
         null
     }
 
-    private fun buildLandmarker(mode: RunningMode, delegate: Delegate): PoseLandmarker {
+    private fun buildLandmarker(mode: RunningMode): PoseLandmarker {
         val baseOptions = BaseOptions.builder()
             .setModelAssetPath(modelPath)
-            .setDelegate(delegate)
+            .setDelegate(Delegate.CPU)
             .build()
         val builder = PoseLandmarker.PoseLandmarkerOptions.builder()
             .setBaseOptions(baseOptions)
@@ -392,7 +333,7 @@ class PoseDetector(
     private fun PoseLandmarker.closeQuietly() {
         try {
             close()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.w(TAG, "Closing the pose landmarker failed", e)
         }
     }
@@ -404,11 +345,11 @@ class PoseDetector(
         const val MIN_CONFIDENCE = 0.5f
         const val MAX_POSES = 6
 
-        /** A frame whose result hasn't arrived after this long is considered lost. */
-        const val STALE_FRAME_MS = 1_000L
+        const val NEVER = Long.MIN_VALUE
 
-        /** This many lost frames in a row (about 3 s without any result) means the graph has died: rebuild it. */
-        const val STALLED_SENDS = 3
+        /** A frame whose result hasn't arrived after this long is considered lost. */
+        const val LOST_FRAME_MS = 1_500L
+        const val MAX_PENDING = 8
         const val ERROR_REPORT_INTERVAL_MS = 1_000L
 
         /** Longest side fed to the still landmarker (MediaPipe downsamples to 256 px anyway). */
