@@ -1,0 +1,3 @@
+05:31:25.702 E ashmem  : Pinning is deprecated since Android Q. Please use trim or other methods.   (x3)
+05:32:51.435 E MediaCodec: Media Quality Service not found.
+05:32:51.437 E com.poseit.app: Failed to query component interface for required system resources: 6
