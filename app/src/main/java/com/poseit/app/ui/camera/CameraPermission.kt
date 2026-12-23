@@ -53,8 +53,8 @@ import com.poseit.app.ui.theme.Dimens
 private const val PREFS = "poseit_camera_permissions"
 
 /**
- * One runtime permission. It remembers whether it was ever asked for, because Android answers "never asked" and "denied
- * for good" the same way.
+ * One runtime permission. It remembers a refusal, because Android answers "never asked", "allowed only that time" and
+ * "denied for good" the same way.
  */
 @Stable
 internal class PermissionState(private val context: Context, val permission: String) {
@@ -65,17 +65,31 @@ internal class PermissionState(private val context: Context, val permission: Str
     var deniedForGood by mutableStateOf(false)
         private set
 
-    val askedBefore: Boolean get() = prefs.getBoolean(permission, false)
+    /** Not the name it had until 1.2.0, which was also set for a yes. */
+    private val key = "$permission refused"
 
-    fun refresh() {
-        granted = context.hasPermission(permission)
-        deniedForGood = !granted && askedBefore && !canAskAgain()
-    }
+    /** The user was asked and said no; forgotten with their next yes. */
+    val askedBefore: Boolean get() = prefs.getBoolean(key, false)
+
+    /** The question was closed without an answer, or never shown. */
+    private var unanswered = false
+
+    fun refresh() = update(context.hasPermission(permission))
 
     fun onResult(isGranted: Boolean) {
-        prefs.edit { putBoolean(permission, true) }
+        // After a first no Android lets an app ask once more. If it doesn't, there was no answer; twice in a row means that
+        // the question can't be asked at all.
+        if (!isGranted) {
+            if (canAskAgain() || unanswered) prefs.edit { putBoolean(key, true) }
+            unanswered = true
+        }
+        update(isGranted)
+    }
+
+    private fun update(isGranted: Boolean) {
         granted = isGranted
-        deniedForGood = !isGranted && !canAskAgain()
+        if (isGranted && askedBefore) prefs.edit { remove(key) }
+        deniedForGood = !isGranted && askedBefore && !canAskAgain()
     }
 
     private fun canAskAgain(): Boolean {

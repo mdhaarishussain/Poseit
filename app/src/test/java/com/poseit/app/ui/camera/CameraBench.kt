@@ -1,6 +1,7 @@
 package com.poseit.app.ui.camera
 
 import android.net.Uri
+import android.speech.tts.TextToSpeech
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.poseit.app.PoseitApp
@@ -18,8 +19,10 @@ import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowLooper
 import org.robolectric.shadows.ShadowSystemClock
+import org.robolectric.shadows.ShadowTextToSpeech
 import java.time.Duration
 
 /** A camera view model that is shown people instead of camera frames, and a clock that is moved by hand. */
@@ -84,6 +87,12 @@ abstract class CameraBench {
             if (done()) return
             Thread.sleep(20)
         }
+    }
+
+    /** What the phone says aloud. Call it before [start]. */
+    protected fun speech(): ShadowTextToSpeech {
+        vm.ui.value
+        return shadowOf(ShadowTextToSpeech.getLastTextToSpeechInstance()).apply { onInitListener.onInit(TextToSpeech.SUCCESS) }
     }
 
     protected fun photo(id: Long): Uri = Uri.parse("content://media/external_primary/images/media/$id")

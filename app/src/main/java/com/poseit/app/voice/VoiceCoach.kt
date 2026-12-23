@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicLong
  *   never interrupts an utterance in progress unless told to.
  * - Silently does nothing if TTS is unavailable or [enabled] is false.
  *
- * [tick], [shutter] and [haptic] are independent of [enabled] (the caller gates them by its own settings).
+ * [tick], [failure], [shutter] and [haptic] are independent of [enabled] (the caller gates them by its own settings).
  * All methods are thread-safe and never throw; after [close] they do nothing.
  */
 class VoiceCoach(private val context: Context) : Closeable {
@@ -127,12 +127,17 @@ class VoiceCoach(private val context: Context) : Closeable {
     }
 
     /** Short beep for countdown ticks. */
-    fun tick() {
+    fun tick() = tone(ToneGenerator.TONE_PROP_BEEP, TICK_DURATION_MS)
+
+    /** Two low beeps: that didn't work. */
+    fun failure() = tone(ToneGenerator.TONE_PROP_NACK, FAILURE_DURATION_MS)
+
+    private fun tone(type: Int, durationMs: Int) {
         if (closed.get()) return
         synchronized(lock) {
             val generator = toneGeneratorLocked() ?: return
             try {
-                generator.startTone(ToneGenerator.TONE_PROP_BEEP, TICK_DURATION_MS)
+                generator.startTone(type, durationMs)
             } catch (e: Exception) {
                 Log.w(TAG, "Beep failed", e)
             }
@@ -305,6 +310,7 @@ class VoiceCoach(private val context: Context) : Closeable {
         /** ISO 639 language of the texts passed to [say]. */
         const val SPEECH_LANGUAGE = "en"
         const val TICK_DURATION_MS = 120
+        const val FAILURE_DURATION_MS = 400
         const val TONE_VOLUME = 80
         const val HAPTIC_DURATION_MS = 30L
     }

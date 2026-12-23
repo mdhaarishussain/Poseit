@@ -4,6 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
+import android.hardware.Sensor
+import android.hardware.SensorManager
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.ui.graphics.asAndroidBitmap
 import com.poseit.app.detect.GuideImages
 import com.poseit.app.pose.PoseCategory
@@ -23,8 +26,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowSensor
+import org.robolectric.shadows.ShadowSensorManager
 import java.io.File
 
 /**
@@ -38,6 +45,7 @@ class CameraPipelineTest : CameraBench() {
 
     @Test
     fun `the guide goes to the person and the hint leads to the pose`() {
+        val speech = speech()
         start()
         watch(standing, 2000)
         val guide = vm.transform.value
@@ -46,6 +54,7 @@ class CameraPipelineTest : CameraBench() {
         assertTrue("$percent", percent != null && percent < 80)
         val hint = vm.coaching.value.hint
         assertEquals(HintKind.POSE, hint?.kind)
+        assertEquals("Left hand to your waist", hint?.text)
 
         watch(inPose, 2000)
         assertEquals(100, vm.scorePercent.value)
@@ -54,7 +63,9 @@ class CameraPipelineTest : CameraBench() {
         // Everybody leaves: nothing about them stays on screen, and the guide goes home.
         watch(emptyList(), 3500)
         assertNull(vm.scorePercent.value)
-        assertEquals("Point the phone at them", vm.coaching.value.hint?.text)
+        assertEquals("Step into the picture", vm.coaching.value.hint?.text)
+        assertEquals("the voice says what the pill says", listOf("Left hand to your waist", "Hold still"), speech.spokenTextList.filterNot { it.length == 1 }.take(2))
+        assertEquals("Step into the picture", speech.spokenTextList.last())
         assertEquals(OverlayTransform.IDENTITY, vm.transform.value)
         watch(null, 3000)
         assertNull(vm.coaching.value.hint)
@@ -77,6 +88,66 @@ class CameraPipelineTest : CameraBench() {
         vm.updateTransform { placed }
         vm.selectPose(BuiltInPoses.byId("fun_star_jump"))
         assertTrue(vm.ui.value.autoFit)
+    }
+
+    @Test
+    fun `behind the tip there are no hints, no voice and no photo`() {
+        val speech = speech()
+        start()
+        vm.setPaused(true)
+        watch(standing, 2000)
+        assertNull(vm.coaching.value.hint)
+        watch(inPose, 5000)
+        assertEquals(CaptureState.Idle, vm.capture.value)
+        assertTrue("${speech.spokenTextList}", speech.spokenTextList.isEmpty())
+        vm.setPaused(false)
+        watch(inPose, 1000)
+        assertTrue(vm.capture.value != CaptureState.Idle)
+    }
+
+    @Test
+    fun `a screen reader is not talked over, but the countdown is spoken`() {
+        shadowOf(app.getSystemService(AccessibilityManager::class.java)).setTouchExplorationEnabled(true)
+        val speech = speech()
+        start()
+        watch(standing, 3000)
+        assertTrue("${speech.spokenTextList}", speech.spokenTextList.isEmpty())
+        vm.setTimer(TimerOption.Delay(3))
+        vm.onShutterPressed()
+        watch(standing, 2500)
+        assertEquals(listOf("3", "2", "1"), speech.spokenTextList)
+    }
+
+    @Test
+    fun `a phone on its side is to be stood up before it takes photos`() {
+        val sensors = shadowOf(app.getSystemService(SensorManager::class.java))
+        sensors.addSensor(ShadowSensor.newInstance(Sensor.TYPE_GRAVITY))
+        fun hold(x: Float, y: Float) = repeat(20) {
+            sensors.sendSensorEventToListeners(ShadowSensorManager.createSensorEvent(3, Sensor.TYPE_GRAVITY).apply { values[0] = x; values[1] = y; values[2] = 0f })
+            ShadowLooper.idleMainLooper()
+        }
+        start()
+        settle { false }
+        hold(-9.8f, 0f)
+        watch(inPose, 4000)
+        assertEquals("Stand the phone upright", vm.coaching.value.hint?.text)
+        assertEquals(CaptureState.Idle, vm.capture.value)
+        hold(0f, 9.8f)
+        watch(inPose, 2500)
+        assertEquals("Hold still", vm.coaching.value.hint?.text)
+        assertTrue(vm.capture.value != CaptureState.Idle)
+    }
+
+    @Test
+    fun `a running timer goes on when another pose is picked`() {
+        start()
+        vm.setTimer(TimerOption.Delay(10))
+        vm.onShutterPressed()
+        watch(null, 2000)
+        vm.selectPose(BuiltInPoses.byId("fun_star_jump"))
+        watch(null, 1000)
+        assertEquals(SessionInfo(1, 1), vm.session.value)
+        assertTrue("${vm.countdown.value}", vm.countdown.value in 6..8)
     }
 
     @Test

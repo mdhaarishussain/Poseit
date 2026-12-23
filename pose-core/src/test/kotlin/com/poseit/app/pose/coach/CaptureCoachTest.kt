@@ -127,14 +127,70 @@ class CaptureCoachTest {
     }
 
     @Test
-    fun aFailedPhotoIsTriedAgain() {
+    fun aFailedPhotoIsNotTriedAgainUntilThePersonMoves() {
         val c = CaptureCoach(settings.copy(countdownSeconds = 0))
         c.update(0.9f, 0)
         assertEquals(CaptureState.Capture, c.update(0.9f, 700))
         c.onCaptured(800, taken = false)
-        assertFalse(c.waitsForMove)
-        assertTrue(c.update(0.9f, 2000) is CaptureState.Cooldown)
-        assertEquals(CaptureState.Holding(0f), c.update(0.9f, 3300))
+        assertTrue(c.lastPhotoFailed)
+        // With a full phone it would fail for ever while they stand there.
+        assertTrue(drive(c, 800, 20_000, score = 0.9f).isEmpty())
+        c.update(0.3f, 21_000)
+        assertEquals(CaptureState.Holding(0f), c.update(0.9f, 21_500))
+        assertEquals(CaptureState.Capture, c.update(0.9f, 22_300))
+        c.onCaptured(22_400)
+        assertFalse(c.lastPhotoFailed)
+    }
+
+    @Test
+    fun aFailedPhotoDoesNotCountInAPhotoshoot() {
+        val c = CaptureCoach(settings)
+        c.startTimer(seconds = 1, nowMillis = 0, shots = 2, intervalSeconds = 1)
+        assertEquals(CaptureState.Capture, c.update(0f, 1000))
+        c.onCaptured(1100, taken = false)
+        assertEquals("the first one again", 1, countdown(c.state).shot)
+        assertEquals(CaptureState.Capture, c.update(0f, 2100))
+        c.onCaptured(2200)
+        assertEquals(2, countdown(c.state).shot)
+        // Twice in a row: something is wrong with the camera or the storage.
+        assertEquals(CaptureState.Capture, c.update(0f, 3200))
+        c.onCaptured(3300, taken = false)
+        assertTrue(c.isSessionActive)
+        assertEquals(CaptureState.Capture, c.update(0f, 4300))
+        c.onCaptured(4400, taken = false)
+        assertFalse(c.isSessionActive)
+    }
+
+    @Test
+    fun aSlowPhoneCanHoldAPose() {
+        // One answer every 1.1 seconds, the last one trembling; the clock ticks 30 times a second.
+        val c = CaptureCoach(settings.copy(countdownSeconds = 1))
+        val scores = listOf(0.9f, 0.9f, 0.4f, 0.9f)
+        var captured = false
+        var t = 0L
+        while (t < 4400 && !captured) {
+            captured = c.update(scores[(t / 1100).toInt()], t, newAnswer = t % 1100 < 33) == CaptureState.Capture
+            t += 33
+        }
+        assertTrue(captured)
+        // One answer alone is not a pose that is held.
+        c.reset()
+        c.update(0.9f, 10_000)
+        assertTrue(c.update(0.9f, 11_000, newAnswer = false) is CaptureState.Holding)
+        countdown(c.update(0.9f, 11_100))
+    }
+
+    @Test
+    fun anotherPoseLeavesATimerAlone() {
+        val c = CaptureCoach(settings)
+        c.startTimer(seconds = 5, nowMillis = 0)
+        c.update(0f, 1000)
+        c.onPoseChanged()
+        assertEquals(3, countdown(c.update(0f, 2000)).secondsLeft)
+        c.cancel()
+        c.update(0.9f, 3000)
+        c.onPoseChanged()
+        assertEquals(CaptureState.Idle, c.state)
     }
 
     @Test

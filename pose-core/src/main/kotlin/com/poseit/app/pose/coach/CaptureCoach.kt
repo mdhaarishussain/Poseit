@@ -6,7 +6,7 @@ import com.poseit.app.pose.match.MatchThresholds
  * Settings for hands-free capture.
  * @param autoCapture take the photo automatically when the pose matches
  * @param threshold match score (0..1) that counts as "matched" and starts the hold
- * @param holdMillis how long the pose has to be held before the countdown starts
+ * @param holdMillis how long the pose has to be held before the countdown starts, seen in at least two answers of the detector
  * @param countdownSeconds countdown length (0 = capture immediately after the hold)
  * @param cooldownMillis pause after a capture before auto-capture can trigger again
  * @param holdMargin once the hold has started, the score may be this much below the threshold: nobody stands perfectly
@@ -62,9 +62,11 @@ sealed interface CaptureState {
  * - AUTO: Idle -> Holding (from the first score >= threshold; small or short dips don't end it) -> Countdown
  *   -> Capture (exactly once) -> Cooldown(0f) until [onCaptured] -> Cooldown(progress) for cooldownMillis -> Idle. The auto
  *   countdown is aborted (back to Idle) only when the pose is clearly given up; with countdownSeconds = 0 the hold
- *   goes straight to Capture. After a photo the person has to leave the pose once before the next automatic one.
+ *   goes straight to Capture. After a photo, and after one that failed, the person has to leave the pose once before the
+ *   next automatic one.
  * - MANUAL ([startTimer]): Countdown(manual) -> Capture -> [onCaptured] -> next interval Countdown (shot + 1) while
- *   shots remain (0 = unlimited) -> Cooldown when the session is over. The score is ignored and never aborts it.
+ *   shots remain (0 = unlimited) -> Cooldown when the session is over. The score is ignored and never aborts it. A photo that
+ *   failed is taken again; two failures in a row end the session.
  *
  * Not thread-safe: drive it from one thread.
  */
@@ -86,7 +88,12 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
     /** Since when the score has been too low for the hold or the countdown, or [NEVER]. */
     private var lowSinceMs = NEVER
 
+    /** Answers of the detector that agreed with the hold, and that disagreed since [lowSinceMs]. */
+    private var goodAnswers = 0
+    private var lowAnswers = 0
+
     private var mustLeave = false
+    private var failuresInARow = 0
 
     private var sessionActive = false
     private var sessionShots = 1
@@ -95,16 +102,21 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
 
     val state: CaptureState get() = current
 
-    /** A photo of this pose was just taken: the next automatic one comes only after the person has moved. */
+    /** A photo of this pose was just taken or tried: the next automatic one comes only after the person has moved. */
     val waitsForMove: Boolean get() = mustLeave
+
+    /** The last photo didn't work. */
+    val lastPhotoFailed: Boolean get() = failuresInARow > 0
 
     /**
      * Advances the state machine. Returns the new state.
      * @param score null while nothing is known about the person: that doesn't count as the pose, nor as having moved
+     * @param newAnswer false when [score] is still the one of the last call. Slow phones answer about once a second: one
+     *   answer is neither enough to hold a pose nor to lose it
      */
-    fun update(score: Float?, nowMillis: Long): CaptureState {
+    fun update(score: Float?, nowMillis: Long, newAnswer: Boolean = true): CaptureState {
         if (phase != Phase.AWAITING_CAPTURE) watch(score)
-        current = step(score?.takeIf { it.isFinite() } ?: 0f, nowMillis)
+        current = step(score?.takeIf { it.isFinite() }, nowMillis, newAnswer)
         return current
     }
 
@@ -113,24 +125,29 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
         if (score != null && score < settings.threshold - settings.holdMargin) mustLeave = false
     }
 
-    /** True when the score has been below [limit] for longer than [graceMillis]. */
-    private fun lost(score: Float, limit: Float, graceMillis: Long, now: Long): Boolean {
-        if (score >= limit) {
+    /** True when the score has been below [limit], or unknown, for longer than [graceMillis]. */
+    private fun lost(score: Float?, limit: Float, graceMillis: Long, now: Long, newAnswer: Boolean): Boolean {
+        if (score != null && score >= limit) {
             lowSinceMs = NEVER
+            if (newAnswer) goodAnswers++
             return false
         }
-        if (lowSinceMs == NEVER) lowSinceMs = now
-        return now - lowSinceMs >= graceMillis
+        if (lowSinceMs == NEVER) {
+            lowSinceMs = now
+            lowAnswers = 0
+        }
+        if (newAnswer) lowAnswers++
+        return now - lowSinceMs >= graceMillis && (score == null || lowAnswers >= ENOUGH_ANSWERS)
     }
 
-    private fun step(score: Float, now: Long): CaptureState {
+    private fun step(score: Float?, now: Long, newAnswer: Boolean): CaptureState {
         val cfg = settings
         return when (phase) {
             // Capture was handed out; wait for the app to confirm so one match can never shoot twice.
             Phase.AWAITING_CAPTURE -> CaptureState.Cooldown(0f)
 
             Phase.COUNTDOWN -> {
-                if (!countdownManual && (!cfg.autoCapture || lost(score, cfg.threshold - cfg.abortMargin, cfg.abortGraceMillis, now))) {
+                if (!countdownManual && (!cfg.autoCapture || lost(score, cfg.threshold - cfg.abortMargin, cfg.abortGraceMillis, now, newAnswer))) {
                     goIdle()
                     return idleStep(score, now)
                 }
@@ -154,7 +171,7 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
             }
 
             Phase.HOLDING -> {
-                if (!cfg.autoCapture || lost(score, cfg.threshold - cfg.holdMargin, cfg.holdGraceMillis, now)) {
+                if (!cfg.autoCapture || lost(score, cfg.threshold - cfg.holdMargin, cfg.holdGraceMillis, now, newAnswer)) {
                     goIdle()
                     CaptureState.Idle
                 } else {
@@ -166,11 +183,12 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
         }
     }
 
-    private fun idleStep(score: Float, now: Long): CaptureState {
+    private fun idleStep(score: Float?, now: Long): CaptureState {
         val cfg = settings
-        if (!cfg.autoCapture || mustLeave || score < cfg.threshold) return CaptureState.Idle
+        if (!cfg.autoCapture || mustLeave || score == null || score < cfg.threshold) return CaptureState.Idle
         phase = Phase.HOLDING
         lowSinceMs = NEVER
+        goodAnswers = 1
         holdStartMs = now
         return holdingStep(now)
     }
@@ -179,7 +197,7 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
         val cfg = settings
         val elapsed = (now - holdStartMs).coerceAtLeast(0L)
         // Never start the countdown in the middle of a dip.
-        if (cfg.holdMillis > 0L && (elapsed < cfg.holdMillis || lowSinceMs != NEVER)) {
+        if (cfg.holdMillis > 0L && (elapsed < cfg.holdMillis || goodAnswers < ENOUGH_ANSWERS || lowSinceMs != NEVER)) {
             return CaptureState.Holding((elapsed.toFloat() / cfg.holdMillis).coerceIn(0f, 1f))
         }
         // Held long enough: start the auto countdown (or shoot straight away).
@@ -231,6 +249,7 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
         sessionShots = if (shots < 0) 1 else shots
         sessionInterval = intervalSeconds.coerceAtLeast(0)
         shotsTaken = 0
+        failuresInARow = 0
         startCountdown(nowMillis, seconds, manual = true)
         current = countdownState(0L)
     }
@@ -253,14 +272,17 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
      * no capture is pending (e.g. after a manual shutter press) just pauses auto-capture with a cooldown; it is
      * ignored while a timer session is counting down.
      *
-     * @param taken false when there is no photo after all: whoever still holds the pose gets another try by itself
+     * @param taken false when there is no photo after all. A photoshoot tries again, once; anybody else gets another try when
+     *   they move, not over and over while they stand there and the phone's storage is full
      */
     fun onCaptured(nowMillis: Long, taken: Boolean = true) {
         val pending = phase == Phase.AWAITING_CAPTURE
         if (!pending && sessionActive) return
+        if (taken) failuresInARow = 0 else failuresInARow++
         if (pending && sessionActive) {
-            shotsTaken++
-            if (sessionShots == 0 || shotsTaken < sessionShots) {
+            if (taken) shotsTaken++
+            val again = taken || sessionShots != 1 && failuresInARow < MAX_FAILURES
+            if (again && (sessionShots == 0 || shotsTaken < sessionShots)) {
                 startCountdown(nowMillis, sessionInterval, manual = true)
                 current = countdownState(0L)
                 return
@@ -268,16 +290,22 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
             sessionActive = false
         }
         phase = Phase.COOLDOWN
-        mustLeave = taken
+        mustLeave = true
         cooldownStartMs = nowMillis
         current = CaptureState.Cooldown(0f)
     }
 
-    /** Back to Idle and ready for the next photo (e.g. pose changed, screen paused, the last photo is to be taken again). */
+    /** Another pose was picked: ready for its photo. A timer or photoshoot goes on, it asks for no pose. */
+    fun onPoseChanged() {
+        if (sessionActive) mustLeave = false else reset()
+    }
+
+    /** Back to Idle and ready for the next photo (e.g. screen paused, the last photo is to be taken again). */
     fun reset() {
         sessionActive = false
         sessionShots = 1
         shotsTaken = 0
+        failuresInARow = 0
         mustLeave = false
         goIdle()
         current = CaptureState.Idle
@@ -285,5 +313,7 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
 
     private companion object {
         const val NEVER = Long.MIN_VALUE
+        const val ENOUGH_ANSWERS = 2
+        const val MAX_FAILURES = 2
     }
 }

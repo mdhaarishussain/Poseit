@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.SystemClock
 import android.util.Log
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -17,6 +18,8 @@ import com.poseit.app.camera.DeviceTilt
 import com.poseit.app.camera.FlashMode
 import com.poseit.app.camera.Lens
 import com.poseit.app.camera.LevelSensor
+import com.poseit.app.camera.PhoneStance
+import com.poseit.app.camera.PhotoNotSavedException
 import com.poseit.app.camera.Photographer
 import com.poseit.app.camera.PoseCamera
 import com.poseit.app.camera.SceneAspect
@@ -30,6 +33,7 @@ import com.poseit.app.detect.PoseDetector
 import com.poseit.app.pose.Joint
 import com.poseit.app.pose.PoseTemplate
 import com.poseit.app.pose.Skeleton
+import com.poseit.app.pose.coach.AnswerPace
 import com.poseit.app.pose.coach.CaptureCoach
 import com.poseit.app.pose.coach.CaptureState
 import com.poseit.app.pose.coach.CoachSettings
@@ -115,6 +119,9 @@ class CameraViewModel(
     private val handRaise = HandRaiseDetector()
     private val follower = GuideFollower()
     private val guideImages = GuideImages(appContext)
+    private val stance = PhoneStance()
+    private val pace = AnswerPace()
+    private val accessibility = appContext.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
 
     /** Serial dispatcher that owns the detection -> matching -> coaching pipeline (coach, smoother, stabilisers). */
     internal val pipeline = Dispatchers.Default.limitedParallelism(1)
@@ -211,6 +218,7 @@ class CameraViewModel(
     private var cleared = false
 
     @Volatile private var captureInFlight = false
+    @Volatile private var paused = false
     @Volatile private var userChosePose = false
     @Volatile private var sceneLockRequested = false
     @Volatile private var latestScore = 0f
@@ -235,6 +243,8 @@ class CameraViewModel(
 
     // Pipeline-confined.
     private var lastCueKey: Pair<Int, Int>? = null
+    /** [lastDetectionAt] of the answer the coach has already been told. */
+    private var coachedAt = Long.MIN_VALUE
     private var lastSpokenAt = Long.MIN_VALUE
     private var sessionShot = 1
     private var sessionTotal = 1
@@ -276,6 +286,16 @@ class CameraViewModel(
             sceneLockRequested = false
             safely { voice.stop() }
         }
+    }
+
+    /**
+     * True while something covers the picture, such as the first tip or the enlarged sample: no hints, no voice and no
+     * automatic photo behind it. The guide goes on following, and so does a timer that is already running.
+     */
+    fun setPaused(paused: Boolean) {
+        if (this.paused == paused) return
+        this.paused = paused
+        if (paused) safely { voice.stop() }
     }
 
     /**
@@ -352,8 +372,12 @@ class CameraViewModel(
 
     // ------------------------------------------------------------------ camera controls
 
-    /** Also drops the background-match snapshot: it was taken through the other lens and wouldn't line up. */
+    /**
+     * Not while a photo is being taken: the camera would be bound anew and the photo lost.
+     * Also drops the background-match snapshot: it was taken through the other lens and wouldn't line up.
+     */
     fun flipLens() {
+        if (_ui.value.capturing) return
         sceneLockRequested = false
         _ui.update {
             it.copy(lens = if (it.lens == Lens.BACK) Lens.FRONT else Lens.BACK, zoom = 1f, exposureIndex = 0, sceneLock = null)
@@ -361,9 +385,9 @@ class CameraViewModel(
         clearLive()
     }
 
-    /** Also drops the background-match snapshot: stretched over another aspect it would be zoomed / cropped. */
+    /** Like [flipLens]. The background-match snapshot would be stretched over another aspect. */
     fun setAspect(aspect: SceneAspect) {
-        if (_ui.value.aspect == aspect) return
+        if (_ui.value.aspect == aspect || _ui.value.capturing) return
         sceneLockRequested = false
         _ui.update { it.copy(aspect = aspect, sceneLock = null) }
         clearLive()
@@ -480,7 +504,15 @@ class CameraViewModel(
     /** Shutter button / volume key: stops a running session, else starts the timer or takes a photo now. */
     fun onShutterPressed() {
         scope.launch(pipeline) {
-            if (captureInFlight || _ui.value.review != null) return@launch
+            if (captureInFlight) {
+                // "Stop" in the middle of a photo: this one is still saved, and it is the last.
+                if (safely { coach.isSessionActive } == true) {
+                    safely { coach.cancel() }
+                    _session.value = null
+                }
+                return@launch
+            }
+            if (_ui.value.review != null) return@launch
             val now = SystemClock.uptimeMillis()
             if (safely { coach.isSessionActive } == true) {
                 safely { coach.cancel() }
@@ -594,11 +626,12 @@ class CameraViewModel(
         _live.update { it.copy(match = MatchResult.EMPTY) }
         _coaching.update { it.copy(hint = null) }
         scope.launch(pipeline) {
-            safely { coach.reset() }
+            safely { coach.onPoseChanged() }
             hintStabilizer.reset()
             handRaise.reset()
-            lastCueKey = null
             guideTarget = null
+            if (safely { coach.isSessionActive } == true) return@launch // the timer goes on
+            lastCueKey = null
             if (!captureInFlight) _capture.value = CaptureState.Idle
             _session.value = null
         }
@@ -760,9 +793,13 @@ class CameraViewModel(
             val match = if (pose != null) matchPose(pose, people, st, s) else MatchResult.EMPTY
             latestScore = match.score
             lastDetectionAt = now
+            pace.onAnswer(now)
             _live.value = LiveFrame(people, people.map { it.visibleOnly() }, match, st.aspect)
-            if (st.review != null) return
-            updateHint(if (pose != null) hintsFor(match, s) else emptyList(), now, s)
+            if (st.review != null || paused) {
+                handRaise.reset()
+                return
+            }
+            updateHint(if (pose != null) hintsFor(match, st, s, now) else emptyList(), now, s)
             checkHandRaise(people, st, now)
         } catch (e: CancellationException) {
             throw e
@@ -771,10 +808,17 @@ class CameraViewModel(
         }
     }
 
-    /** "Hold still" would promise a photo; right after one, people have to move to get the next. */
-    private fun hintsFor(match: MatchResult, s: AppSettings): List<CoachHint> {
-        val done = s.autoCapture && coach.waitsForMove && match.hints.firstOrNull()?.kind == HintKind.PERFECT
-        return if (done) listOf(PHOTO_SAVED) else match.hints
+    /** The hints of the matcher, unless something else comes first or its words would promise what doesn't come. */
+    private fun hintsFor(match: MatchResult, st: CameraUiState, s: AppSettings, now: Long): List<CoachHint> {
+        val kind = match.hints.firstOrNull()?.kind
+        return when {
+            stance.isOnItsSide(now) -> listOf(PHONE_ON_ITS_SIDE)
+            // Right for whoever is alone with the phone on a shelf, and clear enough to someone holding it.
+            kind == HintKind.NO_PERSON && st.audienceMode != AudienceMode.PHOTOGRAPHER -> listOf(NOBODY_THERE)
+            // "Hold still" would promise a photo; right after one, people have to move to get the next.
+            kind == HintKind.PERFECT && s.autoCapture && coach.waitsForMove -> listOf(if (coach.lastPhotoFailed) PHOTO_FAILED else PHOTO_SAVED)
+            else -> match.hints
+        }
     }
 
     private fun matchPose(pose: PoseTemplate, people: List<Skeleton>, st: CameraUiState, s: AppSettings): MatchResult {
@@ -832,7 +876,12 @@ class CameraViewModel(
         if (hint.kind == HintKind.PERFECT) return
         if (lastSpokenAt != Long.MIN_VALUE && now - lastSpokenAt < SPEAK_POLL_MS) return
         lastSpokenAt = now
-        safely { voice.say(hint.speech) }
+        speak(hint.speech)
+    }
+
+    /** A screen reader reads what is on screen aloud already: only the countdown is spoken over it. */
+    private fun speak(text: String, urgent: Boolean = false) {
+        if (safely { accessibility?.isTouchExplorationEnabled } != true) safely { voice.say(text, urgent = urgent) }
     }
 
     private fun checkHandRaise(people: List<Skeleton>, st: CameraUiState, now: Long) {
@@ -888,32 +937,36 @@ class CameraViewModel(
         val s = settings.value
         val age = if (lastDetectionAt == Long.MIN_VALUE) Long.MAX_VALUE else now - lastDetectionAt
         watchDetector(now)
-        moveGuide(now, st, seen = age <= STALE_DETECTION_MS)
+        val seen = age <= pace.staleAfterMillis
+        moveGuide(now, st, seen)
         if (captureInFlight) return
-        if (st.review != null) {
-            if (age <= STALE_DETECTION_MS) safely { coach.watch(latestScore) }
-            _capture.value = CaptureState.Idle
+        if (st.review != null || paused) {
             hintStabilizer.reset()
             if (_coaching.value.hint != null) _coaching.update { it.copy(hint = null) }
+        }
+        if (st.review != null) {
+            if (seen) safely { coach.watch(latestScore) }
+            _capture.value = CaptureState.Idle
             return
         }
-        if (age > FORGET_DETECTION_MS && _live.value !== LiveFrame.EMPTY) forgetPeople(now, s)
+        if (age > pace.staleAfterMillis + FORGET_AFTER_MS && _live.value !== LiveFrame.EMPTY) forgetPeople(now, s)
         val desired = CoachSettings(
-            autoCapture = s.autoCapture && st.hasPose && st.detectorReady && !storageMissing,
+            autoCapture = s.autoCapture && st.hasPose && st.detectorReady && !storageMissing && !paused && !stance.isOnItsSide(now),
             threshold = s.strictness.threshold,
             countdownSeconds = s.countdownSeconds,
         )
         if (coach.settings != desired) coach.settings = desired
-        val score = latestScore.takeIf { age <= STALE_DETECTION_MS && st.hasPose }
+        val score = latestScore.takeIf { seen && st.hasPose }
         val before = _capture.value
-        val state = safely { coach.update(score, now) } ?: return
+        val state = safely { coach.update(score, now, newAnswer = coachedAt != lastDetectionAt) } ?: return
+        coachedAt = lastDetectionAt
         _capture.value = state
         updateSession(state)
         if (state == CaptureState.Capture) {
             beginCapture(viaCoach = true)
             return
         }
-        if (state is CaptureState.Holding && before !is CaptureState.Holding && s.voiceGuidance) safely { voice.say(HOLD_SPEECH, urgent = true) }
+        if (state is CaptureState.Holding && before !is CaptureState.Holding && s.voiceGuidance) speak(HOLD_SPEECH, urgent = true)
         cueCountdown(state, s)
     }
 
@@ -964,6 +1017,8 @@ class CameraViewModel(
         lastCueKey = null
         latestScore = 0f
         lastDetectionAt = Long.MIN_VALUE
+        pace.pause()
+        stance.reset()
         lastLightingIssue = null
         guideTarget = null
         watchdogRestarted = false
@@ -976,27 +1031,32 @@ class CameraViewModel(
     /** Called on the pipeline thread; the photo itself is taken on the main thread. */
     private fun beginCapture(viaCoach: Boolean) {
         captureInFlight = true
+        _ui.update { it.copy(capturing = true) }
         lastCueKey = null
         // A photoshoot goes on by itself; any other photo is shown to be kept or taken again.
         val single = !viaCoach || safely { coach.isSessionActive } != true || sessionTotal == 1
         val percent = scorePercent.value
+        // Not cancelled when the user leaves the screen: the photo they have just taken is still saved.
         scope.launch {
-            var askedForStorage = false
-            var taken = false
-            try {
-                if (appContext.needsLegacyStoragePermission()) {
-                    askedForStorage = true
-                    storageMissing = true
-                    _events.trySend(CameraEvent.RequestStoragePermission)
-                } else {
-                    taken = takePhotoNow(single, percent)
-                }
-            } finally {
-                withContext(NonCancellable + pipeline) {
-                    // Without the permission: end the timer / photoshoot instead of re-arming it into another prompt.
-                    if (askedForStorage) safely { coach.cancel() } else safely { coach.onCaptured(SystemClock.uptimeMillis(), taken) }
-                    captureInFlight = false
-                    _capture.value = safely { coach.state } ?: CaptureState.Idle
+            withContext(NonCancellable) {
+                var askedForStorage = false
+                var taken = false
+                try {
+                    if (appContext.needsLegacyStoragePermission()) {
+                        askedForStorage = true
+                        storageMissing = true
+                        _events.trySend(CameraEvent.RequestStoragePermission)
+                    } else {
+                        taken = takePhotoNow(single, percent)
+                    }
+                } finally {
+                    withContext(pipeline) {
+                        // Without the permission: end the timer / photoshoot instead of re-arming it into another prompt.
+                        if (askedForStorage) safely { coach.cancel() } else safely { coach.onCaptured(SystemClock.uptimeMillis(), taken) }
+                        captureInFlight = false
+                        _capture.value = safely { coach.state } ?: CaptureState.Idle
+                        _ui.update { it.copy(capturing = false) }
+                    }
                 }
             }
         }
@@ -1005,12 +1065,12 @@ class CameraViewModel(
     /** @return true when there is a new photo */
     private suspend fun takePhotoNow(review: Boolean, percent: Int?): Boolean {
         val s = settings.value
-        _ui.update { it.copy(capturing = true) }
         try {
             // The lens actually bound (PoseCamera may have fallen back to the other one), not the requested one.
-            // Click, buzz and flash when the exposure starts, not before focus/exposure converge: in hands-free
-            // modes the click tells the subject the photo is done.
             val mirror = camera.lens.value == Lens.FRONT && s.mirrorFrontPhotos
+            camera.quarterTurns = stance.quarterTurns
+            // Click, buzz and flash when the exposure starts, not before focus/exposure converge: in hands-free
+            // modes the click tells the person that they may move.
             val uri = (photographer ?: Photographer(camera::takePhoto)).takePhoto(mirror) {
                 _events.trySend(CameraEvent.Flash)
                 if (s.shutterSound) safely { voice.shutter() }
@@ -1019,16 +1079,17 @@ class CameraViewModel(
             photosSaved++
             _ui.update { it.copy(lastPhoto = uri, review = if (review) PhotoReview(uri, percent) else null) }
             _events.trySend(CameraEvent.PhotoSaved(uri))
-            if (review && s.voiceGuidance) safely { voice.say(DONE_SPEECH, urgent = true) }
+            if (review && s.voiceGuidance) speak(DONE_SPEECH, urgent = true)
             return true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             Log.e(TAG, "Capture failed", e)
-            _events.trySend(CameraEvent.Message("That photo didn't work. Try again."))
+            val message = if (e is PhotoNotSavedException) STORAGE_FULL else NO_PHOTO
+            _events.trySend(CameraEvent.Message(message))
+            // The click has already promised a photo to somebody who can't read the message from where they stand.
+            if (s.voiceGuidance) speak(message, urgent = true) else if (s.shutterSound) safely { voice.failure() }
             return false
-        } finally {
-            _ui.update { it.copy(capturing = false) }
         }
     }
 
@@ -1051,21 +1112,23 @@ class CameraViewModel(
         lastLightingIssue = issue
     }
 
+    /** The sensor also tells whether the phone is upright, so it runs with the level hidden too. */
     private fun observeLevel() {
         scope.launch {
-            combine(active, settings.map { it.showLevel }) { on, show -> on && show }
-                .distinctUntilChanged()
-                .collectLatest { on ->
-                    _tilt.value = null
-                    if (!on) return@collectLatest
-                    try {
-                        levelSensor.tilt.collect { _tilt.value = it }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Throwable) {
-                        Log.w(TAG, "Level sensor unavailable", e)
+            active.collectLatest { on ->
+                _tilt.value = null
+                if (!on) return@collectLatest
+                try {
+                    levelSensor.tilt.collect { tilt ->
+                        stance.update(tilt, SystemClock.uptimeMillis())
+                        _tilt.value = tilt.takeIf { settings.value.showLevel }
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Level sensor unavailable", e)
                 }
+            }
         }
     }
 
@@ -1123,8 +1186,9 @@ class CameraViewModel(
         private const val NO_POSE = ""
         private const val MAX_POSES = 4
         private const val TICK_MS = 33L
-        private const val STALE_DETECTION_MS = 600L
-        private const val FORGET_DETECTION_MS = 1500L
+
+        /** An answer that is out of date for this long is taken off the screen. */
+        private const val FORGET_AFTER_MS = 900L
         private const val DETECTOR_RETRY_MS = 600L
 
         /** Frames newer than this are "flowing"; the detector may be silent this long, and longer for its first frame. */
@@ -1136,8 +1200,14 @@ class CameraViewModel(
         private const val LIVE_MIN_VISIBILITY = 0.5f
         private const val HOLD_SPEECH = "Hold still"
 
+        private val NOBODY_THERE = CoachHint("Step into the picture", HintKind.NO_PERSON, 1f)
+        private val PHONE_ON_ITS_SIDE = CoachHint("Stand the phone upright", HintKind.FRAMING, 1f)
+
         /** Not [HintKind.PERFECT], which stands for "Hold still" and a green guide. */
-        private val PHOTO_SAVED = CoachHint("Photo saved. Move for another", HintKind.POSE, 0f, speech = "Move for another photo")
+        private val PHOTO_SAVED = CoachHint("Photo saved. Move for another", HintKind.POSE, 0f)
+        private val PHOTO_FAILED = CoachHint("No photo. Move, then try again", HintKind.POSE, 0f)
+        private const val NO_PHOTO = "That photo didn't work. Try again."
+        private const val STORAGE_FULL = "Photo not saved. Your phone's storage may be full."
         private const val DONE_SPEECH = "Got it"
         private const val NO_TRACKING = "Poseit can't follow your pose right now. You can still take photos."
 
