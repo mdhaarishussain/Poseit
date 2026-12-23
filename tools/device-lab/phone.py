@@ -24,6 +24,8 @@ class Node:
     enabled: bool
     checked: bool
     box: tuple
+    clip: tuple  # the scrolling list it is in: what touches its edge may be half scrolled away
+    inside: list  # the words of everything in it
 
     @property
     def words(self):
@@ -81,17 +83,20 @@ class Phone:
         self.xml = xml
         out = []
 
-        def walk(e):
+        def walk(e, clip):
             b = re.findall(r"-?\d+", e.get("bounds", ""))
             if len(b) == 4:
                 box = tuple(map(int, b))
                 if box[2] > box[0] and box[3] > box[1]:
+                    inside = [w for c in e.iter() for w in (c.get("text"), c.get("content-desc")) if w]
                     out.append(Node(e.get("text") or "", e.get("content-desc") or "", e.get("class", ""), e.get("package", ""),
-                                    e.get("clickable") == "true", e.get("enabled") != "false", e.get("checked") == "true", box))
+                                    e.get("clickable") == "true", e.get("enabled") != "false", e.get("checked") == "true", box, clip, inside))
+                if e.get("scrollable") == "true":
+                    clip = box
             for c in e:
-                walk(c)
+                walk(c, clip)
 
-        walk(ET.fromstring(xml))
+        walk(ET.fromstring(xml), (0, 0, *self.size()))
         self.nodes = out
         return out
 
@@ -253,17 +258,16 @@ class Phone:
         """Controls of the app that are smaller than 48 dp or have no words for a screen reader."""
         dpi = int((re.findall(r"density: (\d+)", self.shell("wm density")) or ["320"])[-1])
         least = 48 * dpi / 160 - 2
-        w, h = self.size()
         out = []
         for n in self.nodes:
             if not n.clickable or n.pkg != PACKAGE:
                 continue
             x0, y0, x1, y1 = n.box
-            inside = [m for m in self.nodes if m.box[0] >= x0 and m.box[1] >= y0 and m.box[2] <= x1 and m.box[3] <= y1]
-            name = next((t for m in [n] + inside for t in m.words), "")
-            cut = x0 <= 0 or y0 <= 0 or x1 >= w or y1 >= h  # half scrolled away
+            c = n.clip
+            name = next(iter(n.inside), "")
+            cut = x0 <= c[0] + 1 or y0 <= c[1] + 1 or x1 >= c[2] - 1 or y1 >= c[3] - 1
             if min(x1 - x0, y1 - y0) < least and not cut:
                 out.append(f"small: {name or 'unnamed'} {round((x1 - x0) * 160 / dpi)}x{round((y1 - y0) * 160 / dpi)}dp")
-            if not name:
+            if not name and not cut:
                 out.append(f"no words: control at {n.centre}")
         return out

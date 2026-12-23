@@ -246,6 +246,24 @@ def pull_photo(p):
 
 # -------------------------------------------------------------------- the scenarios
 
+def chips_to_start(p):
+    y = p.see("Sitting", 2).centre[1] / p.size()[1]
+    for _ in range(2):
+        p.swipe(.15, y, .75, y, 200)
+
+
+def clear_filters(p):
+    p.tap_if("=Clear filters", 1)
+
+
+def poses_home(p):
+    """The first tab as it opens: no search, at the top."""
+    leave_to_tabs(p)
+    p.tap("=Poses")
+    p.tap_if("Close search", 1.5)
+    top_of_list(p)
+
+
 def open_pose(w, name="Hand on hip"):
     w.step("Search opens", "Search", see="Search")
     w.step("Search finds the pose", type_(name.lower()), see=name)
@@ -263,11 +281,13 @@ def main(w):
     w.step("Scroll the poses", lambda p: [p.swipe(.5, .75, .5, .3) for _ in range(3)] and None)
     w.step("Back to the top", top_of_list)
     w.step("A category", "Sitting", pause(1))
-    w.step("All poses again", "=All", pause(1))
+    w.step("All poses again", chips_to_start, "=All", pause(1))
     w.step("Filters", "Filters", see="Just me")
     w.step("Filter by people", "Two people", pause(1))
     w.step("Filters closed", "Show ", see="Search poses")
     w.step("Filters cleared", "Filters", "Anyone", "Show ", see="Search poses")
+    w.step("Search inside a category still finds everything", "Sitting", "Search", type_("hand on hip"), see="=Hand on hip")
+    w.step("Search closed", hide_keyboard, clear_filters, "Close search", see="Settings")
     open_pose(w)
     w.step("Save it as a favourite", "Save pose", see="Remove from saved")
     w.step("How to do it", scroll("Where to put the phone"))
@@ -307,7 +327,7 @@ def main(w):
     w.step("The app survives being closed", restart, see="Search|Saved", wait=20)
     open_pose(w)
     w.step("Killed in the background on a pose page", killed_in_background, see="Try this pose", wait=15)
-    w.step("Frames while scrolling the poses", back_to("=Saved"), "=Poses", pause(1), scroll_frames, limit=60)
+    w.step("Frames while scrolling the poses", poses_home, scroll_frames, limit=60)
 
 
 def first_photo(p):
@@ -329,7 +349,7 @@ def confirm_delete(p):
 
 
 def own_pose(w):
-    w.step("A pose page for editing", back_to("=Poses"), "=Poses", pause(1), top_of_list)
+    w.step("A pose page for editing", poses_home, see="Settings")
     open_pose(w)
     w.step("Editor", "=More", "Edit a copy", see="Drag the dots|Save")
     w.step("Move an arm", lambda p: p.swipe(.62, .42, .72, .33, 700), pause(1))
@@ -378,7 +398,7 @@ def leave_to_tabs(p):
 
 
 def settings(w):
-    w.step("Settings", back_to("Poses"), "=Poses", pause(1), top_of_list, "Settings", see="Taking photos")
+    w.step("Settings", poses_home, "Settings", see="Taking photos")
     w.step("Strict, and back to normal", "=Strict", pause(.7), "=Normal", pause(.7))
     w.step("Further down", scroll("Photos"), pause(.5))
     w.step("Back up my poses", tap_scroll("Back up my poses"), in_front("documentsui"))
@@ -522,7 +542,7 @@ def small(w):
     w.step("Saved", "=Saved", pause(1))
     w.step("My poses", "My poses", pause(1))
     w.step("Photos", "=Photos", pause(1))
-    w.step("Settings", "=Poses", pause(1), top_of_list, "Settings", pause(1))
+    w.step("Settings", poses_home, "Settings", pause(1))
     w.step("Settings, further down", lambda p: p.swipe(.5, .8, .5, .2), pause(.5))
     w.step("Light again", lambda p: p.shell("cmd uimode night no") and None, pause(2))
 
