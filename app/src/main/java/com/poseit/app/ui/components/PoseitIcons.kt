@@ -17,7 +17,9 @@ object PoseitIcons {
     val AddAPhoto = R.drawable.sym_add_a_photo
     val AddPhotoAlternate = R.drawable.sym_add_photo_alternate
     val ArrowBack = R.drawable.sym_arrow_back
+    val ArrowDownward = R.drawable.sym_arrow_downward
     val ArrowForward = R.drawable.sym_arrow_forward
+    val ArrowUpward = R.drawable.sym_arrow_upward
     val AspectRatio = R.drawable.sym_aspect_ratio
     val BackHand = R.drawable.sym_back_hand
     val Bookmark = R.drawable.sym_bookmark
@@ -36,6 +38,7 @@ object PoseitIcons {
     val DarkMode = R.drawable.sym_dark_mode
     val Delete = R.drawable.sym_delete
     val Description = R.drawable.sym_description
+    val DirectionsWalk = R.drawable.sym_directions_walk
     val Download = R.drawable.sym_download
     val DragPan = R.drawable.sym_drag_pan
     val Draw = R.drawable.sym_draw
@@ -58,8 +61,10 @@ object PoseitIcons {
     val Gavel = R.drawable.sym_gavel
     val GridOff = R.drawable.sym_grid_off
     val GridOn = R.drawable.sym_grid_on
+    val GridView = R.drawable.sym_grid_view
     val Group = R.drawable.sym_group
     val Groups = R.drawable.sym_groups
+    val Hearing = R.drawable.sym_hearing
     val Height = R.drawable.sym_height
     val Help = R.drawable.sym_help
     val History = R.drawable.sym_history
@@ -78,6 +83,7 @@ object PoseitIcons {
     val Mobile = R.drawable.sym_mobile
     val MobileLandscape = R.drawable.sym_mobile_landscape
     val MoreVert = R.drawable.sym_more_vert
+    val Mobile = R.drawable.sym_mobile
     val MotionPhotosAuto = R.drawable.sym_motion_photos_auto
     val NoPhotography = R.drawable.sym_no_photography
     val OpenInNew = R.drawable.sym_open_in_new
@@ -128,6 +134,7 @@ object PoseitIcons {
     val VolumeOff = R.drawable.sym_volume_off
     val VolumeUp = R.drawable.sym_volume_up
     val VolumeUpFill = R.drawable.sym_volume_up_fill
+    val Wallpaper = R.drawable.sym_wallpaper
     val Warning = R.drawable.sym_warning
     val ZoomOutMap = R.drawable.sym_zoom_out_map
 }
