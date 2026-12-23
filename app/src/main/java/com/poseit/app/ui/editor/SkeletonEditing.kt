@@ -99,14 +99,17 @@ object SkeletonEditing {
     }
 
     /**
-     * The [handles] to show and grab when a finger reaches [reach] far (isotropic): those in the picture, and hands and
-     * feet only on someone large enough to tell them from wrists and ankles.
+     * The [handles] to show and grab when a finger reaches [reach] far (isotropic): those in the picture, and a hand or
+     * foot only where it is clear of its wrist or ankle. On someone small it is not, until the view is zoomed in.
      */
     fun reachableHandles(skeleton: Skeleton, aspect: Float, reach: Float): List<EditorHandle> {
-        val large = skeleton.estimatedUnit(aspect) >= reach * 3f
-        return handles(skeleton, aspect).filter { handle ->
-            picture(aspect).contains(handle.position, margin = 0.01f) && (large || (handle.target as? DragTarget.JointTarget)?.joint !in HANDS_AND_FEET)
+        val all = handles(skeleton, aspect)
+        fun clear(handle: EditorHandle): Boolean {
+            val joint = (handle.target as? DragTarget.JointTarget)?.joint?.takeIf { it in HANDS_AND_FEET } ?: return true
+            val parent = all.firstOrNull { it.target == DragTarget.JointTarget(parentOf(joint) ?: return true) } ?: return true
+            return parent.position.distanceTo(handle.position) >= reach * 0.6f
         }
+        return all.filter { picture(aspect).contains(it.position, margin = 0.01f) && clear(it) }
     }
 
     private fun picture(aspect: Float) = Box(0f, 0f, aspect, 1f)

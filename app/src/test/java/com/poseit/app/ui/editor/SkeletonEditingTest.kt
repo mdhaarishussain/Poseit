@@ -143,11 +143,13 @@ class SkeletonEditingTest {
     }
 
     @Test
-    fun dotsShowInThePictureAndHandsAndFeetOnlyOnSomeoneLarge() {
+    fun dotsShowInThePictureAndHandsAndFeetOnlyWhereTheyAreClear() {
         fun joints(s: Skeleton, reach: Float) = SkeletonEditing.reachableHandles(s, aspect, reach).mapNotNull { (it.target as? DragTarget.JointTarget)?.joint }.toSet()
         val unit = figure.estimatedUnit(aspect)
-        assertEquals("all of them", SkeletonEditing.handles(figure, aspect).size, SkeletonEditing.reachableHandles(figure, aspect, unit / 4f).size)
-        assertEquals(setOf(Joint.LEFT_HAND, Joint.RIGHT_HAND, Joint.LEFT_FOOT, Joint.RIGHT_FOOT), joints(figure, unit / 4f) - joints(figure, unit / 2f))
+        assertEquals("all of them", SkeletonEditing.handles(figure, aspect).size, SkeletonEditing.reachableHandles(figure, aspect, unit / 50f).size)
+        assertEquals(setOf(Joint.LEFT_HAND, Joint.RIGHT_HAND, Joint.LEFT_FOOT, Joint.RIGHT_FOOT), joints(figure, unit / 50f) - joints(figure, unit / 2f))
+        // At the size someone has on a phone, seen from the front: hands, but no feet right on top of the ankles.
+        assertEquals(setOf(Joint.LEFT_FOOT, Joint.RIGHT_FOOT), joints(figure, unit / 50f) - joints(figure, unit / 4f))
         // A portrait: the legs are below the picture, so there is nothing to see or grab there.
         val portrait = figure.mapPoints { Vec2(it.x, it.y * 2f - 0.2f) }
         assertTrue(joints(portrait, 0.03f).none { it in setOf(Joint.LEFT_KNEE, Joint.RIGHT_KNEE, Joint.LEFT_ANKLE, Joint.RIGHT_FOOT) })

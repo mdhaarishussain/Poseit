@@ -215,7 +215,8 @@ private fun Example(height: Dp, modifier: Modifier = Modifier) {
     val shape = MaterialTheme.shapes.extraLarge
     Box(modifier.size(card.width * 1.55f, height)) {
         if (pose != null) {
-            PoseImage(pose, Modifier.align(Alignment.TopStart).size(card).graphicsLayer { rotationZ = -5f }, shape = shape, label = null)
+            // The other way round, so that the person shows beside the picture in front.
+            PoseImage(pose, Modifier.align(Alignment.TopStart).size(card).graphicsLayer { rotationZ = -5f }, shape = shape, mirrored = true, label = null)
         }
         // The same picture with everything but the person dimmed, as PhotoStage shows it.
         Image(

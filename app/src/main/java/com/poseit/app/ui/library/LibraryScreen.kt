@@ -128,7 +128,7 @@ internal fun LibraryContent(
     // One or two pictures would look lost in a row of their own.
     val top = TopSizes.of(usableHeight(), state.recent.size >= 3)
     val today = state.today.takeIf { browsing }.orEmpty()
-    val recent = state.recent.takeIf { browsing && top.showsRecent }.orEmpty()
+    val recent = state.recent.takeIf { browsing && top.recent }.orEmpty()
     val bar = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     fun closeSearch() {
@@ -179,7 +179,7 @@ internal fun LibraryContent(
                 fullWidth("today") {
                     Column(Modifier.bleed()) {
                         SectionTitle(if (state.recent.isEmpty()) "Easy to start with" else "For today")
-                        TodayCarousel(today, top.carousel, names = !top.showsRecent, onOpenPose)
+                        TodayCarousel(today, top.carousel, top.names, onOpenPose)
                     }
                 }
             }
@@ -247,21 +247,28 @@ private fun LibraryTopBar(scroll: TopAppBarScrollBehavior, onSearch: () -> Unit,
  * camera button should cover neither the chips nor a heart.
  *
  * @property carousel how tall today's pictures are
- * @property showsRecent whether there is a row of recently used poses, for which today's give up their names. A short
- * phone has no space for it
+ * @property names whether each has its name under it, which takes a picture wide enough for one
+ * @property recent whether there is a row of recently used poses. A short phone has no space for it
  */
-internal class TopSizes private constructor(val carousel: Dp, val showsRecent: Boolean, val roomForCameraText: Boolean) {
+internal data class TopSizes(val carousel: Dp, val names: Boolean, val recent: Boolean, val roomForCameraText: Boolean) {
     companion object {
         /** @param height of the window without the system bars */
         fun of(height: Dp, wantsRecent: Boolean): TopSizes {
             // Less the top bar, the navigation bar, and the camera button with the space below it.
             val free = height - 120.dp - 64.dp - 72.dp
-            // Less the headings, the chips and the space between them all, and the recent row itself.
-            val withRecent = free - 180.dp - RECENT_HEIGHT
-            if (wantsRecent && withRecent >= 176.dp) return TopSizes(withRecent.coerceAtMost(224.dp), showsRecent = true, roomForCameraText = false)
-            val carousel = (free - 148.dp).coerceIn(144.dp, 260.dp)
-            // In words the button reaches as far as the heart of the right card, so only where that lies above it.
-            return TopSizes(carousel, showsRecent = false, roomForCameraText = free >= carousel + 200.dp)
+            // Less the heading, the chips, the space between them all and, on top of that, the names or the recent row.
+            val picturesOnly = free - 116.dp
+            val withNames = picturesOnly - 32.dp
+            val withRecent = picturesOnly - 64.dp - RECENT_HEIGHT
+            return when {
+                wantsRecent && withRecent >= 176.dp -> TopSizes(withRecent.coerceAtMost(224.dp), names = false, recent = true, roomForCameraText = false)
+                withNames < 232.dp -> TopSizes(picturesOnly.coerceAtLeast(160.dp), names = false, recent = false, roomForCameraText = false)
+                else -> {
+                    val carousel = withNames.coerceAtMost(260.dp)
+                    // In words the button reaches as far as the heart of the right card, so only where that lies above it.
+                    TopSizes(carousel, names = true, recent = false, roomForCameraText = free >= carousel + 200.dp)
+                }
+            }
         }
     }
 }

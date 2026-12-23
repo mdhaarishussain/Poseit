@@ -84,7 +84,7 @@ class LibraryShots : Shots() {
 
     private fun scrollDown(times: Int = 1) = repeat(times) {
         compose.onNode(hasScrollToIndexAction() and hasAnyDescendant(hasContentDescription("Filters")))
-            .performTouchInput { swipeUp(startY = bottom * 0.8f, endY = bottom * 0.2f, durationMillis = 400) }
+            .performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.1f, durationMillis = 400) }
         compose.waitForIdle()
     }
 
