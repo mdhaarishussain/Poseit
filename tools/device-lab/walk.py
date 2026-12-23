@@ -330,6 +330,8 @@ def main(w):
     w.step("More closed", lambda p: p.back(), see=SHUTTER)
     w.step("Shutter", note_count, SHUTTER, pause(3), photo_count(+1), limit=60, photo=True)
     w.step("Keep the second one", lambda p: p.tap_if("Keep", 3) and None, see=SHUTTER, wait=10)
+    if SLOW_CODE:  # one photo is deleted further down, and one is needed after that
+        w.step("One more", note_count, SHUTTER, pause(5), photo_count(+1), lambda p: p.tap_if("Keep", 3) and None, see=SHUTTER, wait=10, limit=60)
     w.step("Another pose from the strip", "All poses", pause(1.5))
     w.step("Strip closed", back_to(SHUTTER))
     w.step("Front camera", "Switch camera", pause(3), live_camera)
@@ -531,14 +533,20 @@ def shipped(w):
     w.step("It finds the person in a photo", create_from_photo(200), limit=230)
 
 
+# What the app only says about someone it sees (pose-core/match/MatchHints.kt), whole, so that no name of a pose and no
+# line of the "How it works" card counts.
+HINT = re.compile(r"(\w+ person: |Person \d: )?((Raise|Bend|Straighten|Move|Lift|Lower|Show|Drop|Cross|Tilt|Lean to|Move to|Turn a little to) your .*|"
+                  r"Hold still|Nearly there|Step back|Come closer|Turn to face the camera|Stand up|Come up a little|Look at the camera)$")
+
+
 def follows(p):
     """A hint that only a person in view can cause. Translated code may need long for that, so this is not a must."""
     t0 = time.time()
     while time.time() - t0 < 90:
         p.look()
-        n = p.match("Raise your|Bend your|Hold still|Turn |Step back|Lower your|Straighten|Keep this one")
-        if n:
-            return f"{n.words[0]}, after {time.time() - t0:.0f} s"
+        said = next((n.text for n in p.nodes if n.pkg == PACKAGE and HINT.match(n.text)), None)
+        if said:
+            return f"{said}, after {time.time() - t0:.0f} s"
         time.sleep(1)
     raise AssertionError("no hint within 90 s")
 

@@ -68,7 +68,7 @@ def old_drawing(w):
     w.step("1.2.0: with a second person", "Add person", pause(1), see="Person 2")
     w.step("1.2.0: name that", "=Save", lambda p: p.see("Save pose") and None, name_it(COPY))
     w.step("1.2.0: saved too", bottom("Save pose"), see="Pose saved", wait=10)
-    w.step("1.2.0: both under My poses", old_home, lambda p: p.tap_if("Clear search", 1) and None, "=My poses", pause(1), see=f"={DRAWN}")
+    w.step("1.2.0: both under My poses", old_home, lambda p: p.tap_if("Clear search", 1) and None, "=My poses", pause(1), scroll(f"={COPY}"), scroll(f"={DRAWN}"))
 
 
 def drag_in_editor(start, end):
@@ -87,13 +87,10 @@ def drag_in_editor(start, end):
 
 def name_it(name):
     def do(p):
-        field = next(n for n in p.nodes if n.cls.endswith("EditText"))
-        p.d.click(*field.centre)
-        time.sleep(.8)
-        p.shell("input keyevent 123 " + " ".join(["67"] * 40))
-        p.type(name)
+        p.d(className="android.widget.EditText").set_text(name)  # typing over the suggested name leaves bits of it
+        time.sleep(.5)
         hide_keyboard(p)
-        p.see(name, 3)
+        p.see(f"={name}", 3)
     return do
 
 
@@ -114,9 +111,11 @@ def old_settings(w):
 
 
 def strictest(p):
-    x0, y0, x1, y1 = next(n for n in (p.look() and p.nodes) if n.cls.endswith("SeekBar")).box
-    p.d.click(int(x0 + (x1 - x0) * .97), (y0 + y1) // 2)
-    time.sleep(.7)
+    p.look()
+    x0, y0, x1, y1 = next(n for n in p.nodes if n.cls.endswith("SeekBar")).box
+    y = (y0 + y1) // 2
+    p.shell(f"input swipe {int(x0 + (x1 - x0) * .57)} {y} {x1 - 4} {y} 800")  # from 80 %, where the handle stands
+    p.see("Needs an almost exact match", 4)
 
 
 def old_camera(w, pose, shots):
@@ -170,6 +169,8 @@ def install_over(w):
             raise AssertionError(f"poses {list(old.poses)} became {list(after.poses)}")
         if after.favorites != old.favorites or after.favorites != getattr(p, "wanted_favorites", after.favorites):
             raise AssertionError(f"favourites {old.favorites} became {after.favorites}")
+        if old.settings.get("threshold") == .8 and hasattr(p, "wanted_favorites"):
+            raise AssertionError("the strictness was never changed in 1.2.0")
         changed = {k: (old.settings.get(k), after.settings.get(k)) for k in KEPT if old.settings.get(k) != after.settings.get(k)}
         if changed:
             raise AssertionError(f"settings changed: {changed}")
@@ -266,7 +267,7 @@ def new_bring_back(w):
     """1.2.0's exported file, after one of its poses was deleted."""
     w.step(f"Delete {COPY}", new_page(COPY), "=More", "=Delete", lambda p: p.see("Delete this pose?") and None, bottom("Delete"), see="Pose deleted", limit=60)
     w.step("Bring back 1.2.0's exported file", poses_home, "Settings", tap_scroll("Bring back a backup"), in_front("documentsui"), limit=60)
-    w.step("The deleted pose is back", pick_backup, see="Imported|already|No poses|Couldn't", wait=15)
+    w.step("The deleted pose is back", pick_backup, see="Imported 1 pose", wait=15)
     w.step("under My poses", leave_to_tabs, "=Saved", "=My poses", pause(1), see=f"={COPY}")
 
 
@@ -313,11 +314,11 @@ def upgrade_photo(w):
     w.step("1.2.0: saved", bottom("Save pose"), see="Pose saved", wait=60, limit=90)
     install_over(w)
     w.step("My poses", leave_to_tabs, "=Saved", "=My poses", pause(1.5), see=f"={TRACED}")
+    w.step("The person in the photo from 1.2.0", create_from_photo(200), limit=240)
     new_camera(w, TRACED, first=True)
     w.step("Its photo as the guide", "=More", lambda p: p.scroll_to("Guide on the picture") and None, "=Picture", pause(1), lambda p: p.back(), pause(2),
            see=SHUTTER, wait=10)
     new_photos(w)
-    w.step("The person in a photo from 1.2.0", leave_to_tabs, "=Saved", "=My poses", create_from_photo(200), limit=240)
     new_restart(w, [TRACED])
 
 
