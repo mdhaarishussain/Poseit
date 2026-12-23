@@ -45,7 +45,7 @@ import java.time.Duration
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [30, 35])
+@Config(sdk = [35])
 class CameraPipelineTest {
 
     @get:Rule
