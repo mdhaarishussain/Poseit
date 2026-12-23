@@ -108,12 +108,42 @@ class CaptureCoachTest {
     }
 
     @Test
+    fun movingWhileThePhotoIsShownCounts() {
+        val c = CaptureCoach(settings.copy(countdownSeconds = 0))
+        c.update(0.9f, 0)
+        assertEquals(CaptureState.Capture, c.update(0.9f, 700))
+        c.onCaptured(800)
+        assertTrue(c.waitsForMove)
+        c.watch(0.9f)
+        c.watch(0.75f)
+        c.watch(null)
+        assertTrue("only swayed, or not seen for a moment", c.waitsForMove)
+        assertEquals(CaptureState.Idle, c.update(null, 4900))
+        assertEquals(CaptureState.Idle, c.update(0.9f, 5000))
+        c.watch(0.4f)
+        assertFalse(c.waitsForMove)
+        assertEquals("nothing starts while the photo is shown", CaptureState.Idle, c.state)
+        assertEquals(CaptureState.Holding(0f), c.update(0.9f, 6000))
+    }
+
+    @Test
+    fun aFailedPhotoIsTriedAgain() {
+        val c = CaptureCoach(settings.copy(countdownSeconds = 0))
+        c.update(0.9f, 0)
+        assertEquals(CaptureState.Capture, c.update(0.9f, 700))
+        c.onCaptured(800, taken = false)
+        assertFalse(c.waitsForMove)
+        assertTrue(c.update(0.9f, 2000) is CaptureState.Cooldown)
+        assertEquals(CaptureState.Holding(0f), c.update(0.9f, 3300))
+    }
+
+    @Test
     fun resetAllowsAnotherPhotoOfTheSamePose() {
         val c = CaptureCoach(settings.copy(countdownSeconds = 0))
         c.update(0.9f, 0)
         assertEquals(CaptureState.Capture, c.update(0.9f, 700))
         c.onCaptured(800)
-        // The person looked at the photo and closed it: they may want another one of the same pose.
+        // "Retake": they want another one of the same pose.
         c.reset()
         assertEquals(CaptureState.Holding(0f), c.update(0.9f, 900))
     }
