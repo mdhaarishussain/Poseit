@@ -2,7 +2,6 @@ import java.net.URI
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
@@ -17,7 +16,10 @@ val releaseMixkitPhotos = providers.gradleProperty("poseit.releaseMixkitPhotos")
 
 android {
     namespace = "com.poseit.app"
-    compileSdk = 36
+    // Compose 1.13 (Material 3 1.5) compiles against 37.1. targetSdk stays 36, so runtime behaviour doesn't change.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.poseit.app"
@@ -27,8 +29,10 @@ android {
         versionName = "1.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
-        // Phones only (keeps the APK small); add "x86_64" to run on an emulator.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+        // Phones only (keeps the APK small); -Pposeit.abis=x86_64 builds for an emulator (tools/device-lab).
+        ndk {
+            abiFilters += (providers.gradleProperty("poseit.abis").orNull ?: "arm64-v8a,armeabi-v7a").split(',').map { it.trim() }
+        }
     }
 
     signingConfigs {
@@ -73,11 +77,6 @@ android {
         // PoseLandmarker / ImageSegmenter creation fails on Android 7.x (minSdk 24).
         isCoreLibraryDesugaringEnabled = true
     }
-    kotlin {
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        }
-    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -105,6 +104,12 @@ android {
                 test.systemProperty("robolectric.dependency.repo.id", "mirror")
             }
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 

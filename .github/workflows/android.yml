@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: ["**"]
+    branches: ["**", "!claude/**"]  # claude/* branches run the device lab instead
   pull_request:
   workflow_dispatch:
 
