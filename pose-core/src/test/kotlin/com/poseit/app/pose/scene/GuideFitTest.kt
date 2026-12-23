@@ -135,8 +135,21 @@ class GuideFitTest {
         val f = GuideFollower()
         f.run(OverlayTransform(0.1f, 0f, 0.8f), 0, 1500)
         val resting = f.current
-        assertTrue(f.run(OverlayTransform(0.3f, 0.2f, 1.2f), 1600, 3000, frozen = true) === resting)
-        assertEquals(0.3f, f.run(OverlayTransform(0.3f, 0.2f, 1.2f), 4700, 1500).offsetX, 0.004f)
+        assertTrue(f.run(OverlayTransform(0.16f, 0.05f, 0.85f), 1600, 3000, frozen = true) === resting)
+        assertTrue(f.run(null, 4633, 3000, frozen = true) === resting)
+        assertEquals(0.16f, f.run(OverlayTransform(0.16f, 0.05f, 0.85f), 7700, 1500).offsetX, 0.004f)
+    }
+
+    @Test
+    fun finishesItsWayBeforeItFreezes() {
+        // Somebody walks in already posing: the hold starts while the guide is still coming.
+        val f = GuideFollower()
+        val target = OverlayTransform(0.3f, 0.1f, 0.7f)
+        f.run(target, 0, 100)
+        assertEquals(target, f.run(target, 133, 1200, frozen = true))
+        // They take a step to the side during the countdown.
+        val beside = OverlayTransform(0.1f, 0.1f, 0.7f)
+        assertEquals(beside, f.run(beside, 1400, 1500, frozen = true))
     }
 
     @Test

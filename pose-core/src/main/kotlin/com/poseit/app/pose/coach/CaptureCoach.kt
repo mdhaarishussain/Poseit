@@ -86,7 +86,6 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
     /** Since when the score has been too low for the hold or the countdown, or [NEVER]. */
     private var lowSinceMs = NEVER
 
-    /** A photo of this pose was just taken: auto-capture waits until the person has left the pose. */
     private var mustLeave = false
 
     private var sessionActive = false
@@ -96,11 +95,22 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
 
     val state: CaptureState get() = current
 
-    /** Advances the state machine. Returns the new state. */
-    fun update(score: Float, nowMillis: Long): CaptureState {
-        val s = if (score.isFinite()) score else 0f
-        current = step(s, nowMillis)
+    /** A photo of this pose was just taken: the next automatic one comes only after the person has moved. */
+    val waitsForMove: Boolean get() = mustLeave
+
+    /**
+     * Advances the state machine. Returns the new state.
+     * @param score null while nothing is known about the person: that doesn't count as the pose, nor as having moved
+     */
+    fun update(score: Float?, nowMillis: Long): CaptureState {
+        if (phase != Phase.AWAITING_CAPTURE) watch(score)
+        current = step(score?.takeIf { it.isFinite() } ?: 0f, nowMillis)
         return current
+    }
+
+    /** In place of [update] while the photo is being looked at: nothing is started, but it is noticed when people move. */
+    fun watch(score: Float?) {
+        if (score != null && score < settings.threshold - settings.holdMargin) mustLeave = false
     }
 
     /** True when the score has been below [limit] for longer than [graceMillis]. */
@@ -115,7 +125,6 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
 
     private fun step(score: Float, now: Long): CaptureState {
         val cfg = settings
-        if (mustLeave && phase != Phase.AWAITING_CAPTURE && score < cfg.threshold - cfg.holdMargin) mustLeave = false
         return when (phase) {
             // Capture was handed out; wait for the app to confirm so one match can never shoot twice.
             Phase.AWAITING_CAPTURE -> CaptureState.Cooldown(0f)
@@ -243,8 +252,10 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
      * Starts the cooldown, or, in a manual photoshoot with shots remaining, the next interval countdown. A call while
      * no capture is pending (e.g. after a manual shutter press) just pauses auto-capture with a cooldown; it is
      * ignored while a timer session is counting down.
+     *
+     * @param taken false when there is no photo after all: whoever still holds the pose gets another try by itself
      */
-    fun onCaptured(nowMillis: Long) {
+    fun onCaptured(nowMillis: Long, taken: Boolean = true) {
         val pending = phase == Phase.AWAITING_CAPTURE
         if (!pending && sessionActive) return
         if (pending && sessionActive) {
@@ -257,12 +268,12 @@ class CaptureCoach(settings: CoachSettings = CoachSettings()) {
             sessionActive = false
         }
         phase = Phase.COOLDOWN
-        mustLeave = true
+        mustLeave = taken
         cooldownStartMs = nowMillis
         current = CaptureState.Cooldown(0f)
     }
 
-    /** Back to Idle and ready for the next photo (e.g. pose changed, screen paused, the last photo was looked at). */
+    /** Back to Idle and ready for the next photo (e.g. pose changed, screen paused, the last photo is to be taken again). */
     fun reset() {
         sessionActive = false
         sessionShots = 1

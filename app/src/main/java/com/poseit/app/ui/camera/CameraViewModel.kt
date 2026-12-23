@@ -228,7 +228,6 @@ class CameraViewModel(
     private var lastLumaFrameTs = Long.MIN_VALUE
 
     // Pipeline-confined.
-    private var manualCooldownUntil = 0L
     private var lastCueKey: Pair<Int, Int>? = null
     private var lastSpokenAt = Long.MIN_VALUE
     private var sessionShot = 1
@@ -439,21 +438,23 @@ class CameraViewModel(
 
     // ------------------------------------------------------------------ after the shot
 
-    /** Keeps the photo and goes back to the preview, ready for the next one. */
+    /**
+     * Keeps the photo and goes back to the preview. This also happens by itself while the person still stands there in the
+     * pose, so the next automatic photo waits until they have moved.
+     */
     fun closeReview() {
         _ui.update { it.copy(review = null) }
         scope.launch(pipeline) {
-            if (captureInFlight) return@launch
-            safely { coach.reset() }
             hintStabilizer.reset()
             handRaise.reset()
         }
     }
 
-    /** "Retake": deletes the photo just taken and goes back to the preview. */
+    /** "Retake": deletes the photo just taken and goes back to the preview, ready for the same pose again. */
     fun deleteReviewed() {
         val uri = _ui.value.review?.uri ?: return
         closeReview()
+        scope.launch(pipeline) { if (!captureInFlight) safely { coach.reset() } }
         scope.launch {
             safely { photoRepository.list().firstOrNull { it.uri == uri }?.let { photoRepository.delete(it) } }
             loadLastPhoto()
@@ -490,7 +491,6 @@ class CameraViewModel(
             if (state is CaptureState.Countdown || state is CaptureState.Holding) safely { coach.cancel() }
             when (val timer = _ui.value.timer) {
                 TimerOption.Off -> {
-                    manualCooldownUntil = now + MANUAL_COOLDOWN_MS
                     _capture.value = CaptureState.Capture
                     beginCapture(viaCoach = false)
                 }
@@ -750,13 +750,19 @@ class CameraViewModel(
             lastDetectionAt = now
             _live.value = LiveFrame(people, people.map { it.visibleOnly() }, match, st.aspect)
             if (st.review != null) return
-            updateHint(if (pose != null) match.hints else emptyList(), now, s)
+            updateHint(if (pose != null) hintsFor(match, s) else emptyList(), now, s)
             checkHandRaise(people, st, now)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             Log.e(TAG, "Frame processing failed", e)
         }
+    }
+
+    /** "Hold still" would promise a photo; right after one, people have to move to get the next. */
+    private fun hintsFor(match: MatchResult, s: AppSettings): List<CoachHint> {
+        val done = s.autoCapture && coach.waitsForMove && match.hints.firstOrNull()?.kind == HintKind.PERFECT
+        return if (done) listOf(PHOTO_SAVED) else match.hints
     }
 
     private fun matchPose(pose: PoseTemplate, people: List<Skeleton>, st: CameraUiState, s: AppSettings): MatchResult {
@@ -871,6 +877,7 @@ class CameraViewModel(
         moveGuide(now, st, seen = age <= STALE_DETECTION_MS)
         if (captureInFlight) return
         if (st.review != null) {
+            if (age <= STALE_DETECTION_MS) safely { coach.watch(latestScore) }
             _capture.value = CaptureState.Idle
             hintStabilizer.reset()
             if (_coaching.value.hint != null) _coaching.update { it.copy(hint = null) }
@@ -883,7 +890,7 @@ class CameraViewModel(
             countdownSeconds = s.countdownSeconds,
         )
         if (coach.settings != desired) coach.settings = desired
-        val score = if (age <= STALE_DETECTION_MS && st.hasPose && now >= manualCooldownUntil) latestScore else 0f
+        val score = latestScore.takeIf { age <= STALE_DETECTION_MS && st.hasPose }
         val before = _capture.value
         val state = safely { coach.update(score, now) } ?: return
         _capture.value = state
@@ -961,20 +968,19 @@ class CameraViewModel(
         val percent = scorePercent.value
         scope.launch {
             var askedForStorage = false
+            var taken = false
             try {
                 if (appContext.needsLegacyStoragePermission()) {
                     askedForStorage = true
                     storageMissing = true
                     _events.trySend(CameraEvent.RequestStoragePermission)
                 } else {
-                    takePhotoNow(single, percent)
+                    taken = takePhotoNow(single, percent)
                 }
             } finally {
                 withContext(NonCancellable + pipeline) {
-                    if (viaCoach) {
-                        // No photo was taken: end the timer / photoshoot instead of re-arming it into another prompt.
-                        if (askedForStorage) safely { coach.cancel() } else safely { coach.onCaptured(SystemClock.uptimeMillis()) }
-                    }
+                    // Without the permission: end the timer / photoshoot instead of re-arming it into another prompt.
+                    if (askedForStorage) safely { coach.cancel() } else safely { coach.onCaptured(SystemClock.uptimeMillis(), taken) }
                     captureInFlight = false
                     _capture.value = safely { coach.state } ?: CaptureState.Idle
                 }
@@ -982,7 +988,8 @@ class CameraViewModel(
         }
     }
 
-    private suspend fun takePhotoNow(review: Boolean, percent: Int?) {
+    /** @return true when there is a new photo */
+    private suspend fun takePhotoNow(review: Boolean, percent: Int?): Boolean {
         val s = settings.value
         _ui.update { it.copy(capturing = true) }
         try {
@@ -998,11 +1005,13 @@ class CameraViewModel(
             _ui.update { it.copy(lastPhoto = uri, review = if (review) PhotoReview(uri, percent) else null) }
             _events.trySend(CameraEvent.PhotoSaved(uri))
             if (review && s.voiceGuidance) safely { voice.say(DONE_SPEECH, urgent = true) }
+            return true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             Log.e(TAG, "Capture failed", e)
             _events.trySend(CameraEvent.Message("That photo didn't work. Try again."))
+            return false
         } finally {
             _ui.update { it.copy(capturing = false) }
         }
@@ -1101,10 +1110,10 @@ class CameraViewModel(
         private const val SILENT_MS = 3000L
         private const val SILENT_AT_START_MS = 6000L
         private const val LUMA_INTERVAL_MS = 1000L
-        private const val MANUAL_COOLDOWN_MS = 2500L
         private const val SPEAK_POLL_MS = 500L
         private const val LIVE_MIN_VISIBILITY = 0.5f
         private const val HOLD_SPEECH = "Hold still"
+        private val PHOTO_SAVED = CoachHint("Photo saved. Move for another", HintKind.PERFECT, 0f)
         private const val DONE_SPEECH = "Got it"
         private const val NO_TRACKING = "Poseit can't follow your pose right now. You can still take photos."
 

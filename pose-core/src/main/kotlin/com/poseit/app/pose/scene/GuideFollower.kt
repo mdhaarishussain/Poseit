@@ -23,14 +23,15 @@ class GuideFollower {
 
     /**
      * @param target the latest [GuideFit.fit], or null while nobody is seen
-     * @param frozen keep the guide where it is: the person is holding the pose or a photo is about to be taken
+     * @param frozen the person is holding the pose or a photo is about to be taken: the guide finishes its way to them and
+     *   then stays, unless they walk off
      * @return the guide's new place, the same object while it doesn't move
      */
     fun update(target: OverlayTransform?, nowMillis: Long, frozen: Boolean = false): OverlayTransform {
         val dt = if (lastMs == NEVER) 0L else (nowMillis - lastMs).coerceIn(0L, MAX_STEP_MS)
         lastMs = nowMillis
         if (target != null) lastSeenMs = nowMillis
-        if (frozen) return current
+        if (frozen && !moving && (target == null || distance(target, current) <= FROZEN_ZONE)) return current
 
         val gone = target == null && (lastSeenMs == NEVER || nowMillis - lastSeenMs > GONE_MS)
         val wanted = target ?: if (gone) OverlayTransform.IDENTITY else goal
@@ -84,6 +85,9 @@ class GuideFollower {
         const val MAX_STEP_MS = 200L
 
         const val DEAD_ZONE = 0.018f
+
+        /** The dead zone while frozen. */
+        const val FROZEN_ZONE = 0.08f
         const val ARRIVED = 0.003f
     }
 }
